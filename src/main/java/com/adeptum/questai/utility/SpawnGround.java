@@ -80,14 +80,15 @@ public final class SpawnGround {
 
 	/**
 	 * The standing spot above the surface at these coordinates, or null
-	 * when the column offers no natural ground with room above it. Loads
-	 * the chunk first, so the heightmap never triggers a hidden
-	 * generation on whichever thread asked.
+	 * when the column offers no natural ground with room above it. Getting
+	 * the chunk loads it, generating it if need be, on the server thread:
+	 * for spots near a player, where it is loaded already, or one loaded
+	 * asynchronously beforehand.
 	 */
 	public static Location findSurface(final World world, final int x,
 		final int z) {
 
-		world.getChunkAt(x >> 4, z >> 4).load(true);
+		world.getChunkAt(x >> 4, z >> 4);
 
 		final int y = world.getHighestBlockYAt(x, z);
 		if (y <= world.getMinHeight()
