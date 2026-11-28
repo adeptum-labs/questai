@@ -55,7 +55,11 @@ public final class CommissionStore {
 	public CommissionStore(final JavaPlugin plugin) {
 		this.file =
 			new YamlFile(plugin, "village-commissions.yml", this::writeTo);
-		file.readRows(file.load(), ROOT, this::loadRow);
+		final YamlConfiguration config = file.load();
+		// Order by order: one bad order must not unload its village's others
+		file.readRows(config, ROOT, (rowId, row) -> file.readRows(config,
+			ROOT + "." + rowId,
+			(playerId, entry) -> loadOrder(rowId, playerId, entry)));
 	}
 
 	/** Writes any change still waiting for its save; for shutdown. */
@@ -119,13 +123,13 @@ public final class CommissionStore {
 		file.markDirty();
 	}
 
-	private void loadRow(final String rowId, final ConfigurationSection row) {
-		final Map<UUID, CommissionOrder> players = new HashMap<>();
-		for (final String playerId : row.getKeys(false)) {
-			players.put(UUID.fromString(playerId),
-				readOrder(row.getConfigurationSection(playerId)));
-		}
-		villages.put(rowId, players);
+	private void loadOrder(final String rowId, final String playerId,
+		final ConfigurationSection entry) {
+
+		final UUID player = UUID.fromString(playerId);
+		final CommissionOrder order = readOrder(entry);
+		villages.computeIfAbsent(rowId, key -> new HashMap<>())
+			.put(player, order);
 	}
 
 	/**
@@ -133,9 +137,6 @@ public final class CommissionStore {
 	 * rather than carried forward as a name nothing can build.
 	 */
 	private static CommissionOrder readOrder(final ConfigurationSection entry) {
-		if (entry == null) {
-			throw new IllegalArgumentException("commission row is empty");
-		}
 		final String commission = readString(entry, "commission");
 		if (Commission.byName(commission) == null) {
 			throw new IllegalArgumentException(

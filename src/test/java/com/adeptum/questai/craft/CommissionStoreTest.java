@@ -119,7 +119,7 @@ class CommissionStoreTest {
 	}
 
 	@Test
-	void aCorruptTimestampDropsOnlyItsOwnVillage(@TempDir final Path folder)
+	void aCorruptTimestampDropsOnlyItsOwnOrder(@TempDir final Path folder)
 		throws Exception {
 
 		writeRows(folder, "  " + ROW + ":\n"
@@ -163,6 +163,40 @@ class CommissionStoreTest {
 		assertEquals("soon", saved.getString(paid + ".readyAt"));
 		assertEquals(Commission.PLATED_HELM.name(), saved.getString(
 			"commissions." + OTHER_ROW + "." + PLAYER + ".commission"));
+	}
+
+	@Test
+	void oneBadOrderCostsTheRestOfItsVillageNothing(@TempDir final Path folder)
+		throws Exception {
+
+		writeRows(folder, "  " + ROW + ":\n"
+			+ "    " + PLAYER + ":\n"
+			+ "      commission: A_PIECE_WE_NO_LONGER_MAKE\n"
+			+ "      craftsman: " + SMITH + "\n"
+			+ "      placedAt: " + NOON + "\n"
+			+ "      readyAt: " + NOON + "\n"
+			+ "    " + OTHER_PLAYER + ":\n"
+			+ "      commission: PLATED_HELM\n"
+			+ "      craftsman: " + SMITH + "\n"
+			+ "      placedAt: " + NOON + "\n"
+			+ "      readyAt: " + NOON + "\n");
+		final UUID newcomer = UUID.randomUUID();
+
+		final CommissionStore store = new CommissionStore(pluginIn(folder));
+		assertNotNull(store.get(ROW, OTHER_PLAYER));
+		store.place(ROW, newcomer, order(Commission.QUIVER_OF_ARROWS));
+		store.flush();
+
+		final CommissionStore reloaded = new CommissionStore(pluginIn(folder));
+		assertNull(reloaded.get(ROW, PLAYER));
+		assertEquals(Commission.PLATED_HELM.name(),
+			reloaded.get(ROW, OTHER_PLAYER).commission());
+		assertEquals(Commission.QUIVER_OF_ARROWS.name(),
+			reloaded.get(ROW, newcomer).commission());
+		final YamlConfiguration saved = YamlConfiguration.loadConfiguration(
+			new File(folder.toFile(), "village-commissions.yml"));
+		assertEquals("A_PIECE_WE_NO_LONGER_MAKE", saved.getString(
+			"commissions." + ROW + "." + PLAYER + ".commission"));
 	}
 
 	private static void writeRows(final Path folder, final String rows)
