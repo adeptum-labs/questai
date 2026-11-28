@@ -169,6 +169,34 @@ class VillagerProfileStoreTest {
 	}
 
 	@Test
+	void recordWitnessedHasEveryVillagerRememberEveryPlayer() {
+		final UUID firstId = UUID.randomUUID();
+		final UUID secondId = UUID.randomUUID();
+		final UUID unprofiledId = UUID.randomUUID();
+		final UUID oneId = UUID.randomUUID();
+		final UUID otherId = UUID.randomUUID();
+		final VillagerProfileStore store = new VillagerProfileStore(plugin);
+		store.register(firstId, persona("Edric Stone"), "FARMER");
+		store.register(secondId, persona("Mira Bloom"), "LIBRARIAN");
+
+		store.recordWitnessed(List.of(firstId, secondId, unprofiledId),
+			List.of(oneId, otherId), MemoryEvent.Type.DEFENDED_VILLAGE,
+			"Broke a raid");
+
+		for (final UUID villagerId : List.of(firstId, secondId)) {
+			for (final UUID playerId : List.of(oneId, otherId)) {
+				final List<MemoryEvent> events = store.get(villagerId)
+					.getPlayers().get(playerId).getEvents();
+				assertEquals(1, events.size());
+				assertEquals(MemoryEvent.Type.DEFENDED_VILLAGE,
+					events.get(0).type());
+				assertEquals("Broke a raid", events.get(0).questTitle());
+			}
+		}
+		assertFalse(store.hasProfile(unprofiledId));
+	}
+
+	@Test
 	void recordsAreIgnoredForUnknownVillagers() {
 		final VillagerProfileStore store = new VillagerProfileStore(plugin);
 		final UUID unknown = UUID.randomUUID();

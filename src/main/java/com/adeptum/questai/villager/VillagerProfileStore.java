@@ -23,6 +23,7 @@ package com.adeptum.questai.villager;
 import com.adeptum.questai.service.DeliveryRecipientPicker;
 import com.adeptum.questai.utility.YamlFile;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -369,17 +370,44 @@ public final class VillagerProfileStore {
 	public synchronized void recordEvent(final UUID villagerId, final UUID playerId,
 		final MemoryEvent.Type type, final String questTitle) {
 
+		if (remember(villagerId, playerId, type, questTitle)) {
+			file.markDirty();
+		}
+	}
+
+	/**
+	 * Has every profiled villager present remember every player present by
+	 * the same deed, e.g. a raid broken or works raised in their village.
+	 */
+	public synchronized void recordWitnessed(final Collection<UUID> villagerIds,
+		final Collection<UUID> playerIds, final MemoryEvent.Type type,
+		final String title) {
+
+		boolean remembered = false;
+		for (final UUID villagerId : villagerIds) {
+			for (final UUID playerId : playerIds) {
+				remembered |= remember(villagerId, playerId, type, title);
+			}
+		}
+		if (remembered) {
+			file.markDirty();
+		}
+	}
+
+	private boolean remember(final UUID villagerId, final UUID playerId,
+		final MemoryEvent.Type type, final String title) {
+
 		final PlayerMemory memory = memoryOf(villagerId, playerId);
 		if (memory == null) {
-			return;
+			return false;
 		}
 		memory.setLastSeen(System.currentTimeMillis());
 		memory.getEvents().add(
-			new MemoryEvent(type, questTitle, System.currentTimeMillis()));
+			new MemoryEvent(type, title, System.currentTimeMillis()));
 		while (memory.getEvents().size() > MAX_EVENTS) {
 			memory.getEvents().remove(0);
 		}
-		file.markDirty();
+		return true;
 	}
 
 	/**

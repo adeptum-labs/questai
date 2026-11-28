@@ -24,11 +24,11 @@ import com.adeptum.questai.SubPlugin;
 import com.adeptum.questai.model.VillageInfo;
 import com.adeptum.questai.reputation.Reputation;
 import com.adeptum.questai.reputation.Standings;
+import com.adeptum.questai.utility.Nearby;
 import com.adeptum.questai.utility.SpawnGround;
 import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.StoredLocation;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -346,18 +346,18 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 		final Location center = raid.getCenter().toLocation();
 		final String title = VillageEvents.raidTitle(raid.getRaiderCount());
 		final List<Player> players = playersNear(center);
+		final List<Villager> villagers = profiledVillagersNear(center);
 
-		for (final Villager villager : profiledVillagersNear(center)) {
+		for (final Villager villager : villagers) {
 			world.spawnParticle(Particle.HEART,
 				villager.getEyeLocation(), 5, 0.3, 0.3, 0.3);
 			world.playSound(villager.getLocation(),
 				Sound.ENTITY_VILLAGER_YES, 1.0f, 1.0f);
-			for (final Player player : players) {
-				profileStore.recordEvent(villager.getUniqueId(),
-					player.getUniqueId(),
-					MemoryEvent.Type.DEFENDED_VILLAGE, title);
-			}
 		}
+		profileStore.recordWitnessed(
+			villagers.stream().map(Villager::getUniqueId).toList(),
+			players.stream().map(Player::getUniqueId).toList(),
+			MemoryEvent.Type.DEFENDED_VILLAGE, title);
 		for (final Player player : players) {
 			standings.change(player, center, Reputation.RAID_DEFENDED);
 			player.sendMessage(
@@ -397,25 +397,12 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 	}
 
 	private List<Villager> profiledVillagersNear(final Location loc) {
-		final List<Villager> villagers = new ArrayList<>();
-		for (final Entity entity : loc.getWorld().getNearbyEntities(loc,
-			VillageEvents.EVENT_RADIUS, 16, VillageEvents.EVENT_RADIUS)) {
-			if (entity instanceof Villager villager
-				&& profileStore.hasProfile(villager.getUniqueId())) {
-				villagers.add(villager);
-			}
-		}
-		return villagers;
+		return Nearby.villagers(loc, VillageEvents.EVENT_RADIUS).stream()
+			.filter(villager -> profileStore.hasProfile(villager.getUniqueId()))
+			.toList();
 	}
 
-	private List<Player> playersNear(final Location center) {
-		final double radius = VillageEvents.EVENT_RADIUS;
-		final List<Player> players = new ArrayList<>();
-		for (final Player player : center.getWorld().getPlayers()) {
-			if (player.getLocation().distanceSquared(center) <= radius * radius) {
-				players.add(player);
-			}
-		}
-		return players;
+	private static List<Player> playersNear(final Location center) {
+		return Nearby.players(center, VillageEvents.EVENT_RADIUS);
 	}
 }

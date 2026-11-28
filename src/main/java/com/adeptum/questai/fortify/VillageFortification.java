@@ -2,6 +2,7 @@ package com.adeptum.questai.fortify;
 
 import com.adeptum.questai.SubPlugin;
 import com.adeptum.questai.mob.MobForge;
+import com.adeptum.questai.utility.Nearby;
 import com.adeptum.questai.utility.SkillXp;
 import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageCrowd;
@@ -594,9 +595,7 @@ public class VillageFortification implements SubPlugin {
 
 			return false;
 		}
-		return site.getWorld().getPlayers().stream()
-			.anyMatch(player -> player.getLocation()
-				.distanceSquared(site) <= witnessRadius * witnessRadius);
+		return !Nearby.players(site, witnessRadius).isEmpty();
 	}
 
 	private void place(final Location site, final int rotation,
@@ -665,10 +664,7 @@ public class VillageFortification implements SubPlugin {
 	private void payOff(final String rowId, final VillageWork work,
 		final Location focus) {
 
-		final List<Player> nearby = focus.getWorld().getPlayers().stream()
-			.filter(player -> player.getLocation()
-				.distanceSquared(focus) <= witnessRadius * witnessRadius)
-			.toList();
+		final List<Player> nearby = Nearby.players(focus, witnessRadius);
 		for (final Player player : nearby) {
 			reward(player, work);
 		}
@@ -1338,14 +1334,11 @@ public class VillageFortification implements SubPlugin {
 	private void recordMemory(final Location site, final List<Player> nearby,
 		final VillageWork work) {
 
-		site.getWorld().getNearbyEntities(site, witnessRadius, 16, witnessRadius)
-			.stream()
-			.filter(entity -> entity instanceof org.bukkit.entity.Villager)
-			.map(entity -> entity.getUniqueId())
-			.filter(profileStore::hasProfile)
-			.forEach(villagerId -> nearby.forEach(player ->
-				profileStore.recordEvent(villagerId, player.getUniqueId(),
-					MemoryEvent.Type.RAISED_WORKS, work.getMemoryTitle())));
+		profileStore.recordWitnessed(
+			Nearby.villagers(site, witnessRadius).stream()
+				.map(org.bukkit.entity.Villager::getUniqueId).toList(),
+			nearby.stream().map(Player::getUniqueId).toList(),
+			MemoryEvent.Type.RAISED_WORKS, work.getMemoryTitle());
 	}
 
 	/** The staging, stakes and materials dump come down at the finish. */
