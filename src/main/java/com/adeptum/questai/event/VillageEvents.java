@@ -27,8 +27,10 @@ import java.util.Random;
 
 /**
  * The tunables and pure decisions behind village events. Raids start only
- * early in the night so they always resolve before dawn, and the festival
- * window lies fully in daytime, so the two events can never overlap.
+ * early in the night so they always resolve before dawn, and festivals
+ * only early enough in the day to be over by nightfall, so the two never
+ * overlap while the day runs at its own pace, as it does unless the time
+ * is set by command.
  */
 public final class VillageEvents {
 
@@ -43,7 +45,9 @@ public final class VillageEvents {
 	private static final long NIGHT_START = 13_000L;
 	private static final long RAID_LATEST_START = 19_000L;
 	private static final long DAY_START = 1_000L;
-	private static final long DAY_LATEST_START = 11_000L;
+	private static final long MILLIS_PER_TICK = 50L;
+	private static final long DAY_LATEST_START =
+		NIGHT_START - FESTIVAL_WINDOW_MILLIS / MILLIS_PER_TICK;
 
 	private static final int MIN_RAIDERS = 6;
 	private static final int MAX_RAIDERS = 10;

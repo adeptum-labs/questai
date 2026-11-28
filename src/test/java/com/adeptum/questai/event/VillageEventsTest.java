@@ -22,6 +22,7 @@ package com.adeptum.questai.event;
 
 import java.util.List;
 import java.util.Random;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -41,9 +42,23 @@ class VillageEventsTest {
 	void festivalsStartOnlyInDaytime() {
 		assertFalse(VillageEvents.canStartFestival(999, 0.0));
 		assertTrue(VillageEvents.canStartFestival(1_000, 0.0));
-		assertTrue(VillageEvents.canStartFestival(11_000, 0.0));
-		assertFalse(VillageEvents.canStartFestival(11_001, 0.0));
+		assertTrue(VillageEvents.canStartFestival(7_000, 0.0));
+		assertFalse(VillageEvents.canStartFestival(7_001, 0.0));
 		assertFalse(VillageEvents.canStartFestival(5_000, 0.15));
+	}
+
+	/** At the day's own pace, twenty ticks to the second. */
+	@Test
+	void aFestivalIsOverBeforeTheNightsFirstRaidCanStart() {
+		final long windowTicks = VillageEvents.FESTIVAL_WINDOW_MILLIS / 50;
+		final long firstRaid = LongStream.range(0, 24_000)
+			.filter(time -> VillageEvents.canStartRaid(time, 0.0))
+			.findFirst().orElseThrow();
+
+		LongStream.range(0, 24_000)
+			.filter(time -> VillageEvents.canStartFestival(time, 0.0))
+			.forEach(start -> assertTrue(start + windowTicks <= firstRaid,
+				"a festival from " + start + " runs into the night"));
 	}
 
 	@Test
