@@ -46,24 +46,29 @@ public final class Cooldowns<K> {
 		return at == null ? 0 : Math.max(0, at - now);
 	}
 
-	/** Starts the key's cooldown, whether or not one was running. */
-	public void start(final K key, final long now, final long millis) {
+	/**
+	 * Starts the key's cooldown, whether or not one was running.
+	 *
+	 * @param duration how long it lasts, in the same unit as {@code now}
+	 */
+	public void start(final K key, final long now, final long duration) {
 		if (readyAt.size() >= PRUNE_THRESHOLD) {
 			readyAt.values().removeIf(at -> at <= now);
 		}
-		readyAt.put(key, now + millis);
+		readyAt.put(key, now + duration);
 	}
 
 	/**
 	 * Starts the key's cooldown if it is ready.
 	 *
+	 * @param duration how long it lasts, in the same unit as {@code now}
 	 * @return true when it was ready, and is now cooling down
 	 */
-	public boolean tryAcquire(final K key, final long now, final long millis) {
+	public boolean tryAcquire(final K key, final long now, final long duration) {
 		if (!isReady(key, now)) {
 			return false;
 		}
-		start(key, now, millis);
+		start(key, now, duration);
 		return true;
 	}
 
