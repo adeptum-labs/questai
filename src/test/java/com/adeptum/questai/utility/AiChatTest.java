@@ -37,4 +37,10 @@ class AiChatTest {
 		assertEquals("fallback",
 			AiChat.ask(prompt -> "   ", "prompt", "fallback"));
 	}
+
+	@Test
+	void askReturnsFallbackWhenTheReplyHasNoText() {
+		assertEquals("fallback",
+			AiChat.ask(prompt -> null, "prompt", "fallback"));
+	}
 }
