@@ -21,12 +21,12 @@
 package com.adeptum.questai.star;
 
 import com.adeptum.questai.utility.GuiItems;
+import com.adeptum.questai.utility.ItemTags;
+import com.adeptum.questai.utility.Keys;
 import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.persistence.PersistentDataType;
 
 /**
  * The fallen star's prize: a persistent-data-tagged echo shard with its
@@ -37,7 +37,7 @@ public final class StarFragment {
 	/** CustomModelData for the fragment sprite, above the relic range. */
 	public static final int CMD = 100020;
 
-	private static final NamespacedKey KEY = new NamespacedKey("questai", "star");
+	private static final NamespacedKey KEY = Keys.of("star");
 	private static final String ID = "star_fragment";
 
 	private StarFragment() {
@@ -49,19 +49,12 @@ public final class StarFragment {
 				"\u00a77Still warm. It hums with",
 				"\u00a77a light that is not fire.",
 				"\u00a7aSell it to any named villager."), CMD);
-		final ItemMeta meta = item.getItemMeta();
-		meta.getPersistentDataContainer().set(KEY, PersistentDataType.STRING, ID);
-		item.setItemMeta(meta);
+		ItemTags.set(item, KEY, ID);
 		return item;
 	}
 
 	/** True only for genuine star fragments. */
 	public static boolean isFragment(final ItemStack item) {
-		if (item == null) {
-			return false;
-		}
-		final ItemMeta meta = item.getItemMeta();
-		return meta != null && ID.equals(meta.getPersistentDataContainer()
-			.get(KEY, PersistentDataType.STRING));
+		return ID.equals(ItemTags.get(item, KEY));
 	}
 }

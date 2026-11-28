@@ -21,12 +21,12 @@
 package com.adeptum.questai.teleport;
 
 import com.adeptum.questai.utility.GuiItems;
+import com.adeptum.questai.utility.ItemTags;
+import com.adeptum.questai.utility.Keys;
 import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.persistence.PersistentDataType;
 
 /**
  * Builds and identifies the Village Teleport Stone: a reward a fully
@@ -42,10 +42,8 @@ public final class VillageTeleportStone {
 	public static final int CMD = 100024;
 
 	private static final Material MATERIAL = Material.HEART_OF_THE_SEA;
-	private static final NamespacedKey VILLAGE_KEY =
-		new NamespacedKey("questai", "teleport_village");
-	private static final NamespacedKey NAME_KEY =
-		new NamespacedKey("questai", "teleport_name");
+	private static final NamespacedKey VILLAGE_KEY = Keys.of("teleport_village");
+	private static final NamespacedKey NAME_KEY = Keys.of("teleport_name");
 
 	private VillageTeleportStone() {
 	}
@@ -65,12 +63,8 @@ public final class VillageTeleportStone {
 				"\u00a7aRight-click to travel there.",
 				"\u00a78Then cools for \u00a77" + duration(cooldownSeconds)
 					+ "\u00a78 before it will answer again"), CMD);
-		final ItemMeta meta = item.getItemMeta();
-		meta.getPersistentDataContainer()
-			.set(VILLAGE_KEY, PersistentDataType.STRING, rowId);
-		meta.getPersistentDataContainer()
-			.set(NAME_KEY, PersistentDataType.STRING, villageName);
-		item.setItemMeta(meta);
+		ItemTags.set(item, VILLAGE_KEY, rowId);
+		ItemTags.set(item, NAME_KEY, villageName);
 		return item;
 	}
 
@@ -91,15 +85,7 @@ public final class VillageTeleportStone {
 
 	/** The village row id this item is bound to, or null for anything else. */
 	public static String rowIdOf(final ItemStack item) {
-		if (item == null) {
-			return null;
-		}
-		final ItemMeta meta = item.getItemMeta();
-		if (meta == null) {
-			return null;
-		}
-		return meta.getPersistentDataContainer()
-			.get(VILLAGE_KEY, PersistentDataType.STRING);
+		return ItemTags.get(item, VILLAGE_KEY);
 	}
 
 	/** Whether the item is any village teleport stone. */

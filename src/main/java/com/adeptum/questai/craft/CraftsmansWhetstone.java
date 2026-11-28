@@ -21,11 +21,12 @@
 package com.adeptum.questai.craft;
 
 import com.adeptum.questai.utility.GuiItems;
+import com.adeptum.questai.utility.ItemTags;
+import com.adeptum.questai.utility.Keys;
 import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 /**
@@ -42,8 +43,7 @@ public final class CraftsmansWhetstone {
 	public static final int CMD = 100025;
 
 	private static final Material MATERIAL = Material.BRICK;
-	private static final NamespacedKey KEY =
-		new NamespacedKey("questai", "craftsmans_whetstone");
+	private static final NamespacedKey KEY = Keys.of("craftsmans_whetstone");
 
 	private CraftsmansWhetstone() {
 	}
@@ -54,20 +54,13 @@ public final class CraftsmansWhetstone {
 			"\u00a7b\u00a7lCraftsman's Whetstone", List.of(
 				"\u00a77Hones a worn piece back toward new.",
 				"\u00a78Right-click with the worn piece in your off hand"), CMD);
-		final ItemMeta meta = item.getItemMeta();
-		meta.getPersistentDataContainer()
-			.set(KEY, PersistentDataType.BYTE, (byte) 1);
-		item.setItemMeta(meta);
+		ItemTags.set(item, KEY, PersistentDataType.BYTE, (byte) 1);
 		return item;
 	}
 
 	/** Whether the item is one of the toolsmith's stones. */
 	public static boolean isWhetstone(final ItemStack item) {
-		if (item == null || item.getType() != MATERIAL) {
-			return false;
-		}
-		final ItemMeta meta = item.getItemMeta();
-		return meta != null && meta.getPersistentDataContainer()
-			.has(KEY, PersistentDataType.BYTE);
+		return item != null && item.getType() == MATERIAL
+			&& ItemTags.get(item, KEY, PersistentDataType.BYTE) != null;
 	}
 }

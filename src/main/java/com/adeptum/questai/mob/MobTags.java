@@ -20,6 +20,7 @@
 
 package com.adeptum.questai.mob;
 
+import com.adeptum.questai.utility.Keys;
 import org.bukkit.NamespacedKey;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
@@ -31,7 +32,7 @@ import org.bukkit.persistence.PersistentDataType;
  */
 public final class MobTags {
 
-	private static final NamespacedKey KEY = new NamespacedKey("questai", "mob");
+	private static final NamespacedKey KEY = Keys.of("mob");
 
 	private MobTags() {
 	}

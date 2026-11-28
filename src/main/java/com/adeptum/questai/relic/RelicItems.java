@@ -21,12 +21,12 @@
 package com.adeptum.questai.relic;
 
 import com.adeptum.questai.utility.GuiItems;
+import com.adeptum.questai.utility.ItemTags;
+import com.adeptum.questai.utility.Keys;
 import java.util.EnumSet;
 import java.util.Set;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.persistence.PersistentDataType;
 
 /**
  * Builds and identifies relic ItemStacks. Relics are tagged with a
@@ -35,7 +35,7 @@ import org.bukkit.persistence.PersistentDataType;
  */
 public final class RelicItems {
 
-	private static final NamespacedKey KEY = new NamespacedKey("questai", "relic");
+	private static final NamespacedKey KEY = Keys.of("relic");
 
 	private RelicItems() {
 	}
@@ -43,24 +43,13 @@ public final class RelicItems {
 	public static ItemStack create(final QuestRelic relic) {
 		final ItemStack item = GuiItems.item(relic.getMaterial(),
 			relic.getDisplayName(), relic.getLore(), relic.getCustomModelData());
-		final ItemMeta meta = item.getItemMeta();
-		meta.getPersistentDataContainer()
-			.set(KEY, PersistentDataType.STRING, relic.getId());
-		item.setItemMeta(meta);
+		ItemTags.set(item, KEY, relic.getId());
 		return item;
 	}
 
 	/** Resolves the relic an item represents, or null for anything else. */
 	public static QuestRelic relicOf(final ItemStack item) {
-		if (item == null) {
-			return null;
-		}
-		final ItemMeta meta = item.getItemMeta();
-		if (meta == null) {
-			return null;
-		}
-		final String id = meta.getPersistentDataContainer()
-			.get(KEY, PersistentDataType.STRING);
+		final String id = ItemTags.get(item, KEY);
 		return id == null ? null : QuestRelic.fromId(id);
 	}
 

@@ -21,6 +21,7 @@
 package com.adeptum.questai;
 
 import com.adeptum.questai.resourcepack.ResourcePackManager;
+import com.adeptum.questai.utility.Keys;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
@@ -74,10 +75,8 @@ public class FlyingPigPlugin implements SubPlugin {
 	private static final double DRIFT = 0.08;
 	private static final double DRIFT_CHANCE = 0.06;
 
-	private static final NamespacedKey WING_KEY =
-		new NamespacedKey("questai", "pig_wing");
-	private static final NamespacedKey RESTED_KEY =
-		new NamespacedKey("questai", "pig_rested_at");
+	private static final NamespacedKey WING_KEY = Keys.of("pig_wing");
+	private static final NamespacedKey RESTED_KEY = Keys.of("pig_rested_at");
 
 	/** How far out from the spine each wing sits, and how high up the back. */
 	private static final float WING_OUT = 0.32f;

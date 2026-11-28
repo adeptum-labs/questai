@@ -21,12 +21,12 @@
 package com.adeptum.questai.mob;
 
 import com.adeptum.questai.utility.GuiItems;
+import com.adeptum.questai.utility.ItemTags;
+import com.adeptum.questai.utility.Keys;
 import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.persistence.PersistentDataType;
 
 /**
  * What a rat leaves behind, raw and cooked: persistent-data-tagged morsels
@@ -42,8 +42,7 @@ public final class RatMeat {
 	/** CustomModelData for the cooked sprite, above the rat body model. */
 	public static final int COOKED_CMD = 100023;
 
-	private static final NamespacedKey KEY =
-		new NamespacedKey("questai", "rat_meat");
+	private static final NamespacedKey KEY = Keys.of("rat_meat");
 	private static final String ID = "rat_meat";
 	private static final String COOKED_ID = "rat_meat_cooked";
 
@@ -66,27 +65,16 @@ public final class RatMeat {
 
 	/** True only for genuine raw rat meat. */
 	public static boolean isRatMeat(final ItemStack item) {
-		return ID.equals(idOf(item));
+		return ID.equals(ItemTags.get(item, KEY));
 	}
 
 	/** True only for genuine cooked rat meat. */
 	public static boolean isCookedRatMeat(final ItemStack item) {
-		return COOKED_ID.equals(idOf(item));
+		return COOKED_ID.equals(ItemTags.get(item, KEY));
 	}
 
 	private static ItemStack tagged(final ItemStack item, final String id) {
-		final ItemMeta meta = item.getItemMeta();
-		meta.getPersistentDataContainer().set(KEY, PersistentDataType.STRING, id);
-		item.setItemMeta(meta);
+		ItemTags.set(item, KEY, id);
 		return item;
-	}
-
-	private static String idOf(final ItemStack item) {
-		if (item == null) {
-			return null;
-		}
-		final ItemMeta meta = item.getItemMeta();
-		return meta == null ? null
-			: meta.getPersistentDataContainer().get(KEY, PersistentDataType.STRING);
 	}
 }
