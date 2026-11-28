@@ -48,7 +48,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
-@SuppressWarnings("PMD.ExcessiveImports")
 class QuestManagerTest {
 
 	@Mock private JavaPlugin plugin;

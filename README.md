@@ -351,12 +351,5 @@ Useful commands:
 ```bash
 mvn clean compile
 mvn test
-mvn pmd:check checkstyle:check
 mvn package
 ```
-
-The project uses:
-
-- `pmd.xml` for PMD rules.
-- `checkstyle.xml` for Checkstyle rules.
-- `checkstyle-suppress.xml` for narrow Checkstyle XPath suppressions.

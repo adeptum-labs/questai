@@ -251,7 +251,6 @@ public class StarfallManager implements SubPlugin {
 		}
 	}
 
-	@SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
 	private void announce(final Location impact) {
 		final double radiusSq =
 			Starfall.ANNOUNCE_RADIUS * Starfall.ANNOUNCE_RADIUS;
@@ -295,7 +294,6 @@ public class StarfallManager implements SubPlugin {
 		}.runTaskTimer(plugin, 20L, 20L);
 	}
 
-	@SuppressWarnings("PMD.NullAssignment")
 	private void releaseChunkTicket() {
 		if (ticketedChunk != null) {
 			ticketedChunk.removePluginChunkTicket(plugin);

@@ -152,7 +152,6 @@ public final class MemorySummarizer {
 	}
 
 	// Grows one exhaustive case per memory type by design
-	@SuppressWarnings("checkstyle:CyclomaticComplexity")
 	private static String describeHearsay(final HearsayEvent event) {
 		return "Word in the village is that they " + switch (event.type()) {
 			case QUEST_COMPLETED -> "completed '" + event.questTitle()
@@ -175,7 +174,6 @@ public final class MemorySummarizer {
 	}
 
 	// Grows one exhaustive case per memory type by design
-	@SuppressWarnings("checkstyle:CyclomaticComplexity")
 	private static String describe(final MemoryEvent event) {
 		return switch (event.type()) {
 			case QUEST_COMPLETED ->

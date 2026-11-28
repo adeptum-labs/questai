@@ -262,7 +262,6 @@ public final class VillagerProfileStore {
 		return snapshots;
 	}
 
-	@SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
 	private List<GossipSpreader.Snapshot> snapshots() {
 		final List<GossipSpreader.Snapshot> snapshots = new ArrayList<>();
 		for (final Map.Entry<UUID, VillagerProfile> entry : profiles.entrySet()) {
@@ -651,7 +650,6 @@ public final class VillagerProfileStore {
 		savePlayers(cfg, base, profile);
 	}
 
-	@SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
 	private List<Map<String, Object>> serializeRelationships(
 		final VillagerProfile profile) {
 

@@ -20,7 +20,6 @@ public final class PlacementOrder {
 	}
 
 	/** Attachment class; lower is placed first. */
-	@SuppressWarnings("checkstyle:CyclomaticComplexity")
 	public static int rank(final PaletteRole role) {
 		// Grows one exhaustive case per palette role by design.
 		return switch (role) {

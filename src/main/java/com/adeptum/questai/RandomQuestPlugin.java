@@ -94,7 +94,6 @@ import org.bukkit.scheduler.BukkitTask;
 /**
  * Plugin that creates generated villager quests and conversational dialogue.
  */
-@SuppressWarnings("PMD.ExcessiveImports")
 public class RandomQuestPlugin implements SubPlugin {
 
 	private static final long GOSSIP_INTERVAL_TICKS = 12_000L;
@@ -880,7 +879,6 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 	}
 	@EventHandler
-	@SuppressWarnings("checkstyle:CyclomaticComplexity")
 	public void onPlayerInteractVillagerCompletion(PlayerInteractEntityEvent event) {
 		final Entity clicked = event.getRightClicked();
 		if (!(clicked instanceof Villager villager)) {
