@@ -374,6 +374,28 @@ class YamlFileTest {
 	}
 
 	@Test
+	void whatIsKeptUnderAForgottenPathIsNotWrittenBack() throws IOException {
+		seed("""
+			rows:
+			  gone:
+			    items:
+			    - loose
+			  gone2: 7
+			""");
+		final YamlFile file = file();
+		final YamlConfiguration config = file.load();
+		file.readItems(config, "rows.gone.items", item -> { });
+		file.readRows(config, "rows", (key, row) -> { });
+
+		file.forget("rows.gone");
+		file.flush();
+
+		final YamlConfiguration saved = reread();
+		assertFalse(saved.contains("rows.gone"));
+		assertEquals(7, saved.getInt("rows.gone2"));
+	}
+
+	@Test
 	void strictReadersRefuseTextAndReadMissingAsZero() {
 		final YamlConfiguration row = new YamlConfiguration();
 		row.set("n", 12);

@@ -42,6 +42,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -182,6 +183,22 @@ public final class YamlFile {
 				keptItems.computeIfAbsent(path, key -> new ArrayList<>())
 					.add(plain(raw));
 			}
+		}
+	}
+
+	/**
+	 * Drops whatever unreadable rows and list items are kept at or under
+	 * {@code path}, for a store that has just removed the row they belong
+	 * to: written back, they would bring that row back from the dead. On
+	 * the server thread, like the writer that reads what is kept.
+	 */
+	public void forget(final String path) {
+		final String under = path + ".";
+		final Predicate<String> doomed =
+			kept -> kept.equals(path) || kept.startsWith(under);
+		final boolean rows = keptRows.keySet().removeIf(doomed);
+		if (keptItems.keySet().removeIf(doomed) || rows) {
+			markDirty();
 		}
 	}
 
