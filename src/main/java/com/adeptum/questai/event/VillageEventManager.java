@@ -185,7 +185,7 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 
 		final VillageKey key = VillageKey.from(world.getUID(),
 			center.getBlockX(), center.getBlockZ());
-		raids.put(key, new RaidState(key, StoredLocation.from(center),
+		track(new RaidState(key, StoredLocation.from(center),
 			System.currentTimeMillis() + VillageEvents.RAID_WINDOW_MILLIS,
 			raiderIds));
 		stampCooldown(raidCooldowns, key, VillageEvents.RAID_COOLDOWN_MILLIS);
@@ -194,6 +194,14 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 			nearby.sendMessage("\u00a74The dead close in on the village!");
 			nearby.playSound(center, Sound.EVENT_RAID_HORN, 1.0f, 0.8f);
 		}
+	}
+
+	/* default */ void track(final RaidState raid) {
+		raids.put(raid.getKey(), raid);
+	}
+
+	/* default */ boolean raidUnderWay() {
+		return !raids.isEmpty();
 	}
 
 	private Set<UUID> spawnRaiders(final Location center,

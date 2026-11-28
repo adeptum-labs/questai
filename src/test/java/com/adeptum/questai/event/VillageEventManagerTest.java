@@ -24,8 +24,6 @@ import com.adeptum.questai.reputation.Reputation;
 import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.villager.StoredLocation;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import java.lang.reflect.Field;
-import java.util.Map;
 import java.util.Set;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -50,12 +48,11 @@ class VillageEventManagerTest {
 	private WorldMock world;
 	private Standings standings;
 	private VillageEventManager events;
-	private Map<VillageKey, RaidState> raids;
 	private Zombie raider;
 	private Player defender;
 
 	@BeforeEach
-	void setUp() throws ReflectiveOperationException {
+	void setUp() {
 		server = MockBukkit.mock();
 		final PluginMock plugin = MockBukkit.createMockPlugin();
 		world = server.addSimpleWorld("village");
@@ -63,17 +60,11 @@ class VillageEventManagerTest {
 		events = new VillageEventManager(plugin, new VillagerProfileStore(plugin),
 			standings);
 		server.getPluginManager().registerEvents(events, plugin);
-		final Field field = VillageEventManager.class.getDeclaredField("raids");
-		field.setAccessible(true);
-		@SuppressWarnings("unchecked")
-		final Map<VillageKey, RaidState> held =
-			(Map<VillageKey, RaidState>) field.get(events);
-		raids = held;
 
 		final Location centre = new Location(world, 0, 64, 0);
 		raider = world.spawn(centre.clone().add(30, 0, 0), Zombie.class);
 		final VillageKey key = VillageKey.from(world.getUID(), 0, 0);
-		raids.put(key, new RaidState(key, StoredLocation.from(centre),
+		events.track(new RaidState(key, StoredLocation.from(centre),
 			System.currentTimeMillis() + VillageEvents.RAID_WINDOW_MILLIS,
 			Set.of(raider.getUniqueId())));
 		defender = server.addPlayer();
@@ -95,7 +86,7 @@ class VillageEventManagerTest {
 	void aRaiderCarriedOffWithItsChunkLeavesTheRaidToItsDefenders() {
 		raiderGone(EntityRemoveEvent.Cause.UNLOAD);
 
-		assertTrue(raids.isEmpty());
+		assertFalse(events.raidUnderWay());
 		verify(standings).change(eq(defender), any(Location.class),
 			eq(Reputation.RAID_DEFENDED));
 	}
@@ -106,7 +97,7 @@ class VillageEventManagerTest {
 
 		raiderGone(EntityRemoveEvent.Cause.UNLOAD);
 
-		assertTrue(raids.isEmpty());
+		assertFalse(events.raidUnderWay());
 		verify(standings, never()).change(any(Player.class), any(Location.class),
 			anyInt());
 	}
@@ -115,7 +106,7 @@ class VillageEventManagerTest {
 	void aRaiderThatFledFailsTheRaid() {
 		raiderGone(EntityRemoveEvent.Cause.DESPAWN);
 
-		assertTrue(raids.isEmpty());
+		assertFalse(events.raidUnderWay());
 		verify(standings).change(eq(defender), any(Location.class), anyInt());
 	}
 }
