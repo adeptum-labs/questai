@@ -260,10 +260,10 @@ public final class YamlFile {
 				moveOver(temp, target);
 				written = snapshot.generation();
 			} catch (final IOException e) {
-				// Left dirty so the next change, or the shutdown flush, retries
-				dirty.set(true);
 				plugin.getLogger().log(Level.SEVERE,
 					"Could not save " + file.getName(), e);
+				// Retried a delay later, or by the shutdown flush once stopping
+				markDirty();
 				deleteQuietly(temp);
 			}
 		}

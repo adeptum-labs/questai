@@ -212,6 +212,21 @@ class YamlFileTest {
 		assertEquals(2, reread().getInt("rows.a"));
 	}
 
+	@Test
+	void aFailedBackgroundWriteIsRetriedWithoutAnotherChange()
+		throws Throwable {
+
+		final YamlFile file = file();
+		rows.put("a", 2);
+		file.markDirty();
+
+		whileReadOnly(this::letTheFlushRun);
+		assertFalse(onDisk().exists());
+
+		letTheFlushRun();
+		assertEquals(2, reread().getInt("rows.a"));
+	}
+
 	/** Runs the action while nothing can be created in the folder. */
 	private void whileReadOnly(final Executable action) throws Throwable {
 		assumeTrue(FileSystems.getDefault().supportedFileAttributeViews()
