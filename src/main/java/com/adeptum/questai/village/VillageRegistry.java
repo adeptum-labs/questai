@@ -179,6 +179,7 @@ public class VillageRegistry {
 			return;
 		}
 		villages.remove(absorbedId);
+		file.forget("villages." + absorbedId);
 		aliases.put(absorbedId, survivorId);
 		file.markDirty();
 	}

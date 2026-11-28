@@ -220,6 +220,28 @@ class VillageRegistryTest {
 	}
 
 	@Test
+	void anUnreadableRowGoesWithTheVillageAbsorbedUnderItsId()
+		throws Exception {
+
+		final String id = WORLD_ID + "_0_0";
+		final Path file = tempDir.resolve("village-names.yml");
+		Files.writeString(file,
+			"villages:\n  " + id + ":\n    name: Broken\n    world: nonsense\n");
+		final VillageRegistry registry = registry();
+		final NamedVillage gone = registry.claim(
+			VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
+		final NamedVillage keep = registry.claim(
+			VillageKey.from(WORLD_ID, 10, 10), at(10, 10), "Woldmere");
+		assertEquals(id, gone.id());
+
+		registry.absorb(gone.id(), keep.id());
+		registry.flush();
+
+		assertFalse(YamlConfiguration.loadConfiguration(file.toFile())
+			.contains("villages." + id));
+	}
+
+	@Test
 	void aVillageKeepsItsIdWhenItsCentreMoves() {
 		final VillageRegistry registry = registry();
 		final NamedVillage claimed = registry.claim(
