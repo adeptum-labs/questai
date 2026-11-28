@@ -24,7 +24,6 @@ import com.adeptum.questai.resourcepack.ResourcePackManager;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
-import lombok.extern.slf4j.Slf4j;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -57,7 +56,6 @@ import org.joml.Vector3f;
  * entities riding the pig, because a vanilla client cannot be handed new
  * entity geometry — the same trick the rat's body uses.
  */
-@Slf4j
 public class FlyingPigPlugin implements SubPlugin {
 
 	private static final Component FLYING_PIG_NAME = Component.text("Flying Pig");
@@ -113,13 +111,13 @@ public class FlyingPigPlugin implements SubPlugin {
 
 	@Override
 	public void onEnable() {
-		log.atInfo().log("Flying Pigs Plugin Enabled!");
+		plugin.getLogger().info("[FlyingPigPlugin] Enabled.");
 		new FlightTask().runTaskTimer(plugin, FLIGHT_INTERVAL, FLIGHT_INTERVAL);
 	}
 
 	@Override
 	public void onDisable() {
-		log.atInfo().log("Flying Pigs Plugin Disabled!");
+		plugin.getLogger().info("[FlyingPigPlugin] Disabled.");
 	}
 
 	@EventHandler

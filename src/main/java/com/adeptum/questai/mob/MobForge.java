@@ -24,7 +24,6 @@ import com.adeptum.questai.SubPlugin;
 import com.adeptum.questai.utility.SpawnGround;
 import java.util.Map;
 import java.util.Random;
-import lombok.extern.slf4j.Slf4j;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -51,7 +50,6 @@ import org.bukkit.scheduler.BukkitTask;
  * registry-backed Attribute and Enchantment types, keeping the pure mob
  * logic loadable in tests.
  */
-@Slf4j
 public class MobForge implements SubPlugin {
 
 	private static final int CINDERLING_FIRE_TICKS = 60;
@@ -88,7 +86,7 @@ public class MobForge implements SubPlugin {
 		voiceTask = Bukkit.getScheduler().runTaskTimer(plugin,
 			() -> MobVoices.sweep(random),
 			VOICE_INTERVAL_TICKS, VOICE_INTERVAL_TICKS);
-		log.atInfo().log("MobForge enabled; the night grows stranger.");
+		plugin.getLogger().info("[MobForge] Enabled; the night grows stranger.");
 	}
 
 	@Override
@@ -96,7 +94,7 @@ public class MobForge implements SubPlugin {
 		if (voiceTask != null) {
 			voiceTask.cancel();
 		}
-		log.atInfo().log("MobForge disabled.");
+		plugin.getLogger().info("[MobForge] Disabled.");
 	}
 
 	@EventHandler(ignoreCancelled = true)
