@@ -61,7 +61,8 @@ public class PlayerMemory {
 		return !hasFirstHand() && hearsay.isEmpty();
 	}
 
-	private boolean hasFirstHand() {
+	/** True while the villager remembers the player from meeting them. */
+	public boolean hasFirstHand() {
 		return lastSeen != 0 || conversations != 0 || chain != null
 			|| !events.isEmpty();
 	}

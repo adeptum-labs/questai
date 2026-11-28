@@ -506,21 +506,32 @@ public final class VillagerProfileStore {
 		boolean forgot = false;
 		for (final Map.Entry<UUID, VillagerProfile> profile : profiles.entrySet()) {
 			final Map<UUID, PlayerMemory> players = profile.getValue().getPlayers();
-			for (final PlayerMemory memory : players.values()) {
+			for (final Map.Entry<UUID, PlayerMemory> player : players.entrySet()) {
+				final PlayerMemory memory = player.getValue();
 				forgot |= memory.forgetBefore(cutoff);
+				if (!memory.hasFirstHand()) {
+					// Unreadable events were first-hand too: gone with the rest
+					file.forget(memoryPath(profile.getKey(), player.getKey())
+						+ ".events");
+				}
 			}
+			// Unreadable hearsay may still be fresh, so its memory stays
 			final List<UUID> emptied = players.entrySet().stream()
-				.filter(player -> player.getValue().isEmpty())
+				.filter(player -> player.getValue().isEmpty() && !file.keeps(
+					memoryPath(profile.getKey(), player.getKey())))
 				.map(Map.Entry::getKey)
 				.toList();
 			for (final UUID playerId : emptied) {
 				players.remove(playerId);
-				file.forget(VILLAGERS + "." + profile.getKey() + ".players."
-					+ playerId);
+				file.forget(memoryPath(profile.getKey(), playerId));
 			}
 			forgot |= !emptied.isEmpty();
 		}
 		return forgot;
+	}
+
+	private static String memoryPath(final UUID villagerId, final UUID playerId) {
+		return VILLAGERS + "." + villagerId + ".players." + playerId;
 	}
 
 	/**

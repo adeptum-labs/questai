@@ -593,6 +593,31 @@ class VillagerProfileStoreTest {
 	}
 
 	@Test
+	void aMemoryOfHearsayAloneIsKeptWhileItsHearsayIsUnreadable()
+		throws Exception {
+
+		final UUID villagerId = UUID.randomUUID();
+		final UUID playerId = UUID.randomUUID();
+		final File file = new File(dataFolder, "villager-profiles.yml");
+		Files.writeString(file.toPath(), """
+			villagers:
+			  %s:
+			    name: Edric Dusk
+			    players:
+			      %s:
+			        hearsay:
+			        - scrawl
+			""".formatted(villagerId, playerId));
+
+		final VillagerProfileStore store = new VillagerProfileStore(plugin);
+		store.flush();
+
+		assertEquals(List.of("scrawl"), YamlConfiguration.loadConfiguration(file)
+			.getList("villagers." + villagerId + ".players." + playerId
+				+ ".hearsay"));
+	}
+
+	@Test
 	void gossipRoundFormsKinBetweenNearbyNamesakes() {
 		final UUID firstId = UUID.randomUUID();
 		final UUID secondId = UUID.randomUUID();

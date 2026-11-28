@@ -212,11 +212,25 @@ public final class YamlFile {
 	}
 
 	private boolean drop(final String path) {
-		final String under = path + ".";
-		final Predicate<String> doomed =
-			kept -> kept.equals(path) || kept.startsWith(under);
+		final Predicate<String> doomed = atOrUnder(path);
 		final boolean rows = keptRows.keySet().removeIf(doomed);
 		return keptItems.keySet().removeIf(doomed) || rows;
+	}
+
+	/**
+	 * Whether unreadable rows or list items are kept at or under
+	 * {@code path}, for a store that would otherwise take the row they
+	 * belong to for empty. On the server thread, like {@link #forget}.
+	 */
+	public boolean keeps(final String path) {
+		final Predicate<String> kept = atOrUnder(path);
+		return keptRows.keySet().stream().anyMatch(kept)
+			|| keptItems.keySet().stream().anyMatch(kept);
+	}
+
+	private static Predicate<String> atOrUnder(final String path) {
+		final String under = path + ".";
+		return kept -> kept.equals(path) || kept.startsWith(under);
 	}
 
 	private static Map<?, ?> asMap(final Object raw) {

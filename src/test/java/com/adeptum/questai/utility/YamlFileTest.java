@@ -396,6 +396,20 @@ class YamlFileTest {
 	}
 
 	@Test
+	void whatIsKeptIsFoundAtAndUnderItsPathOnly() throws IOException {
+		seed("rows:\n  a:\n    items:\n    - loose\n  ab: 7\n");
+		final YamlFile file = file();
+		final YamlConfiguration config = file.load();
+		file.readItems(config, "rows.a.items", item -> { });
+
+		assertTrue(file.keeps("rows.a"));
+		assertTrue(file.keeps("rows.a.items"));
+		assertFalse(file.keeps("rows.ab"));
+		file.forget("rows.a");
+		assertFalse(file.keeps("rows"));
+	}
+
+	@Test
 	void strictReadersRefuseTextAndReadMissingAsZero() {
 		final YamlConfiguration row = new YamlConfiguration();
 		row.set("n", 12);
