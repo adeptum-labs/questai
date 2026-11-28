@@ -133,10 +133,7 @@ public final class BuiltBlocks {
 		final List<SchematicEntry> cells = new ArrayList<>();
 		for (final BuildStage stage : BuildStage.values()) {
 			for (final SchematicEntry entry : schematic.stage(stage)) {
-				// Stakes and scaffolding come down when the build
-				// finishes; where they stood is not the standing works
-				if (entry.stage() == BuildStage.SURVEY
-					|| entry.role() == PaletteRole.SCAFFOLDING) {
+				if (entry.temporary()) {
 					continue;
 				}
 				maxY = Math.max(maxY, entry.y());

@@ -1345,8 +1345,7 @@ public class VillageFortification implements SubPlugin {
 
 		for (final BuildStage stage : BuildStage.values()) {
 			for (final SchematicEntry raw : schematic.stage(stage)) {
-				if (raw.role() != PaletteRole.SCAFFOLDING
-					&& raw.stage() != BuildStage.SURVEY) {
+				if (!raw.temporary()) {
 					continue;
 				}
 				final SchematicEntry entry = WorkSchematic.rotate(raw, rotation,
