@@ -24,6 +24,7 @@ import com.adeptum.questai.SubPlugin;
 import com.adeptum.questai.model.VillageInfo;
 import com.adeptum.questai.reputation.Reputation;
 import com.adeptum.questai.reputation.Standings;
+import com.adeptum.questai.utility.Cooldowns;
 import com.adeptum.questai.utility.Nearby;
 import com.adeptum.questai.utility.SpawnGround;
 import com.adeptum.questai.villager.MemoryEvent;
@@ -65,8 +66,8 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 
 	private final Map<VillageKey, RaidState> raids = new HashMap<>();
 	private final Map<VillageKey, FestivalState> festivals = new HashMap<>();
-	private final Map<VillageKey, Long> raidCooldownUntil = new HashMap<>();
-	private final Map<VillageKey, Long> festivalCooldownUntil = new HashMap<>();
+	private final Cooldowns<VillageKey> raidCooldowns = new Cooldowns<>();
+	private final Cooldowns<VillageKey> festivalCooldowns = new Cooldowns<>();
 	private BukkitTask task;
 
 	public VillageEventManager(final JavaPlugin plugin,
@@ -116,7 +117,7 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 		if (!VillageEvents.canStartRaid(world.getTime(),
 			ThreadLocalRandom.current().nextDouble())
 			|| raidActiveNear(world.getUID(), loc)
-			|| onCooldown(raidCooldownUntil, world.getUID(), loc)) {
+			|| onCooldown(raidCooldowns, world.getUID(), loc)) {
 			return;
 		}
 
@@ -134,14 +135,14 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 		if (!VillageEvents.canStartFestival(world.getTime(),
 			ThreadLocalRandom.current().nextDouble())
 			|| festivals.containsKey(key)
-			|| onCooldown(festivalCooldownUntil, world.getUID(), loc)
+			|| onCooldown(festivalCooldowns, world.getUID(), loc)
 			|| profiledVillagersNear(loc).size() < 2) {
 			return;
 		}
 
 		festivals.put(key, new FestivalState(key, StoredLocation.from(loc),
 			System.currentTimeMillis() + VillageEvents.FESTIVAL_WINDOW_MILLIS));
-		stampCooldown(festivalCooldownUntil, key,
+		stampCooldown(festivalCooldowns, key,
 			VillageEvents.FESTIVAL_COOLDOWN_MILLIS);
 
 		for (final Player nearby : playersNear(loc)) {
@@ -164,20 +165,20 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 		return false;
 	}
 
-	private boolean onCooldown(final Map<VillageKey, Long> cooldowns,
+	private static boolean onCooldown(final Cooldowns<VillageKey> cooldowns,
 		final UUID worldId, final Location loc) {
 
-		final Long until = cooldowns.get(
-			VillageKey.from(worldId, loc.getBlockX(), loc.getBlockZ()));
-		return until != null && until > System.currentTimeMillis();
+		return !cooldowns.isReady(
+			VillageKey.from(worldId, loc.getBlockX(), loc.getBlockZ()),
+			System.currentTimeMillis());
 	}
 
-	private void stampCooldown(final Map<VillageKey, Long> cooldowns,
+	private static void stampCooldown(final Cooldowns<VillageKey> cooldowns,
 		final VillageKey key, final long cooldownMillis) {
 
-		final long until = System.currentTimeMillis() + cooldownMillis;
+		final long now = System.currentTimeMillis();
 		for (final VillageKey neighbor : key.neighborhood()) {
-			cooldowns.put(neighbor, until);
+			cooldowns.start(neighbor, now, cooldownMillis);
 		}
 	}
 
@@ -192,7 +193,7 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 		raids.put(key, new RaidState(key, StoredLocation.from(center),
 			System.currentTimeMillis() + VillageEvents.RAID_WINDOW_MILLIS,
 			raiderIds));
-		stampCooldown(raidCooldownUntil, key, VillageEvents.RAID_COOLDOWN_MILLIS);
+		stampCooldown(raidCooldowns, key, VillageEvents.RAID_COOLDOWN_MILLIS);
 
 		for (final Player nearby : playersNear(center)) {
 			nearby.sendMessage("\u00a74The dead close in on the village!");
