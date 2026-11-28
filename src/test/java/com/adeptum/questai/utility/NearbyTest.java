@@ -23,6 +23,7 @@ package com.adeptum.questai.utility;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
+import java.util.Set;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Cow;
@@ -77,5 +78,19 @@ class NearbyTest {
 
 		assertEquals(List.of(close),
 			Nearby.villagers(new Location(world, 0, 64, 0), 48));
+	}
+
+	@Test
+	void villagersFindsOnlyVillagersWithinSixteenBlocksInHeight() {
+		final World world = server.addSimpleWorld("village");
+		final Villager above = world.spawn(new Location(world, 0, 78, 0),
+			Villager.class);
+		final Villager below = world.spawn(new Location(world, 0, 50, 0),
+			Villager.class);
+		world.spawn(new Location(world, 0, 84, 0), Villager.class);
+		world.spawn(new Location(world, 0, 44, 0), Villager.class);
+
+		assertEquals(Set.of(above, below), Set.copyOf(
+			Nearby.villagers(new Location(world, 0, 64, 0), 48)));
 	}
 }
