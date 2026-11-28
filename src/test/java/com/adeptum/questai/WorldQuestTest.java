@@ -370,6 +370,24 @@ class WorldQuestTest {
 
 		player.getInventory().addItem(new ItemStack(Material.OAK_LOG, 3));
 		player.closeInventory();
+		server.getScheduler().performOneTick();
+
+		assertEquals(3, collected(player, quest));
+	}
+
+	/**
+	 * The server hands back what was on the cursor or in the crafting grid
+	 * only once the window's close has been announced.
+	 */
+	@Test
+	void whatComesBackFromTheCursorAsAWindowClosesCounts() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_LOG, 5);
+		player.openInventory(server.createInventory(null, 9));
+
+		player.closeInventory();
+		player.getInventory().addItem(new ItemStack(Material.OAK_LOG, 3));
+		server.getScheduler().performOneTick();
 
 		assertEquals(3, collected(player, quest));
 	}
@@ -382,6 +400,7 @@ class WorldQuestTest {
 		player.openInventory(server.createInventory(null, 9));
 
 		player.closeInventory();
+		server.getScheduler().performOneTick();
 
 		assertTrue(messages(player).isEmpty());
 	}

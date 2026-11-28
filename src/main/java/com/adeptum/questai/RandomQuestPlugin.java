@@ -1154,18 +1154,25 @@ public class RandomQuestPlugin implements SubPlugin {
 
 	/**
 	 * Counts what came in other than by a pickup, crafted, traded or taken
-	 * from a chest, once the window it came through shuts.
+	 * from a chest, once the window it came through shuts. That is a tick
+	 * on: the cursor's and the crafting grid's items go back to the player
+	 * only after the close is announced.
 	 */
 	@EventHandler(priority = EventPriority.MONITOR)
 	public void onWindowClosed(InventoryCloseEvent event) {
 		if (event.getPlayer() instanceof Player player) {
-			questManager.getActiveQuests(player).stream()
-				.map(progress -> progress.getQuest().getObjective())
-				.filter(objective -> objective.getType() == COLLECT)
-				.map(objective -> Material.matchMaterial(objective.getTarget()))
-				.filter(Objects::nonNull).distinct().toList()
-				.forEach(material -> countCollected(player, material));
+			Bukkit.getScheduler().runTask(plugin,
+				() -> countAllCollected(player));
 		}
+	}
+
+	private void countAllCollected(final Player player) {
+		questManager.getActiveQuests(player).stream()
+			.map(progress -> progress.getQuest().getObjective())
+			.filter(objective -> objective.getType() == COLLECT)
+			.map(objective -> Material.matchMaterial(objective.getTarget()))
+			.filter(Objects::nonNull).distinct().toList()
+			.forEach(material -> countCollected(player, material));
 	}
 
 	private static int held(final Player player, final Material material) {
