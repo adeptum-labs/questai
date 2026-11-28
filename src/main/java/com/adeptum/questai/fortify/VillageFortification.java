@@ -11,9 +11,11 @@ import com.adeptum.questai.village.VillageRegistry;
 import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.StoredLocation;
 import com.adeptum.questai.villager.VillagerProfileStore;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
@@ -571,23 +573,35 @@ public class VillageFortification implements SubPlugin {
 		return !Nearby.players(site, witnessRadius).isEmpty();
 	}
 
-	private void place(final Location site, final int rotation,
+	private static void place(final Location site, final int rotation,
 		final BuildStage stage, final WorkSchematic schematic) {
 
-		final BiomePalette palette = BiomePalette.forBiome(site.getBlock()
-			.getBiome());
-		final List<SchematicEntry> entries =
-			new java.util.ArrayList<>(schematic.stage(stage));
-		entries.replaceAll(entry -> WorkSchematic.rotate(entry, rotation,
-			schematic.getWidth(), schematic.getDepth()));
-		entries.sort(PlacementOrder.comparator());
+		writeEntries(site.getWorld(), site.getBlockX(), site.getBlockY(),
+			site.getBlockZ(), BiomePalette.forBiome(site.getBlock().getBiome()),
+			laidOut(schematic, schematic.stage(stage), rotation),
+			VillageFortification::replaceable);
+	}
+
+	/** The entries turned the way the plan lies, in the order they go in. */
+	private static List<SchematicEntry> laidOut(final WorkSchematic schematic,
+		final List<SchematicEntry> entries, final int rotation) {
+
+		return entries.stream()
+			.map(entry -> WorkSchematic.rotate(entry, rotation,
+				schematic.getWidth(), schematic.getDepth()))
+			.sorted(PlacementOrder.comparator()).toList();
+	}
+
+	/** Writes the entries from the origin given, into the blocks accepted. */
+	private static void writeEntries(final org.bukkit.World world,
+		final int x, final int y, final int z, final BiomePalette palette,
+		final List<SchematicEntry> entries,
+		final Predicate<org.bukkit.block.Block> accepted) {
 
 		for (final SchematicEntry entry : entries) {
-			final org.bukkit.block.Block block = site.getWorld().getBlockAt(
-				site.getBlockX() + entry.x(),
-				site.getBlockY() + entry.y(),
-				site.getBlockZ() + entry.z());
-			if (!replaceable(block)) {
+			final org.bukkit.block.Block block = world.getBlockAt(
+				x + entry.x(), y + entry.y(), z + entry.z());
+			if (!accepted.test(block)) {
 				continue;
 			}
 			final org.bukkit.block.data.BlockData data =
@@ -1093,44 +1107,23 @@ public class VillageFortification implements SubPlugin {
 	}
 
 	/** Anchors a piece by its first wall cell — local {@code (0, z=1)}. */
-	private void placePiece(final org.bukkit.World world,
+	private static void placePiece(final org.bukkit.World world,
 		final WorkSchematic piece, final PalisadeRing.RingModule slot,
 		final int baseY) {
 
-		final BiomePalette palette = BiomePalette.forBiome(
-			world.getBlockAt(slot.x(), baseY, slot.z()).getBiome());
 		final SchematicEntry anchor = WorkSchematic.rotate(
 			new SchematicEntry(0, 0, 1, PaletteRole.AIR, null,
 				BuildStage.SHELL),
 			slot.rotation(), piece.getWidth(), piece.getDepth());
-
-		final List<SchematicEntry> entries = new java.util.ArrayList<>();
-		for (final BuildStage stage : BuildStage.values()) {
-			entries.addAll(piece.stage(stage));
-		}
-		entries.replaceAll(entry -> WorkSchematic.rotate(entry,
-			slot.rotation(), piece.getWidth(), piece.getDepth()));
-		entries.sort(PlacementOrder.comparator());
-
-		for (final SchematicEntry entry : entries) {
-			final org.bukkit.block.Block block = world.getBlockAt(
-				slot.x() + entry.x() - anchor.x(),
-				baseY + entry.y(),
-				slot.z() + entry.z() - anchor.z());
-			// A wall goes through the canopy it stands in, but never
-			// through the timber of somebody's cabin
-			if (!replaceable(block)
-				&& !GroundCover.isGrowth(block.getType())) {
-
-				continue;
-			}
-			final org.bukkit.block.data.BlockData data =
-				palette.resolve(entry.role(), entry.state());
-			if (data != null) {
-				block.setBlockData(data,
-					PlacementOrder.needsPhysics(entry.role()));
-			}
-		}
+		final List<SchematicEntry> entries = Arrays.stream(BuildStage.values())
+			.flatMap(stage -> piece.stage(stage).stream()).toList();
+		// A wall goes through the canopy it stands in, but never through the
+		// timber of somebody's cabin
+		writeEntries(world, slot.x() - anchor.x(), baseY, slot.z() - anchor.z(),
+			BiomePalette.forBiome(
+				world.getBlockAt(slot.x(), baseY, slot.z()).getBiome()),
+			laidOut(piece, entries, slot.rotation()),
+			block -> replaceable(block) || GroundCover.isGrowth(block.getType()));
 	}
 
 	/** Opening the wall is loud and deliberate, not a silent swap. */
