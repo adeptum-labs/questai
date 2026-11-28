@@ -27,8 +27,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -48,12 +46,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
-import org.bukkit.Server;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.plugin.IllegalPluginAccessException;
-import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitScheduler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -207,16 +201,13 @@ class YamlFileTest {
 
 	@Test
 	void aChangeTheSchedulerRefusesIsLeftForTheShutdownFlush() {
-		final Server stopping = mock(Server.class);
-		final BukkitScheduler refusing = mock(BukkitScheduler.class);
-		when(stopping.getScheduler()).thenReturn(refusing);
-		when(refusing.runTaskLater(any(Plugin.class), any(Runnable.class),
-			anyLong())).thenThrow(new IllegalPluginAccessException("disabled"));
-		when(plugin.getServer()).thenReturn(stopping);
+		scheduler.refuseNextDelayed();
 		final YamlFile file = file();
 		rows.put("a", 1);
 
 		assertDoesNotThrow(file::markDirty);
+		file.markDirty();
+		assertEquals(1, scheduler.pending(), "a refusal blocks no later try");
 
 		file.flush();
 		assertEquals(1, reread().getInt("rows.a"));

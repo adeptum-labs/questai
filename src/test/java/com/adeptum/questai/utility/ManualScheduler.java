@@ -28,6 +28,7 @@ import static org.mockito.Mockito.when;
 import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.Server;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
 
@@ -40,6 +41,7 @@ import org.bukkit.scheduler.BukkitScheduler;
 public final class ManualScheduler {
 
 	private final List<Delayed> delayed = new ArrayList<>();
+	private boolean refuseNext;
 	private final List<Runnable> background = new ArrayList<>();
 	private final Server server = mock(Server.class);
 	private long now;
@@ -65,7 +67,16 @@ public final class ManualScheduler {
 	}
 
 	private synchronized void later(final Runnable task, final long delay) {
+		if (refuseNext) {
+			refuseNext = false;
+			throw new IllegalPluginAccessException("disabled");
+		}
 		delayed.add(new Delayed(task, now + delay));
+	}
+
+	/** Refuses the next delayed task, as for a plugin being disabled. */
+	public synchronized void refuseNextDelayed() {
+		refuseNext = true;
 	}
 
 	private synchronized void inBackground(final Runnable task) {
