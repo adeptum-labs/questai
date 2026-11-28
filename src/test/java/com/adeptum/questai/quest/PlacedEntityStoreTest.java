@@ -73,7 +73,7 @@ class PlacedEntityStoreTest {
 		final PlacedEntityStore store = new PlacedEntityStore(plugin);
 		final Location loc = new Location(world, 100.5, 64, 200.5);
 
-		store.record(PlacedEntityStore.Kind.CHEST, loc);
+		store.recordChest(loc, UUID.randomUUID());
 		store.flush();
 
 		final File file = new File(dataFolder, "placed-entities.yml");
@@ -89,7 +89,7 @@ class PlacedEntityStoreTest {
 		final PlacedEntityStore store = new PlacedEntityStore(plugin);
 		final Location loc = new Location(world, 100.5, 64, 200.5);
 
-		store.record(PlacedEntityStore.Kind.CHEST, loc);
+		store.recordChest(loc, UUID.randomUUID());
 		store.forget(PlacedEntityStore.Kind.CHEST, loc);
 		store.flush();
 
@@ -103,8 +103,8 @@ class PlacedEntityStoreTest {
 		final PlacedEntityStore first = new PlacedEntityStore(plugin);
 		final Location chestLoc = new Location(world, 100.5, 64, 200.5);
 		final Location npcLoc = new Location(world, 50.5, 70, 150.5);
-		first.record(PlacedEntityStore.Kind.CHEST, chestLoc);
-		first.record(PlacedEntityStore.Kind.HIDDEN_NPC, npcLoc);
+		first.recordChest(chestLoc, UUID.randomUUID());
+		first.recordHiddenNpc(npcLoc, UUID.randomUUID());
 		first.flush();
 
 		final PlacedEntityStore second = new PlacedEntityStore(plugin);
@@ -129,8 +129,8 @@ class PlacedEntityStoreTest {
 		final PlacedEntityStore store = new PlacedEntityStore(plugin);
 		store.sweepOrphans();
 
-		store.record(PlacedEntityStore.Kind.CHEST,
-			new Location(world, 100.5, 64, 200.5));
+		store.recordChest(new Location(world, 100.5, 64, 200.5),
+			UUID.randomUUID());
 		store.flush();
 
 		final List<?> chests =

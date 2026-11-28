@@ -28,6 +28,9 @@ import com.adeptum.questai.quest.QuestTags;
 import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import com.gmail.nossr50.api.ExperienceAPI;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BiConsumer;
@@ -39,6 +42,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,6 +65,7 @@ import static org.mockito.Mockito.*;
 class WorldQuestTest {
 
 	private ServerMock server;
+	private PluginMock plugin;
 	private WorldMock world;
 	private RandomQuestPlugin quests;
 	private VillagerProfileStore profiles;
@@ -70,7 +75,7 @@ class WorldQuestTest {
 	@BeforeEach
 	void setUp() {
 		server = MockBukkit.mock(new MapStandInServer());
-		final PluginMock plugin = MockBukkit.createMockPlugin();
+		plugin = MockBukkit.createMockPlugin();
 		world = server.addSimpleWorld("quest");
 		xp = mockStatic(ExperienceAPI.class);
 		final ConversationManager conversations = mock(ConversationManager.class);
@@ -299,5 +304,86 @@ class WorldQuestTest {
 		entitiesLoad(hidden);
 
 		assertTrue(hidden.isValid());
+	}
+
+	@Test
+	void anAbandonedHuntTakesItsChestAndLootAway() {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		takeOn(player, QuestObjective.Type.TREASURE, destination);
+
+		quests.getQuestManager().abandonQuest(player, 0);
+
+		assertEquals(Material.AIR, destination.getBlock().getType());
+	}
+
+	@Test
+	void aChestPutWhereAnAbandonedHuntsStoodStays() {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		takeOn(player, QuestObjective.Type.TREASURE, destination);
+		putOwnChest(destination);
+
+		quests.getQuestManager().abandonQuest(player, 0);
+
+		assertOwnChestStands(destination);
+	}
+
+	private void putOwnChest(final Location where) {
+		where.getBlock().setType(Material.AIR);
+		where.getBlock().setType(Material.CHEST);
+		chestAt(where).getInventory().addItem(new ItemStack(Material.DIAMOND, 7));
+	}
+
+	private void assertOwnChestStands(final Location where) {
+		assertEquals(Material.CHEST, where.getBlock().getType());
+		assertTrue(chestAt(where).getInventory()
+			.containsAtLeast(new ItemStack(Material.DIAMOND), 7));
+	}
+
+	/** As after a crash: the next start sweeps what is on record. */
+	private void startAgainWith(final String placed) throws IOException {
+		final File file = new File(plugin.getDataFolder(), "placed-entities.yml");
+		file.getParentFile().mkdirs();
+		Files.writeString(file.toPath(), placed);
+		new RandomQuestPlugin(plugin, mock(ConversationManager.class),
+			mock(QuestGenerationService.class), prompt -> "Edric Stone",
+			profiles, mock(VillageEventManager.class), null).onEnable();
+	}
+
+	private String chestRow(final Location where, final String extra) {
+		return "chests:\n- world: " + world.getUID() + "\n  x: "
+			+ where.getBlockX() + "\n  y: " + where.getBlockY() + "\n  z: "
+			+ where.getBlockZ() + "\n" + extra;
+	}
+
+	@Test
+	void theStartupSweepTakesOnlyTheChestItRecorded() throws IOException {
+		final Location left = new Location(world, 900, 64, 900);
+		final Location replaced = new Location(world, -900, 64, 900);
+		final Quest quest = new Quest();
+		left.getBlock().setType(Material.CHEST);
+		final Chest tagged = chestAt(left);
+		QuestTags.tag(tagged, quest);
+		tagged.update();
+		putOwnChest(replaced);
+
+		startAgainWith(chestRow(left, "  quest: " + quest.getId() + "\n")
+			+ chestRow(replaced, "  quest: " + quest.getId() + "\n")
+				.substring("chests:\n".length()));
+
+		assertEquals(Material.AIR, left.getBlock().getType());
+		assertOwnChestStands(replaced);
+	}
+
+	/** Recorded before chests were tagged: any chest there is taken. */
+	@Test
+	void theStartupSweepTakesAChestRecordedWithoutItsQuest() throws IOException {
+		final Location left = new Location(world, 900, 64, 900);
+		left.getBlock().setType(Material.CHEST);
+
+		startAgainWith(chestRow(left, ""));
+
+		assertEquals(Material.AIR, left.getBlock().getType());
 	}
 }

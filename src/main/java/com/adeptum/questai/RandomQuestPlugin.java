@@ -689,8 +689,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		final org.bukkit.Location dest = quest.getDestination();
 
 		if (type == TREASURE && dest != null) {
-			dest.getBlock().setType(Material.AIR);
-			placedEntityStore.forget(PlacedEntityStore.Kind.CHEST, dest);
+			placedEntityStore.removeChest(dest, quest.getId());
 		}
 
 		if (type == FIND_NPC && dest != null) {
@@ -880,7 +879,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			fillTreasureLoot(chest.getInventory(),
 				RelicItems.ownedRelics(player.getInventory().getContents()));
 		}
-		placedEntityStore.record(PlacedEntityStore.Kind.CHEST, loc);
+		placedEntityStore.recordChest(loc, quest.getId());
 	}
 
 	private void fillTreasureLoot(final Inventory inv,

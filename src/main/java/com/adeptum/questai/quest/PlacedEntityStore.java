@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.logging.Level;
@@ -33,6 +34,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.Chest;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Villager;
@@ -58,11 +60,12 @@ public final class PlacedEntityStore {
 	public enum Kind { CHEST, HIDDEN_NPC }
 
 	/**
-	 * A placed chest or hidden villager. The villager's entity id is null
-	 * for a chest, and for a villager recorded before the id was kept.
+	 * A placed chest or hidden villager. A chest keeps its quest's id, a
+	 * villager its entity id; each is null for the other, and in a row
+	 * written before it was kept.
 	 */
 	public record Entry(Kind kind, UUID worldId, int x, int y, int z,
-		UUID entityId) {
+		UUID questId, UUID entityId) {
 
 		public Location toLocation() {
 			final World world = Bukkit.getWorld(worldId);
@@ -102,22 +105,22 @@ public final class PlacedEntityStore {
 		file.flush();
 	}
 
-	public void record(final Kind kind, final Location loc) {
-		record(kind, loc, null);
+	public void recordChest(final Location loc, final UUID questId) {
+		record(Kind.CHEST, loc, questId, null);
 	}
 
 	public void recordHiddenNpc(final Location loc, final UUID entityId) {
-		record(Kind.HIDDEN_NPC, loc, entityId);
+		record(Kind.HIDDEN_NPC, loc, null, entityId);
 	}
 
 	private void record(final Kind kind, final Location loc,
-		final UUID entityId) {
+		final UUID questId, final UUID entityId) {
 
 		if (loc == null || loc.getWorld() == null) {
 			return;
 		}
-		entries.add(new Entry(kind, loc.getWorld().getUID(),
-			loc.getBlockX(), loc.getBlockY(), loc.getBlockZ(), entityId));
+		entries.add(new Entry(kind, loc.getWorld().getUID(), loc.getBlockX(),
+			loc.getBlockY(), loc.getBlockZ(), questId, entityId));
 		file.markDirty();
 	}
 
@@ -125,6 +128,29 @@ public final class PlacedEntityStore {
 		if (loc != null && loc.getWorld() != null) {
 			forgetIf(e -> isAt(e, kind, loc));
 		}
+	}
+
+	/** Removes the quest's chest, loot and all, if it still stands. */
+	public void removeChest(final Location loc, final UUID questId) {
+		removeTreasureChest(loc, questId);
+		forget(Kind.CHEST, loc);
+	}
+
+	/**
+	 * Removes a treasure chest and its loot, but only while the block is
+	 * still the chest the quest placed: tagged with the quest's id, or, if
+	 * recorded before chests were tagged, any chest still there untagged.
+	 */
+	private static boolean removeTreasureChest(final Location loc,
+		final UUID questId) {
+
+		if (!(loc.getBlock().getState() instanceof Chest chest)
+			|| !Objects.equals(QuestTags.questIdOf(chest), questId)) {
+			return false;
+		}
+		chest.getInventory().clear();
+		loc.getBlock().setType(Material.AIR);
+		return true;
 	}
 
 	public void forgetHiddenNpc(final UUID entityId) {
@@ -183,8 +209,7 @@ public final class PlacedEntityStore {
 				continue;
 			}
 			if (entry.kind() == Kind.CHEST) {
-				if (loc.getBlock().getType() == Material.CHEST) {
-					loc.getBlock().setType(Material.AIR);
+				if (removeTreasureChest(loc, entry.questId())) {
 					swept++;
 				}
 			} else if (entry.entityId() == null) {
@@ -224,13 +249,16 @@ public final class PlacedEntityStore {
 	}
 
 	private static Entry entry(final Kind kind, final Map<?, ?> item) {
-		final Object entityId = item.get("entity");
 		return new Entry(kind,
 			UUID.fromString(String.valueOf(item.get("world"))),
 			((Number) item.get("x")).intValue(),
 			((Number) item.get("y")).intValue(),
 			((Number) item.get("z")).intValue(),
-			entityId == null ? null : UUID.fromString(String.valueOf(entityId)));
+			idOf(item.get("quest")), idOf(item.get("entity")));
+	}
+
+	private static UUID idOf(final Object id) {
+		return id == null ? null : UUID.fromString(String.valueOf(id));
 	}
 
 	private void writeTo(final YamlConfiguration cfg) {
@@ -249,6 +277,9 @@ public final class PlacedEntityStore {
 			row.put("x", e.x());
 			row.put("y", e.y());
 			row.put("z", e.z());
+			if (e.questId() != null) {
+				row.put("quest", e.questId().toString());
+			}
 			if (e.entityId() != null) {
 				row.put("entity", e.entityId().toString());
 			}
