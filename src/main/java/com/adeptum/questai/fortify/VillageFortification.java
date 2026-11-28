@@ -1142,8 +1142,7 @@ public class VillageFortification implements SubPlugin {
 		return switch (kind) {
 			case MODULE_A -> PIECE_A;
 			case MODULE_B -> PIECE_B;
-			case CORNER -> PIECE_CORNER;
-			case FILLER -> PIECE_CORNER;
+			case CORNER, FILLER -> PIECE_CORNER;
 		};
 	}
 
