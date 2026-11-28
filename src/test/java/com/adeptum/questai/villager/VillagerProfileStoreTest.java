@@ -565,6 +565,41 @@ class VillagerProfileStoreTest {
 	}
 
 	@Test
+	void aMalformedPlayerMemoryIsKeptAndTheProfileReadAround()
+		throws Exception {
+
+		final UUID villagerId = UUID.randomUUID();
+		final UUID playerId = UUID.randomUUID();
+		final UUID scalarId = UUID.randomUUID();
+		final long now = System.currentTimeMillis();
+		final File file = new File(dataFolder, "villager-profiles.yml");
+		Files.writeString(file.toPath(), """
+			villagers:
+			  %s:
+			    name: Edric Dusk
+			    seen: %d
+			    players:
+			      not-a-uuid:
+			        lastSeen: %d
+			      %s: 5
+			      %s:
+			        lastSeen: %d
+			""".formatted(villagerId, now, now, scalarId, playerId, now));
+
+		final VillagerProfileStore store = new VillagerProfileStore(plugin);
+		assertEquals("Edric Dusk", store.getName(villagerId));
+		assertEquals(Set.of(playerId), store.get(villagerId).getPlayers().keySet());
+		store.recordConversation(villagerId, playerId);
+		store.flush();
+
+		final YamlConfiguration saved = YamlConfiguration.loadConfiguration(file);
+		final String players = "villagers." + villagerId + ".players.";
+		assertEquals(now, saved.getLong(players + "not-a-uuid.lastSeen"));
+		assertEquals(5, saved.getInt(players + scalarId));
+		assertEquals(1, saved.getInt(players + playerId + ".conversations"));
+	}
+
+	@Test
 	void malformedEventsGoWithTheStalePlayerMemoryTheyBelongTo()
 		throws Exception {
 

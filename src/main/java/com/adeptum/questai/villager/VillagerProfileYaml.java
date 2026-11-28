@@ -33,9 +33,9 @@ import org.bukkit.configuration.ConfigurationSection;
 
 /**
  * One villager profile as a row of villager-profiles.yml. A profile without
- * a name is refused; a bad tie, event or piece of hearsay inside an
- * otherwise sound profile is logged and kept as found, and a bad location
- * or chain is logged and left out.
+ * a name is refused; a bad tie, player memory, event or piece of hearsay
+ * inside an otherwise sound profile is logged and kept as found, and a bad
+ * location or chain is logged and left out.
  */
 final class VillagerProfileYaml {
 
@@ -64,7 +64,8 @@ final class VillagerProfileYaml {
 		file.readItems(row, "relationships", tie -> ties.add(readTie(tie)));
 		profile.getRelationships().addAll(
 			ties.stream().limit(Relationship.MAX_TIES).toList());
-		readPlayers(row.getConfigurationSection("players"), profile);
+		file.readRows(row, "players", (playerId, memory) -> profile.getPlayers()
+			.put(UUID.fromString(playerId), readPlayer(memory)));
 		return profile;
 	}
 
@@ -87,20 +88,6 @@ final class VillagerProfileYaml {
 			Relationship.Type.valueOf(String.valueOf(row.get("type"))),
 			UUID.fromString(String.valueOf(row.get("other"))),
 			String.valueOf(row.get("name")));
-	}
-
-	private void readPlayers(final ConfigurationSection players,
-		final VillagerProfile profile) {
-
-		if (players == null) {
-			return;
-		}
-		for (final String key : players.getKeys(false)) {
-			final ConfigurationSection sec = players.getConfigurationSection(key);
-			if (sec != null) {
-				profile.getPlayers().put(UUID.fromString(key), readPlayer(sec));
-			}
-		}
 	}
 
 	private PlayerMemory readPlayer(final ConfigurationSection sec) {
