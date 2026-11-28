@@ -60,8 +60,10 @@ import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import java.util.ArrayDeque;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
@@ -115,6 +117,12 @@ public class RandomQuestPlugin implements SubPlugin {
 	 * model met with that many requests at once throttles or drops them.
 	 */
 	private static final int MAX_NAMING_REQUESTS = 2;
+	/**
+	 * How long, in server ticks, a villager the model could not name waits
+	 * before it is asked again: an outage or a missing key fails every call,
+	 * and each chunk load would otherwise ask for every villager in it.
+	 */
+	/* default */ static final int NAMING_RETRY_TICKS = 20 * 60 * 10;
 	private static final Set<EntityRemoveEvent.Cause> VILLAGER_GONE = EnumSet.of(
 		EntityRemoveEvent.Cause.DEATH, EntityRemoveEvent.Cause.DESPAWN,
 		EntityRemoveEvent.Cause.OUT_OF_WORLD,
@@ -144,6 +152,8 @@ public class RandomQuestPlugin implements SubPlugin {
 	private final Set<UUID> naming = new HashSet<>();
 	private final Queue<UUID> waitingForName = new ArrayDeque<>();
 	private int namingRequests;
+	/** The tick each villager the model could not name may be asked again. */
+	private final Map<UUID, Integer> namingRetryAt = new HashMap<>();
 
 	public RandomQuestPlugin(JavaPlugin plugin, ConversationManager conversationManager,
 		QuestGenerationService questService, ChatClient chatClient,
@@ -773,7 +783,9 @@ public class RandomQuestPlugin implements SubPlugin {
 	 * meanwhile, and only a few at a time: the rest wait their turn.
 	 */
 	private void generateUniqueNameForVillager(Villager villager) {
-		if (!naming.add(villager.getUniqueId())) {
+		final Integer retryAt = namingRetryAt.get(villager.getUniqueId());
+		if (retryAt != null && Bukkit.getCurrentTick() < retryAt
+			|| !naming.add(villager.getUniqueId())) {
 			return;
 		}
 		if (namingRequests < MAX_NAMING_REQUESTS) {
@@ -784,9 +796,8 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
-	 * A failed call names the villager too, so it is not asked again. One
-	 * gone by the time its name comes is left to be named when it next
-	 * loads.
+	 * A villager gone by the time its name comes is left to be named when it
+	 * next loads, and one the model could not name, once it has waited.
 	 */
 	private void askForName(Villager villager) {
 		final UUID villagerId = villager.getUniqueId();
@@ -794,22 +805,30 @@ public class RandomQuestPlugin implements SubPlugin {
 			villager.getProfession().name());
 		namingRequests++;
 		AiChat.askAsync(plugin, chatClient, "a villager's name", prompt,
-			"Villager", reply -> {
-				try {
-					if (Bukkit.getEntity(villagerId) instanceof Villager named) {
-						final String uniqueName = profileStore.register(villagerId,
-							VillagerPersona.parse(reply),
-							named.getProfession().name());
-						named.setCustomName("§a" + uniqueName);
-						named.setCustomNameVisible(true);
-						sight(named);
-					}
-				} finally {
-					namingRequests--;
-					naming.remove(villagerId);
-					askForNextName();
-				}
-			});
+			reply -> afterNaming(villagerId, () -> name(villagerId, reply)),
+			() -> afterNaming(villagerId, () -> namingRetryAt.put(villagerId,
+				Bukkit.getCurrentTick() + NAMING_RETRY_TICKS)));
+	}
+
+	private void name(final UUID villagerId, final String reply) {
+		namingRetryAt.remove(villagerId);
+		if (Bukkit.getEntity(villagerId) instanceof Villager named) {
+			final String uniqueName = profileStore.register(villagerId,
+				VillagerPersona.parse(reply), named.getProfession().name());
+			named.setCustomName("§a" + uniqueName);
+			named.setCustomNameVisible(true);
+			sight(named);
+		}
+	}
+
+	private void afterNaming(final UUID villagerId, final Runnable outcome) {
+		try {
+			outcome.run();
+		} finally {
+			namingRequests--;
+			naming.remove(villagerId);
+			askForNextName();
+		}
 	}
 
 	/** One gone meanwhile is left to be named when it next loads. */

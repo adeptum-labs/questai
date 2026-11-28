@@ -173,19 +173,40 @@ class VillagerLifecycleTest {
 	}
 
 	@Test
-	void aVillagerTheModelCouldNotNameIsNamedAnywayAndNotAskedAgain() {
+	void aVillagerTheModelCouldNotNameIsLeftUnnamedAndNotAskedAgainSoon() {
 		model = prompt -> {
 			throw new IllegalStateException("timed out");
 		};
-		final Villager villager = namedVillager(at(0, 0));
+		plugin.getLogger().setUseParentHandlers(false);
+		final Villager villager = world.spawn(at(0, 0), Villager.class);
+		settle();
 
 		server.getPluginManager().callEvent(new EntitiesLoadEvent(
 			villager.getLocation().getChunk(), List.of(villager)));
 		settle();
 
 		assertEquals(1, asked.get());
-		assertEquals("§a" + profiles.getName(villager.getUniqueId()),
-			villager.getCustomName());
+		assertFalse(profiles.hasProfile(villager.getUniqueId()));
+		assertNull(villager.getCustomName());
+	}
+
+	@Test
+	void aVillagerTheModelCouldNotNameIsAskedAgainLater() {
+		model = prompt -> {
+			throw new IllegalStateException("timed out");
+		};
+		plugin.getLogger().setUseParentHandlers(false);
+		final Villager villager = world.spawn(at(0, 0), Villager.class);
+		settle();
+		model = prompt -> "Edric Stone";
+
+		server.getScheduler().performTicks(RandomQuestPlugin.NAMING_RETRY_TICKS);
+		server.getPluginManager().callEvent(new EntitiesLoadEvent(
+			villager.getLocation().getChunk(), List.of(villager)));
+		tickUntil(() -> profiles.hasProfile(villager.getUniqueId()));
+
+		assertEquals(2, asked.get());
+		assertEquals("§aEdric Stone", villager.getCustomName());
 	}
 
 	@Test
