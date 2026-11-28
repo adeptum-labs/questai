@@ -426,6 +426,7 @@ public final class VillagerProfileStore {
 		file.readRows(file.load(), "villagers", (key, row) ->
 			profiles.put(UUID.fromString(key), yaml.read(row)));
 		forgetStaleMemories();
+		forgetVanishedVillagers();
 	}
 
 	/**
@@ -443,6 +444,20 @@ public final class VillagerProfileStore {
 			forgot |= profile.getPlayers().values().removeIf(PlayerMemory::isEmpty);
 		}
 		return forgot;
+	}
+
+	/**
+	 * A villager is seen, and its location stored, on every chunk load and
+	 * click; one with no location and nothing remembered inside the
+	 * retention window has died unnoticed or not been seen in that time.
+	 */
+	private void forgetVanishedVillagers() {
+		profiles.entrySet().stream()
+			.filter(entry -> entry.getValue().getLocation() == null
+				&& entry.getValue().getPlayers().isEmpty())
+			.map(Map.Entry::getKey)
+			.toList()
+			.forEach(this::remove);
 	}
 
 	/** Locked: register may change the profiles from an async thread. */

@@ -694,6 +694,10 @@ public class RandomQuestPlugin implements SubPlugin {
 				Bukkit.getScheduler().runTask(plugin, () -> {
 					villager.setCustomName("§a" + uniqueName);
 					villager.setCustomNameVisible(true);
+					if (villager.isValid()) {
+						profileStore.updateLocation(villager.getUniqueId(),
+							villager.getLocation());
+					}
 				});
 			} catch (Exception e) {
 				logger.log(Level.SEVERE,

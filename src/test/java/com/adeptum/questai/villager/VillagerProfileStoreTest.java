@@ -67,6 +67,16 @@ class VillagerProfileStoreTest {
 		mocks.close();
 	}
 
+	/** Stores a sighting, so the profile is not pruned as vanished on load. */
+	private static void seen(final VillagerProfileStore store,
+		final UUID villagerId) {
+
+		final org.bukkit.World world = mock(org.bukkit.World.class);
+		when(world.getUID()).thenReturn(UUID.randomUUID());
+		store.updateLocation(villagerId,
+			new org.bukkit.Location(world, 0, 64, 0));
+	}
+
 	private static VillagerPersona persona(final String name) {
 		return new VillagerPersona(name,
 			List.of("gruff", "kind"), "Back again, traveler?");
@@ -79,6 +89,7 @@ class VillagerProfileStoreTest {
 		final String name = first.register(villagerId,
 			persona("Edric Stone"), "FARMER");
 		assertEquals("Edric Stone", name);
+		seen(first, villagerId);
 		first.flush();
 
 		final VillagerProfileStore second = new VillagerProfileStore(plugin);
@@ -181,7 +192,9 @@ class VillagerProfileStoreTest {
 			    profession: FARMER
 			  %s:
 			    name: Valid Name
-			""".formatted(namelessId, validId);
+			    location:
+			      world: %s
+			""".formatted(namelessId, validId, UUID.randomUUID());
 		final File file = new File(dataFolder, "villager-profiles.yml");
 		Files.writeString(file.toPath(), yaml);
 
@@ -281,6 +294,7 @@ class VillagerProfileStoreTest {
 		final UUID villagerId = UUID.randomUUID();
 		final VillagerProfileStore store = new VillagerProfileStore(plugin);
 		store.register(villagerId, persona("Mira Bloom"), "LIBRARIAN");
+		store.recordConversation(villagerId, UUID.randomUUID());
 		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
@@ -379,6 +393,7 @@ class VillagerProfileStoreTest {
 		final UUID playerId = UUID.randomUUID();
 		final VillagerProfileStore store = new VillagerProfileStore(plugin);
 		store.register(villagerId, persona("Goran Dusk"), "CLERIC");
+		seen(store, villagerId);
 		store.addHearsay(villagerId, playerId,
 			new HearsayEvent(MemoryEvent.Type.QUEST_COMPLETED, "Old News",
 				"Edric Stone",
@@ -396,6 +411,8 @@ class VillagerProfileStoreTest {
 		final VillagerProfileStore store = new VillagerProfileStore(plugin);
 		store.register(firstId, persona("Edric Dusk"), "FARMER");
 		store.register(secondId, persona("Mira Dusk"), "LIBRARIAN");
+		seen(store, firstId);
+		seen(store, secondId);
 
 		assertTrue(store.addTie(firstId, secondId, Relationship.Type.KIN));
 		store.flush();
@@ -436,6 +453,7 @@ class VillagerProfileStoreTest {
 		final UUID villagerId = UUID.randomUUID();
 		final VillagerProfileStore store = new VillagerProfileStore(plugin);
 		store.register(villagerId, persona("Edric Dusk"), "FARMER");
+		seen(store, villagerId);
 		store.flush();
 
 		final File file = new File(dataFolder, "villager-profiles.yml");
@@ -585,11 +603,38 @@ class VillagerProfileStoreTest {
 	}
 
 	@Test
+	void profilesWithNoLocationAndNoRecentMemoryArePrunedOnLoad() {
+		final UUID vanishedId = UUID.randomUUID();
+		final UUID housedId = UUID.randomUUID();
+		final UUID rememberedId = UUID.randomUUID();
+		final org.bukkit.World world = mock(org.bukkit.World.class);
+		when(world.getUID()).thenReturn(UUID.randomUUID());
+		final VillagerProfileStore store = new VillagerProfileStore(plugin);
+		store.register(vanishedId, persona("Edric Dusk"), "FARMER");
+		store.register(housedId, persona("Mira Dusk"), "LIBRARIAN");
+		store.register(rememberedId, persona("Goran Ashe"), "CLERIC");
+		store.updateLocation(housedId, new org.bukkit.Location(world, 0, 64, 0));
+		store.recordConversation(rememberedId, UUID.randomUUID());
+		store.recordConversation(vanishedId, UUID.randomUUID());
+		store.get(vanishedId).getPlayers().values().forEach(memory ->
+			memory.setLastSeen(System.currentTimeMillis() - FORTY_DAYS_MILLIS));
+		store.addTie(housedId, vanishedId, Relationship.Type.KIN);
+		store.flush();
+
+		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
+		assertFalse(reloaded.hasProfile(vanishedId));
+		assertTrue(reloaded.hasProfile(housedId));
+		assertTrue(reloaded.hasProfile(rememberedId));
+		assertTrue(reloaded.tieTargets(housedId).isEmpty());
+	}
+
+	@Test
 	void oldPlayerMemoryIsPrunedOnLoad() {
 		final UUID villagerId = UUID.randomUUID();
 		final UUID playerId = UUID.randomUUID();
 		final VillagerProfileStore store = new VillagerProfileStore(plugin);
 		store.register(villagerId, persona("Mira Bloom"), "LIBRARIAN");
+		seen(store, villagerId);
 		store.recordConversation(villagerId, playerId);
 
 		// Age the memory beyond the retention window and persist it
