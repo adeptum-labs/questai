@@ -29,7 +29,6 @@ import com.adeptum.questai.fortify.MaterialTally;
 import com.adeptum.questai.fortify.VillageWork;
 import com.adeptum.questai.fortify.VillageWorksStore;
 import com.adeptum.questai.fortify.WorkState;
-import com.adeptum.questai.model.world.Npc;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.quest.QuestChains;
@@ -350,11 +349,7 @@ public class ConversationManager {
 
 		if (slot == DialogueGui.OPTION_1_SLOT) {
 			questManager.assignQuest(player, quest);
-			questManager.setVillagerData(state.getNpcUuid(),
-				Npc.builder()
-					.quest(true)
-					.timestamp(System.currentTimeMillis())
-					.build());
+			questManager.noteQuestGiven(state.getNpcUuid());
 			recordQuestEvent(state.getNpcUuid(), player,
 				MemoryEvent.Type.QUEST_ACCEPTED, quest);
 
@@ -368,7 +363,7 @@ public class ConversationManager {
 			endConversation(player);
 
 		} else if (slot == DialogueGui.OPTION_4_SLOT) {
-			questManager.setVillagerData(state.getNpcUuid(), null);
+			questManager.forgetQuestGiven(state.getNpcUuid());
 			recordQuestEvent(state.getNpcUuid(), player,
 				MemoryEvent.Type.QUEST_REJECTED, quest);
 			if (quest.getChainStep() > 0 && profileStore != null) {

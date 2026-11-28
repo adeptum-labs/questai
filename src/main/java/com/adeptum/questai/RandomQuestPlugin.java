@@ -29,7 +29,6 @@ import com.adeptum.questai.event.VillageEventManager;
 import com.adeptum.questai.event.VillageEvents;
 import com.adeptum.questai.fortify.VillageFortification;
 import com.adeptum.questai.fortify.WorkRewards;
-import com.adeptum.questai.model.world.Npc;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.quest.DeliveryPackage;
@@ -258,7 +257,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			return false;
 		}
 		QuestTags.removeFrom(player.getInventory(), quest);
-		questManager.setVillagerData(quest.getVillagerUuid(), null);
+		questManager.forgetQuestGiven(quest.getVillagerUuid());
 		removeQuestIndicator(quest.getVillagerUuid());
 
 		String completionMessage = message;
@@ -486,14 +485,9 @@ public class RandomQuestPlugin implements SubPlugin {
 			return true;
 		}
 
-		final Npc npc = questManager.getVillagerData(villager.getUniqueId());
-		final long twoHoursMillis = 2L * 60 * 60 * 1000;
-
-		if (npc != null
-			&& System.currentTimeMillis() - npc.getTimestamp() <= twoHoursMillis) {
-			return npc.isQuest();
+		if (questManager.gaveQuestRecently(villager.getUniqueId())) {
+			return true;
 		}
-		questManager.setVillagerData(villager.getUniqueId(), null);
 		final double chance = RelicEffects.questOfferChance(RelicItems.holds(
 			player.getInventory().getContents(), QuestRelic.WHISPERING_LOCKET))
 			* offerScaleFor(villager, player);
@@ -705,13 +699,13 @@ public class RandomQuestPlugin implements SubPlugin {
 
 		QuestTags.removeFrom(player.getInventory(), quest);
 
-		// Clear villager NPC data, indicator and any broken chain
+		// Clear the giver's given quest, indicator and any broken chain
 		if (quest.getVillagerUuid() != null) {
 			if (quest.getChainStep() > 0) {
 				profileStore.clearChain(quest.getVillagerUuid(),
 					player.getUniqueId());
 			}
-			questManager.setVillagerData(quest.getVillagerUuid(), null);
+			questManager.forgetQuestGiven(quest.getVillagerUuid());
 			removeQuestIndicator(quest.getVillagerUuid());
 		}
 	}

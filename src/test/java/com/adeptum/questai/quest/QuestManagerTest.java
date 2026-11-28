@@ -20,7 +20,6 @@
 
 package com.adeptum.questai.quest;
 
-import com.adeptum.questai.model.world.Npc;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import java.util.List;
@@ -321,22 +320,15 @@ class QuestManagerTest {
 		assertFalse(questManager.hasActiveQuest(player));
 	}
 	@Test
-	void getVillagerDataReturnsStoredNpc() {
+	void aGiverHasAnotherQuestReadyForTwoHoursAfterGivingOne() {
 		final UUID villagerId = UUID.randomUUID();
-		final Npc npc = Npc.builder().timestamp(1000L).build();
+		assertFalse(questManager.gaveQuestRecently(villagerId));
 
-		questManager.setVillagerData(villagerId, npc);
-		assertSame(npc, questManager.getVillagerData(villagerId));
-	}
+		questManager.noteQuestGiven(villagerId);
+		assertTrue(questManager.gaveQuestRecently(villagerId));
 
-	@Test
-	void setVillagerDataNullRemovesEntry() {
-		final UUID villagerId = UUID.randomUUID();
-		final Npc npc = Npc.builder().timestamp(1000L).build();
-
-		questManager.setVillagerData(villagerId, npc);
-		questManager.setVillagerData(villagerId, null);
-		assertNull(questManager.getVillagerData(villagerId));
+		questManager.forgetQuestGiven(villagerId);
+		assertFalse(questManager.gaveQuestRecently(villagerId));
 	}
 
 	@Test

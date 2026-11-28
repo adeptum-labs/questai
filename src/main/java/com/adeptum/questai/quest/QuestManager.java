@@ -20,7 +20,6 @@
 
 package com.adeptum.questai.quest;
 
-import com.adeptum.questai.model.world.Npc;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import java.util.ArrayList;
@@ -43,12 +42,15 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
 /**
- * Manages active quests, NPC data, boss bars, quest log book, and
- * scheduled progress tasks. Supports multiple concurrent quests per player.
+ * Manages active quests, when each giver last gave one, boss bars, quest
+ * log book, and scheduled progress tasks. Supports multiple concurrent
+ * quests per player.
  */
 public class QuestManager {
+	private static final long QUEST_GIVEN_MILLIS = 2L * 60 * 60 * 1000;
+
 	private final Map<UUID, List<QuestProgress>> playerQuests = new ConcurrentHashMap<>();
-	private final Map<UUID, Npc> npcs = new ConcurrentHashMap<>();
+	private final Map<UUID, Long> questsGivenAt = new ConcurrentHashMap<>();
 	private final Map<UUID, UUID> villagerIndicators = new ConcurrentHashMap<>();
 	private final Map<UUID, BukkitTask> questTasks = new ConcurrentHashMap<>();
 
@@ -386,16 +388,26 @@ public class QuestManager {
 			task.cancel();
 		}
 	}
-	public Npc getVillagerData(final UUID villagerId) {
-		return npcs.get(villagerId);
+	public void noteQuestGiven(final UUID villagerId) {
+		questsGivenAt.put(villagerId, System.currentTimeMillis());
 	}
 
-	public void setVillagerData(final UUID villagerId, final Npc npc) {
-		if (npc == null) {
-			npcs.remove(villagerId);
-			return;
+	public void forgetQuestGiven(final UUID villagerId) {
+		questsGivenAt.remove(villagerId);
+	}
+
+	/**
+	 * True while a quest the villager gave out is under two hours old; the
+	 * villager has another ready meanwhile. An older one is forgotten.
+	 */
+	public boolean gaveQuestRecently(final UUID villagerId) {
+		final Long givenAt = questsGivenAt.get(villagerId);
+		if (givenAt != null
+			&& System.currentTimeMillis() - givenAt <= QUEST_GIVEN_MILLIS) {
+			return true;
 		}
-		npcs.put(villagerId, npc);
+		questsGivenAt.remove(villagerId);
+		return false;
 	}
 
 	public UUID getIndicator(final UUID villagerId) {
@@ -430,7 +442,7 @@ public class QuestManager {
 		}
 		playerQuests.clear();
 		questTasks.clear();
-		npcs.clear();
+		questsGivenAt.clear();
 
 		for (final UUID standId : villagerIndicators.values()) {
 			final var entity = Bukkit.getEntity(standId);
