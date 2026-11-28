@@ -713,8 +713,8 @@ public class RandomQuestPlugin implements SubPlugin {
 				spot -> placeFind(player, quest, spot),
 				() -> loseTrail(player, quest));
 		} else if (type == DELIVERY) {
-			player.getInventory().addItem(
-				createMapItem(quest, "Delivery"), DeliveryPackage.create(quest));
+			Inventories.giveOrDrop(player, createMapItem(quest, "Delivery"));
+			Inventories.giveOrDrop(player, DeliveryPackage.create(quest));
 		} else if (type == COLLECT) {
 			questManager.findQuest(player, quest.getId()).setHeldOnAccept(
 				held(player, Material.matchMaterial(quest.getObjective().getTarget())));
@@ -735,10 +735,10 @@ public class RandomQuestPlugin implements SubPlugin {
 		quest.setDestination(spot);
 		if (quest.getObjective().getType() == TREASURE) {
 			spawnTreasureChest(quest, player);
-			player.getInventory().addItem(createMapItem(quest, "Treasure Hunt"));
+			Inventories.giveOrDrop(player, createMapItem(quest, "Treasure Hunt"));
 		} else {
 			spawnHiddenVillager(quest, "Hidden NPC");
-			player.getInventory().addItem(createMapItem(quest, "Find NPC"));
+			Inventories.giveOrDrop(player, createMapItem(quest, "Find NPC"));
 		}
 	}
 

@@ -860,6 +860,43 @@ class WorldQuestTest {
 		assertTrue(messages(player).isEmpty());
 	}
 
+	private static void fill(final Player player) {
+		for (int slot = 0; slot < player.getInventory().getContents().length;
+			slot++) {
+			player.getInventory().setItem(slot, new ItemStack(Material.DIRT, 64));
+		}
+	}
+
+	private List<Material> droppedNear(final Player player) {
+		return player.getWorld().getEntitiesByClass(Item.class).stream()
+			.filter(item -> item.getLocation().distance(player.getLocation()) < 3)
+			.map(item -> item.getItemStack().getType()).toList();
+	}
+
+	@Test
+	void aDeliveryTakenOnWithFullHandsDropsItsMapAndPackage() {
+		final Player player = server.addPlayer();
+		fill(player);
+		final Villager recipient = villagerNamed("Mira Bloom",
+			new Location(world, 40, 64, 40));
+
+		deliveryTo(player, recipient);
+
+		assertTrue(droppedNear(player).containsAll(
+			List.of(Material.FILLED_MAP, Material.BUNDLE)));
+	}
+
+	@Test
+	void aHuntTakenOnWithFullHandsDropsItsMap() {
+		final Player player = server.addPlayer();
+		fill(player);
+
+		takeOn(player, QuestObjective.Type.TREASURE,
+			new Location(world, 900, 64, 900));
+
+		assertTrue(droppedNear(player).contains(Material.FILLED_MAP));
+	}
+
 	/** An anvil names a bundle as well as the plugin does. */
 	@Test
 	void aBundleNamedLikeThePackageDeliversNothing() {
