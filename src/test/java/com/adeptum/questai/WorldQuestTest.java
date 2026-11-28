@@ -26,7 +26,6 @@ import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.quest.QuestTags;
 import com.adeptum.questai.reputation.Standings;
-import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.star.StarFragment;
 import com.adeptum.questai.utility.GuiItems;
 import com.adeptum.questai.utility.TickedServerMock;
@@ -89,7 +88,7 @@ class WorldQuestTest {
 		xp = mockStatic(ExperienceAPI.class);
 		conversations = mock(ConversationManager.class);
 		quests = new RandomQuestPlugin(plugin, conversations,
-			mock(QuestGenerationService.class), prompt -> "Edric Stone",
+			prompt -> "Edric Stone",
 			profiles = new VillagerProfileStore(plugin),
 			mock(VillageEventManager.class), null);
 		quests.setStandings(mock(Standings.class));
@@ -429,8 +428,7 @@ class WorldQuestTest {
 		file.getParentFile().mkdirs();
 		Files.writeString(file.toPath(), placed);
 		new RandomQuestPlugin(plugin, mock(ConversationManager.class),
-			mock(QuestGenerationService.class), prompt -> "Edric Stone",
-			profiles, mock(VillageEventManager.class), null).onEnable();
+			prompt -> "Edric Stone", profiles, mock(VillageEventManager.class), null).onEnable();
 	}
 
 	private String chestRow(final Location where, final String extra) {

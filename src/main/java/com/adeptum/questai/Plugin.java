@@ -152,11 +152,11 @@ public class Plugin extends JavaPlugin implements Listener {
 			conversationManager.setCommissionCollectHandler(commissions::collect);
 		}
 		final RandomQuestPlugin randomQuestPlugin =
-			new RandomQuestPlugin(this, conversationManager, questService,
+			new RandomQuestPlugin(this, conversationManager,
 				chatClient, profileStore, eventManager, fortification);
 		randomQuestPlugin.setStandings(standings);
 		final WanderingPeasantPlugin peasantPlugin = new WanderingPeasantPlugin(
-			this, conversationManager, questService, chatClient);
+			this, conversationManager, chatClient);
 		final VillageMerger merger = new VillageMerger(registry, reputationStore,
 			worksStore, teleportStoneStore, commissionStore);
 		// Registry hygiene, not display: rows that name one settlement twice

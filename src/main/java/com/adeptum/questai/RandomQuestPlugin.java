@@ -44,7 +44,6 @@ import com.adeptum.questai.relic.RelicItems;
 import com.adeptum.questai.relic.RelicRoll;
 import com.adeptum.questai.reputation.Reputation;
 import com.adeptum.questai.reputation.Standings;
-import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.star.StarFragment;
 import com.adeptum.questai.star.Starfall;
 import com.adeptum.questai.utility.AiChat;
@@ -129,7 +128,6 @@ public class RandomQuestPlugin implements SubPlugin {
 
 	private final JavaPlugin plugin;
 	private final ConversationManager conversationManager;
-	private final QuestGenerationService questService;
 	private final ChatClient chatClient;
 	private final VillagerProfileStore profileStore;
 	private final VillageEventManager eventManager;
@@ -154,14 +152,13 @@ public class RandomQuestPlugin implements SubPlugin {
 	private final Map<UUID, Integer> namingRetryAt = new HashMap<>();
 
 	public RandomQuestPlugin(JavaPlugin plugin, ConversationManager conversationManager,
-		QuestGenerationService questService, ChatClient chatClient,
+		ChatClient chatClient,
 		VillagerProfileStore profileStore, VillageEventManager eventManager,
 		VillageFortification fortification) {
 
 		super();
 		this.plugin = plugin;
 		this.conversationManager = conversationManager;
-		this.questService = questService;
 		this.chatClient = chatClient;
 		this.profileStore = profileStore;
 		this.eventManager = eventManager;

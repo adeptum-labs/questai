@@ -24,7 +24,6 @@ import com.adeptum.questai.dialogue.ConversationManager;
 import com.adeptum.questai.event.VillageEventManager;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
-import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.TickedServerMock;
 import com.adeptum.questai.villager.StoredLocation;
@@ -95,7 +94,7 @@ class VillagerLifecycleTest {
 	private void start() {
 		profiles = new VillagerProfileStore(plugin);
 		quests = new RandomQuestPlugin(plugin,
-			mock(ConversationManager.class), mock(QuestGenerationService.class),
+			mock(ConversationManager.class),
 			prompt -> {
 				asked.incrementAndGet();
 				return model.ask(prompt);

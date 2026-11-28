@@ -21,7 +21,6 @@
 package com.adeptum.questai;
 
 import com.adeptum.questai.dialogue.ConversationManager;
-import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.utility.AiChat;
 import com.adeptum.questai.utility.ChatClient;
 import java.util.Map;
@@ -58,21 +57,17 @@ public class WanderingPeasantPlugin implements SubPlugin {
 
 	private final JavaPlugin plugin;
 	private final ConversationManager conversationManager;
-	private final QuestGenerationService questService;
 	private final ChatClient chatClient;
 
 	private final Set<UUID> peasantIds = ConcurrentHashMap.newKeySet();
 	private final Map<UUID, String> peasantNames = new ConcurrentHashMap<>();
 
 	public WanderingPeasantPlugin(JavaPlugin plugin,
-		ConversationManager conversationManager,
-		QuestGenerationService questService,
-		ChatClient chatClient) {
+		ConversationManager conversationManager, ChatClient chatClient) {
 
 		super();
 		this.plugin = plugin;
 		this.conversationManager = conversationManager;
-		this.questService = questService;
 		this.chatClient = chatClient;
 	}
 
