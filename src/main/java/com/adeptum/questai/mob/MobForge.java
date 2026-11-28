@@ -108,7 +108,7 @@ public class MobForge implements SubPlugin {
 		}
 		final MobVariant variant = rollFor(event.getEntityType());
 		if (variant != null && fits(event.getLocation(), variant)) {
-			upgrade(event.getEntity(), variant);
+			forge(event.getEntity(), variant);
 			if (variant == MobVariant.GRAVELING) {
 				spawnSwarmMates(event.getEntity());
 			}
@@ -139,11 +139,6 @@ public class MobForge implements SubPlugin {
 		return true;
 	}
 
-	/** Forges an already-spawned entity into the given variant. */
-	public void forge(final LivingEntity mob, final MobVariant variant) {
-		upgrade(mob, variant);
-	}
-
 	private MobVariant rollFor(final EntityType type) {
 		// Exact types keep husks, drowned and cave spiders vanilla
 		return switch (type) {
@@ -153,7 +148,8 @@ public class MobForge implements SubPlugin {
 		};
 	}
 
-	private void upgrade(final LivingEntity mob, final MobVariant variant) {
+	/** Forges an already-spawned entity into the given variant. */
+	public void forge(final LivingEntity mob, final MobVariant variant) {
 		if (mob instanceof Zombie zombie) {
 			// A natural baby would stack its own size and speed onto ours
 			zombie.setAdult();
@@ -210,7 +206,7 @@ public class MobForge implements SubPlugin {
 			if (loc != null) {
 				// world.spawn arrives as CUSTOM, so mates are never re-rolled
 				leader.getWorld().spawn(loc, Zombie.class,
-					mate -> upgrade(mate, MobVariant.GRAVELING));
+					mate -> forge(mate, MobVariant.GRAVELING));
 			}
 		}
 	}
