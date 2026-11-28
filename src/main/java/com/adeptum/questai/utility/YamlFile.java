@@ -45,6 +45,7 @@ import java.util.function.Consumer;
 import java.util.logging.Level;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -174,7 +175,10 @@ public final class YamlFile {
 	 */
 	public void markDirty() {
 		dirty.set(true);
-		if (plugin.isEnabled() && scheduled.compareAndSet(false, true)) {
+		if (!plugin.isEnabled() || !scheduled.compareAndSet(false, true)) {
+			return;
+		}
+		try {
 			plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
 				scheduled.set(false);
 				final Snapshot snapshot = snapshot();
@@ -184,6 +188,12 @@ public final class YamlFile {
 						.runTaskAsynchronously(plugin, () -> write(snapshot));
 				}
 			}, FLUSH_DELAY_TICKS);
+		} catch (final IllegalPluginAccessException e) {
+			// Disabled since the check above, from another thread: the
+			// shutdown flush writes the change unless it already ran
+			scheduled.set(false);
+			plugin.getLogger().log(Level.FINE,
+				"Left " + file.getName() + " for the shutdown flush", e);
 		}
 	}
 

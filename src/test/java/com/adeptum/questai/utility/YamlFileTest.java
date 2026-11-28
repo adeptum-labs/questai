@@ -20,12 +20,15 @@
 
 package com.adeptum.questai.utility;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -43,8 +46,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
+import org.bukkit.Server;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.IllegalPluginAccessException;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitScheduler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -191,6 +198,23 @@ class YamlFileTest {
 		file.markDirty();
 
 		assertEquals(0, scheduler.pending());
+
+		file.flush();
+		assertEquals(1, reread().getInt("rows.a"));
+	}
+
+	@Test
+	void aChangeTheSchedulerRefusesIsLeftForTheShutdownFlush() {
+		final Server stopping = mock(Server.class);
+		final BukkitScheduler refusing = mock(BukkitScheduler.class);
+		when(stopping.getScheduler()).thenReturn(refusing);
+		when(refusing.runTaskLater(any(Plugin.class), any(Runnable.class),
+			anyLong())).thenThrow(new IllegalPluginAccessException("disabled"));
+		when(plugin.getServer()).thenReturn(stopping);
+		final YamlFile file = file();
+		rows.put("a", 1);
+
+		assertDoesNotThrow(file::markDirty);
 
 		file.flush();
 		assertEquals(1, reread().getInt("rows.a"));
