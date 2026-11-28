@@ -12,12 +12,16 @@ import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.StoredLocation;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.logging.Level;
+import java.util.stream.Stream;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -43,6 +47,8 @@ public class VillageFortification implements SubPlugin {
 		WorkSchematic.load("structures/palisade-end.txt");
 	private static final WorkSchematic PIECE_SEAM =
 		WorkSchematic.load("structures/palisade-seam.txt");
+	private static final List<WorkSchematic> PIECES =
+		List.of(PIECE_A, PIECE_B, PIECE_CORNER, PIECE_END, PIECE_SEAM);
 	private static final int MODULES_PER_PULSE = 2;
 	/** How far the ground may fall across one piece before it is skipped. */
 	private static final int RING_LEVEL_SPREAD = 2;
@@ -61,6 +67,8 @@ public class VillageFortification implements SubPlugin {
 	private final long stageIntervalMillis;
 	private final long pulseIntervalMillis;
 	private final double witnessRadius;
+	/** The tiers whose drawings can be written, found at the start. */
+	private final Set<VillageWork> buildable = EnumSet.noneOf(VillageWork.class);
 	/** Where each village's mend pass left off in its list of gaps. */
 	private final Map<String, Integer> mendCursors = new java.util.HashMap<>();
 	private BukkitTask task;
@@ -89,11 +97,35 @@ public class VillageFortification implements SubPlugin {
 		if (!enabled) {
 			return;
 		}
+		buildable.addAll(writableWorks());
 		// Once worlds are settled, mend any watchtower left capped by the
 		// old hatch placement before the build loop starts pulsing.
 		Bukkit.getScheduler().runTask(plugin, this::healWatchtowerHatches);
 		this.task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick,
 			TICK_INTERVAL, TICK_INTERVAL);
+	}
+
+	/**
+	 * The tiers whose drawings every palette can write; one that cannot is
+	 * said once and set aside, taking no donations and building nothing.
+	 */
+	private Set<VillageWork> writableWorks() {
+		final Set<VillageWork> works = EnumSet.noneOf(VillageWork.class);
+		for (final VillageWork work : VillageWork.values()) {
+			final List<WorkSchematic> drawings = work == VillageWork.PALISADE
+				? PIECES : Stream.ofNullable(WorkSchematics.of(work)).toList();
+			final Optional<String> fault = drawings.stream()
+				.map(BiomePalette::unwritable).flatMap(Optional::stream)
+				.findFirst();
+			if (fault.isEmpty()) {
+				works.add(work);
+			} else {
+				plugin.getLogger().severe("[VillageFortification] The plans for "
+					+ work.getDisplayName() + " cannot be built, so it is set "
+					+ "aside: " + fault.get());
+			}
+		}
+		return works;
 	}
 
 	/**
@@ -242,10 +274,10 @@ public class VillageFortification implements SubPlugin {
 	}
 
 	/** Whether this village still wants donations toward its active tier. */
-	private static boolean acceptingDonations(final VillageWork work,
+	private boolean acceptingDonations(final VillageWork work,
 		final WorkState state) {
 
-		return work != null && work.hasPlans()
+		return work != null && work.hasPlans() && buildable.contains(work)
 			&& (state == null || state.getSite() == null);
 	}
 
@@ -520,8 +552,11 @@ public class VillageFortification implements SubPlugin {
 	private void tickOne(final String rowId, final WorkState state,
 		final long now) {
 
-		mendPalisade(rowId, state);
-		if (state.getSite() == null) {
+		if (buildable.contains(VillageWork.PALISADE)) {
+			mendPalisade(rowId, state);
+		}
+		if (state.getSite() == null
+			|| !buildable.contains(VillageWork.byTier(state.getTier()))) {
 			return;
 		}
 		if (VillageWork.byTier(state.getTier()) == VillageWork.PALISADE) {

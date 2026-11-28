@@ -1,5 +1,6 @@
 package com.adeptum.questai.fortify;
 
+import java.util.Optional;
 import org.bukkit.Material;
 import org.bukkit.block.Biome;
 import org.junit.jupiter.api.AfterEach;
@@ -32,5 +33,14 @@ class BiomePaletteTest {
 		assertEquals(Material.STRIPPED_SPRUCE_LOG, stripped(Biome.TAIGA));
 		assertEquals(Material.STRIPPED_ACACIA_LOG, stripped(Biome.SAVANNA));
 		assertEquals(Material.STRIPPED_JUNGLE_LOG, stripped(Biome.DESERT));
+	}
+
+	/** Caught at the start, not halfway up a wall, every stage after. */
+	@Test
+	void aDrawingWithAStateNoBlockHasIsFoundUnwritable() {
+		final Optional<String> fault = BiomePalette.unwritable(
+			WorkSchematic.load("structures/unwritable-post.txt"));
+
+		assertTrue(fault.orElseThrow().contains("colour=red"));
 	}
 }

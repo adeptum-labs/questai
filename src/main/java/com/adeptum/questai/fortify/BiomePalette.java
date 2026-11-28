@@ -1,7 +1,9 @@
 package com.adeptum.questai.fortify;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.Biome;
@@ -16,6 +18,22 @@ import org.bukkit.block.data.BlockData;
  */
 public final class BiomePalette {
 
+	private static final BiomePalette OAK = new BiomePalette(wood(
+		Material.OAK_LOG, Material.STRIPPED_OAK_LOG, Material.OAK_PLANKS,
+		Material.OAK_STAIRS, Material.OAK_SLAB, Material.OAK_FENCE,
+		Material.OAK_TRAPDOOR, Material.OAK_DOOR));
+	private static final BiomePalette SPRUCE = new BiomePalette(wood(
+		Material.SPRUCE_LOG, Material.STRIPPED_SPRUCE_LOG,
+		Material.SPRUCE_PLANKS, Material.SPRUCE_STAIRS, Material.SPRUCE_SLAB,
+		Material.SPRUCE_FENCE, Material.SPRUCE_TRAPDOOR, Material.SPRUCE_DOOR));
+	private static final BiomePalette ACACIA = new BiomePalette(wood(
+		Material.ACACIA_LOG, Material.STRIPPED_ACACIA_LOG,
+		Material.ACACIA_PLANKS, Material.ACACIA_STAIRS, Material.ACACIA_SLAB,
+		Material.ACACIA_FENCE, Material.ACACIA_TRAPDOOR, Material.ACACIA_DOOR));
+	private static final BiomePalette DESERT = new BiomePalette(desert());
+	private static final List<BiomePalette> ALL =
+		List.of(OAK, SPRUCE, ACACIA, DESERT);
+
 	private final Map<PaletteRole, Material> materials;
 
 	private BiomePalette(final Map<PaletteRole, Material> materials) {
@@ -26,26 +44,34 @@ public final class BiomePalette {
 	public static BiomePalette forBiome(final Biome biome) {
 		final String name = biome.getKey().getKey();
 		if (containsAny(name, "desert", "badlands")) {
-			return new BiomePalette(desert());
+			return DESERT;
 		}
 		if (containsAny(name, "taiga", "snowy", "grove")) {
-			return new BiomePalette(wood(Material.SPRUCE_LOG,
-				Material.STRIPPED_SPRUCE_LOG, Material.SPRUCE_PLANKS,
-				Material.SPRUCE_STAIRS, Material.SPRUCE_SLAB,
-				Material.SPRUCE_FENCE, Material.SPRUCE_TRAPDOOR,
-				Material.SPRUCE_DOOR));
+			return SPRUCE;
 		}
-		if (containsAny(name, "savanna")) {
-			return new BiomePalette(wood(Material.ACACIA_LOG,
-				Material.STRIPPED_ACACIA_LOG, Material.ACACIA_PLANKS,
-				Material.ACACIA_STAIRS, Material.ACACIA_SLAB,
-				Material.ACACIA_FENCE, Material.ACACIA_TRAPDOOR,
-				Material.ACACIA_DOOR));
+		return containsAny(name, "savanna") ? ACACIA : OAK;
+	}
+
+	/**
+	 * The first block of the drawing some palette cannot write, described,
+	 * or empty when every palette writes all of it. Writing an unknown state
+	 * throws, and a build that threw partway would retry the same stage for
+	 * good: a drawing is checked once, before anything of it goes up.
+	 */
+	public static Optional<String> unwritable(final WorkSchematic drawing) {
+		for (final BuildStage stage : BuildStage.values()) {
+			for (final SchematicEntry entry : drawing.stage(stage)) {
+				for (final BiomePalette palette : ALL) {
+					try {
+						palette.resolve(entry.role(), entry.state());
+					} catch (final IllegalArgumentException e) {
+						return Optional.of(entry.role() + "[" + entry.state()
+							+ "]: " + e.getMessage());
+					}
+				}
+			}
 		}
-		return new BiomePalette(wood(Material.OAK_LOG,
-			Material.STRIPPED_OAK_LOG, Material.OAK_PLANKS, Material.OAK_STAIRS,
-			Material.OAK_SLAB, Material.OAK_FENCE, Material.OAK_TRAPDOOR,
-			Material.OAK_DOOR));
+		return Optional.empty();
 	}
 
 	/** Whether the biome key contains any of the given keywords. */

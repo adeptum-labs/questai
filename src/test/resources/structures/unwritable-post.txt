@@ -1,0 +1,11 @@
+# A post capped by a stair in a colour no stair comes in.
+size 1 1
+
+def L LOG_Y - SHELL
+def s WOOD_STAIRS facing=north,colour=red DETAIL
+
+layer 0
+L
+
+layer 1
+s
