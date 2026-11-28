@@ -162,11 +162,21 @@ public final class PlacedEntityStore {
 	/**
 	 * Removes the hidden villager recorded here if its entity is loaded,
 	 * and forgets it then. One not loaded stays on record: no lookup finds
-	 * it, so it goes when its entities load.
+	 * it, so it goes when its entities load. Removed only once forgotten:
+	 * a removal is heard of at once, and forgets the villager too.
 	 */
 	public void removeHiddenNpc(final Location loc) {
-		if (loc != null && loc.getWorld() != null) {
-			forgetIf(e -> isAt(e, Kind.HIDDEN_NPC, loc) && removeLoaded(e));
+		if (loc == null || loc.getWorld() == null) {
+			return;
+		}
+		final List<Entry> here = entries.stream()
+			.filter(e -> isAt(e, Kind.HIDDEN_NPC, loc)).toList();
+		for (final Entry entry : here) {
+			final Entity entity = Bukkit.getEntity(entry.entityId());
+			if (entity != null) {
+				forgetIf(entry::equals);
+				entity.remove();
+			}
 		}
 	}
 
@@ -178,15 +188,6 @@ public final class PlacedEntityStore {
 			&& e.z() == loc.getBlockZ();
 	}
 
-	private static boolean removeLoaded(final Entry entry) {
-		final Entity entity = Bukkit.getEntity(entry.entityId());
-		if (entity == null) {
-			return false;
-		}
-		entity.remove();
-		return true;
-	}
-
 	private void forgetIf(final Predicate<Entry> condition) {
 		if (entries.removeIf(condition)) {
 			file.markDirty();
@@ -196,35 +197,39 @@ public final class PlacedEntityStore {
 	/**
 	 * Removes every persisted chest/hidden NPC from the world. Typically run
 	 * once at onEnable before the player can interact with orphan leftovers.
-	 * A hidden villager whose entities are not loaded stays on record, to
-	 * go when they load.
+	 * Every row goes: a hidden villager whose entities are not loaded is
+	 * tagged with a quest no longer on, and goes by that tag when they load.
 	 */
 	public int sweepOrphans() {
 		if (entries.isEmpty()) {
 			return 0;
 		}
-		int swept = 0;
-		final List<Entry> unloaded = new ArrayList<>();
-		for (final Entry entry : entries) {
+		final List<Entry> swept = List.copyOf(entries);
+		entries.clear();
+		file.markDirty();
+		int removed = 0;
+		for (final Entry entry : swept) {
 			final Location loc = entry.toLocation();
-			if (loc == null) {
-				continue;
-			}
-			if (entry.kind() == Kind.CHEST) {
-				if (removeTreasureChest(loc, entry.questId())) {
-					swept++;
-				}
-			} else if (entry.entityId() == null) {
-				swept += removeHiddenNpcsNear(loc);
-			} else if (removeLoaded(entry)) {
-				swept++;
-			} else {
-				unloaded.add(entry);
+			if (loc != null) {
+				removed += sweep(entry, loc);
 			}
 		}
-		entries.retainAll(unloaded);
-		file.markDirty();
-		return swept;
+		return removed;
+	}
+
+	private static int sweep(final Entry entry, final Location loc) {
+		if (entry.kind() == Kind.CHEST) {
+			return removeTreasureChest(loc, entry.questId()) ? 1 : 0;
+		}
+		if (entry.entityId() == null) {
+			return removeHiddenNpcsNear(loc);
+		}
+		final Entity entity = Bukkit.getEntity(entry.entityId());
+		if (entity == null) {
+			return 0;
+		}
+		entity.remove();
+		return 1;
 	}
 
 	/**

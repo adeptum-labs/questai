@@ -220,14 +220,75 @@ class PlacedEntityStoreTest {
 		store.recordHiddenNpc(loc, hiddenId);
 
 		try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-			bukkit.when(() -> Bukkit.getWorld(world.getUID())).thenReturn(world);
 			store.removeHiddenNpc(loc);
-			store.sweepOrphans();
 		}
 
 		final List<?> kept = savedHiddenNpcs(store);
 		assertEquals(1, kept.size());
 		assertEquals(hiddenId.toString(), ((Map<?, ?>) kept.get(0)).get("entity"));
+	}
+
+	/**
+	 * Tagged with a quest no longer on, the villager goes whenever its
+	 * entities load, so the next start keeps no row for it.
+	 */
+	@Test
+	void theStartupSweepDropsAHiddenVillagerNotLoaded() {
+		final PlacedEntityStore store = new PlacedEntityStore(plugin);
+		store.recordHiddenNpc(new Location(world, 50.5, 70, 150.5),
+			UUID.randomUUID());
+
+		try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+			bukkit.when(() -> Bukkit.getWorld(world.getUID())).thenReturn(world);
+			store.sweepOrphans();
+		}
+
+		assertTrue(savedHiddenNpcs(store).isEmpty());
+	}
+
+	/** A removal is heard of at once, and the villager forgotten then. */
+	@Test
+	void aHiddenVillagerForgottenAsItIsRemovedIsRemovedAndForgotten() {
+		final PlacedEntityStore store = new PlacedEntityStore(plugin);
+		final UUID hiddenId = UUID.randomUUID();
+		final Villager hidden = forgottenOnRemoval(store, hiddenId);
+		final Location loc = new Location(world, 50.5, 70, 150.5);
+		store.recordHiddenNpc(loc, hiddenId);
+
+		try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+			bukkit.when(() -> Bukkit.getEntity(hiddenId)).thenReturn(hidden);
+			store.removeHiddenNpc(loc);
+		}
+
+		verify(hidden).remove();
+		assertTrue(savedHiddenNpcs(store).isEmpty());
+	}
+
+	@Test
+	void theStartupSweepRemovesAHiddenVillagerForgottenAsItIsRemoved() {
+		final PlacedEntityStore store = new PlacedEntityStore(plugin);
+		final UUID hiddenId = UUID.randomUUID();
+		final Villager hidden = forgottenOnRemoval(store, hiddenId);
+		store.recordHiddenNpc(new Location(world, 50.5, 70, 150.5), hiddenId);
+
+		try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+			bukkit.when(() -> Bukkit.getWorld(world.getUID())).thenReturn(world);
+			bukkit.when(() -> Bukkit.getEntity(hiddenId)).thenReturn(hidden);
+			assertEquals(1, store.sweepOrphans());
+		}
+
+		verify(hidden).remove();
+	}
+
+	private static Villager forgottenOnRemoval(final PlacedEntityStore store,
+		final UUID hiddenId) {
+
+		final Villager hidden = mock(Villager.class);
+		doAnswer(call -> {
+			store.forgetHiddenNpc(hiddenId);
+			return null;
+		}).when(hidden).remove();
+		return hidden;
 	}
 
 	@Test

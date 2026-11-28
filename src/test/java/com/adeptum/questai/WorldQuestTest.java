@@ -51,6 +51,7 @@ import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
@@ -547,6 +548,26 @@ class WorldQuestTest {
 		entitiesLoad(hidden);
 
 		assertTrue(hidden.isValid());
+	}
+
+	@Test
+	void aHiddenVillagerKilledIsNoLongerOnRecord() throws IOException {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		takeOn(player, QuestObjective.Type.FIND_NPC, destination);
+		final Villager hidden = hiddenVillagerAt(destination);
+
+		hidden.remove();
+		server.getPluginManager().callEvent(
+			new EntityRemoveEvent(hidden, EntityRemoveEvent.Cause.DEATH));
+		quests.onDisable();
+
+		assertFalse(Files.readString(placedFile().toPath())
+			.contains(hidden.getUniqueId().toString()));
+	}
+
+	private File placedFile() {
+		return new File(plugin.getDataFolder(), "placed-entities.yml");
 	}
 
 	@Test

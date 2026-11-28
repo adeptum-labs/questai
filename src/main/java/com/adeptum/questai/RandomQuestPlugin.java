@@ -995,14 +995,19 @@ public class RandomQuestPlugin implements SubPlugin {
 	 * or removed by a plugin, but not one whose chunk unloaded. A dying
 	 * villager is removed only once its death has played out, after every
 	 * death handler, such as a raid counting its losses, has looked its
-	 * profile up. A zombie villager holding a profile is forgotten alike.
+	 * profile up. A zombie villager holding a profile is forgotten alike,
+	 * and a quest's hidden villager is no longer on record.
 	 */
 	@EventHandler(priority = EventPriority.MONITOR)
 	public void onEntityRemove(EntityRemoveEvent event) {
 		final Entity entity = event.getEntity();
 		if (!(entity instanceof Villager || entity instanceof ZombieVillager)
 			|| !VILLAGER_GONE.contains(event.getCause())
-			|| QuestTags.questIdOf(entity) != null || isCopyOfAnother(entity)) {
+			|| isCopyOfAnother(entity)) {
+			return;
+		}
+		if (QuestTags.questIdOf(entity) != null) {
+			placedEntityStore.forgetHiddenNpc(entity.getUniqueId());
 			return;
 		}
 		cancelDeliveriesTo(entity.getUniqueId());
