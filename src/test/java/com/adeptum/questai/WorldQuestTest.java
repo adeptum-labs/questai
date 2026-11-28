@@ -45,8 +45,10 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Chest;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
+import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -253,6 +255,70 @@ class WorldQuestTest {
 			Villager.class);
 
 		assertFalse(offHandClick(player, stranger).isCancelled());
+	}
+
+	private Quest collecting(final Player player, final Material material,
+		final int amount) {
+
+		final Quest quest = questTo(QuestObjective.Type.COLLECT, null);
+		quest.getObjective().setTarget(material.name());
+		quest.getObjective().setAmount(amount);
+		return takeOn(player, quest);
+	}
+
+	/**
+	 * Picks items up as the server does: the event first, with what does
+	 * not fit as the remainder, then what fits goes into the inventory.
+	 */
+	private void pickUp(final Player player, final Material material,
+		final int offered, final int taken) {
+
+		final Item item = world.dropItem(player.getLocation(),
+			new ItemStack(material, offered));
+		server.getPluginManager().callEvent(
+			new EntityPickupItemEvent(player, item, offered - taken));
+		player.getInventory().addItem(new ItemStack(material, taken));
+		server.getScheduler().performOneTick();
+	}
+
+	private int collected(final Player player, final Quest quest) {
+		return quests.getQuestManager().getActiveQuests(player).stream()
+			.filter(progress -> progress.getQuest() == quest)
+			.findFirst().orElseThrow().getCurrent();
+	}
+
+	@Test
+	void aCollectQuestIsDoneOnceThePlayerHoldsEnough() {
+		final Player player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_LOG, 5);
+
+		pickUp(player, Material.OAK_LOG, 3, 3);
+		assertEquals(3, collected(player, quest));
+		pickUp(player, Material.OAK_LOG, 2, 2);
+
+		assertFalse(isActive(player, quest));
+	}
+
+	@Test
+	void anItemDroppedAndPickedUpAgainCountsOnce() {
+		final Player player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_LOG, 5);
+		pickUp(player, Material.OAK_LOG, 3, 3);
+
+		player.getInventory().remove(Material.OAK_LOG);
+		pickUp(player, Material.OAK_LOG, 3, 3);
+
+		assertEquals(3, collected(player, quest));
+	}
+
+	@Test
+	void aPickupOnlyPartlyTakenCountsWhatWasTaken() {
+		final Player player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_LOG, 5);
+
+		pickUp(player, Material.OAK_LOG, 10, 2);
+
+		assertEquals(2, collected(player, quest));
 	}
 
 	private void entitiesLoad(final Villager villager) {

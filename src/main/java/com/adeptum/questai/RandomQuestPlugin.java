@@ -58,6 +58,7 @@ import com.adeptum.questai.villager.VillagerPersona;
 import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -83,6 +84,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.entity.VillagerCareerChangeEvent;
@@ -90,7 +92,6 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
-import org.bukkit.event.player.PlayerPickupItemEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
@@ -943,7 +944,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		if (killer == null) {
 			return;
 		}
-		handleCountProgress(killer, KILL, entity.getType().name(), 1, "killed");
+		handleKill(killer, entity.getType().name());
 	}
 
 	/**
@@ -1006,34 +1007,52 @@ public class RandomQuestPlugin implements SubPlugin {
 			}
 		}
 	}
+	/** Counts what a player collecting it holds, once the pickup is in. */
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-	public void onPlayerPickupItem(PlayerPickupItemEvent event) {
-		final ItemStack item = event.getItem().getItemStack();
-		handleCountProgress(event.getPlayer(), COLLECT,
-			item.getType().name(), item.getAmount(), "collected");
+	public void onItemPickup(EntityPickupItemEvent event) {
+		final Material material = event.getItem().getItemStack().getType();
+		if (event.getEntity() instanceof Player player
+			&& questManager.findQuest(player, COLLECT, material.name()) != null) {
+			Bukkit.getScheduler().runTask(plugin,
+				() -> countCollected(player, material));
+		}
 	}
 
 	/**
-	 * Applies count-based quest progress and either completes the quest
-	 * or shows the current progress to the player.
+	 * A collect quest counts what the player holds: an item dropped and
+	 * picked up again counts once, and only what fit is counted.
 	 */
-	private void handleCountProgress(Player player, QuestObjective.Type type,
-		String target, int amount, String verb) {
-
-		final QuestProgress completed = questManager.incrementProgress(
-			player, type, target, amount);
-
-		if (completed != null) {
-			completeAndReward(player, completed,
-				"§6Quest Update: You've completed the objective!");
-			return;
-		}
-
-		final QuestProgress progress = questManager.findQuest(player, type, target);
+	private void countCollected(final Player player, final Material material) {
+		final QuestProgress progress =
+			questManager.findQuest(player, COLLECT, material.name());
 		if (progress != null) {
-			final QuestObjective obj = progress.getQuest().getObjective();
-			player.sendMessage("§eQuest Update: " + progress.getCurrent()
-				+ "/" + obj.getAmount() + " " + target + "(s) " + verb + ".");
+			progress.setCurrent(Arrays.stream(player.getInventory().getContents())
+				.filter(item -> item != null && item.getType() == material)
+				.mapToInt(ItemStack::getAmount).sum());
+			reportProgress(player, progress, "collected");
+		}
+	}
+
+	private void handleKill(final Player killer, final String target) {
+		questManager.incrementProgress(killer, KILL, target, 1);
+		final QuestProgress progress = questManager.findQuest(killer, KILL, target);
+		if (progress != null) {
+			reportProgress(killer, progress, "killed");
+		}
+	}
+
+	/** Completes the quest once its count is reached, or shows the count. */
+	private void reportProgress(final Player player, final QuestProgress progress,
+		final String verb) {
+
+		final QuestObjective objective = progress.getQuest().getObjective();
+		if (progress.getCurrent() >= objective.getAmount()) {
+			completeAndReward(player, progress,
+				"§6Quest Update: You've completed the objective!");
+		} else {
+			player.sendMessage("§eQuest Update: " + progress.getCurrent() + "/"
+				+ objective.getAmount() + " " + objective.getTarget() + "(s) "
+				+ verb + ".");
 		}
 	}
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
