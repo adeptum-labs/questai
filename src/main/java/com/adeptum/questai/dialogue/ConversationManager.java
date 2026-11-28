@@ -52,8 +52,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
-import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -182,27 +182,9 @@ public class ConversationManager {
 		}
 
 		final String prompt = DialoguePrompts.greeting(npcName, profession, context);
-		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-			try {
-				final String response = callAi(prompt);
-				Bukkit.getScheduler().runTask(plugin, () -> {
-					state.setPhase(ConversationPhase.GREETING);
-					state.setLastAiResponse(response);
-					openGuiSync(player,
-						DialogueGui.createGreeting(npcName, profession, response));
-				});
-			} catch (final Exception e) {
-				plugin.getLogger().log(Level.SEVERE,
-					"AI greeting call failed for " + npcName, e);
-				Bukkit.getScheduler().runTask(plugin, () -> {
-					state.setPhase(ConversationPhase.GREETING);
-					final String fallback = "Hello there, traveler.";
-					state.setLastAiResponse(fallback);
-					openGuiSync(player,
-						DialogueGui.createGreeting(npcName, profession, fallback));
-				});
-			}
-		});
+		speak(player, state, prompt, "Hello there, traveler.",
+			ConversationPhase.GREETING,
+			greeting -> DialogueGui.createGreeting(npcName, profession, greeting));
 	}
 
 	public void handleClick(final Player player, final int slot) {
@@ -595,33 +577,14 @@ public class ConversationManager {
 			contextFor(state.getNpcUuid(), player, state.getVillageRowId())));
 
 		questService.generateQuestDescription(quest, () -> {
-			final String narrativePrompt =
-				DialoguePrompts.questNarrative(npcName, profession, quest, context);
-
-			Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-				try {
-					final String narrative = callAi(narrativePrompt);
-					Bukkit.getScheduler().runTask(plugin, () -> {
-						state.setPhase(ConversationPhase.QUEST_OFFER);
-						state.setLastAiResponse(narrative);
-						state.setPendingQuest(quest);
-						openGuiSync(player,
-							DialogueGui.createQuestOffer(npcName, narrative));
-					});
-				} catch (final Exception e) {
-					plugin.getLogger().log(Level.SEVERE,
-						"AI narrative call failed for quest "
-							+ quest.getShortTitle(), e);
-					Bukkit.getScheduler().runTask(plugin, () -> {
-						state.setPhase(ConversationPhase.QUEST_OFFER);
-						final String fallback = "I have a task for you, traveler.";
-						state.setLastAiResponse(fallback);
-						state.setPendingQuest(quest);
-						openGuiSync(player,
-							DialogueGui.createQuestOffer(npcName, fallback));
-					});
-				}
-			});
+			if (!isLive(player, state)) {
+				return;
+			}
+			state.setPendingQuest(quest);
+			speak(player, state,
+				DialoguePrompts.questNarrative(npcName, profession, quest, context),
+				"I have a task for you, traveler.", ConversationPhase.QUEST_OFFER,
+				narrative -> DialogueGui.createQuestOffer(npcName, narrative));
 		});
 	}
 
@@ -638,36 +601,36 @@ public class ConversationManager {
 			? DialoguePrompts.casualChatWithQuestHint(npcName, profession, context)
 			: DialoguePrompts.casualChat(npcName, profession, context);
 
-		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-			try {
-				final String response = callAi(prompt);
-				Bukkit.getScheduler().runTask(plugin, () -> {
-					state.setPhase(ConversationPhase.CHAT_RESPONSE);
-					state.setLastAiResponse(response);
-					openGuiSync(player,
-						DialogueGui.createChatResponse(npcName, response,
-							canOfferHelp));
-				});
-			} catch (final Exception e) {
-				plugin.getLogger().log(Level.SEVERE,
-					"AI casual chat call failed for " + npcName, e);
-				Bukkit.getScheduler().runTask(plugin, () -> {
-					state.setPhase(ConversationPhase.CHAT_RESPONSE);
-					final String fallback = canOfferHelp
-						? "Things have been difficult lately..."
-							+ " I could really use some help."
-						: "Nice weather today, isn't it?";
-					state.setLastAiResponse(fallback);
-					openGuiSync(player,
-						DialogueGui.createChatResponse(npcName, fallback,
-							canOfferHelp));
-				});
+		final String fallback = canOfferHelp
+			? "Things have been difficult lately... I could really use some help."
+			: "Nice weather today, isn't it?";
+		speak(player, state, prompt, fallback, ConversationPhase.CHAT_RESPONSE,
+			chat -> DialogueGui.createChatResponse(npcName, chat, canOfferHelp));
+	}
+
+	/**
+	 * Asks the model for the villager's next line and shows it on the
+	 * phase's screen once it is back. The reply is dropped when the player
+	 * has meanwhile closed this dialogue, started another or left, so a
+	 * dead dialogue never reopens over whatever they turned to.
+	 */
+	private void speak(final Player player, final ConversationState state,
+		final String prompt, final String fallback, final ConversationPhase phase,
+		final Function<String, Inventory> screen) {
+
+		AiChat.askAsync(plugin, chatClient, prompt, fallback, reply -> {
+			if (!isLive(player, state)) {
+				return;
 			}
+			state.setPhase(phase);
+			state.setLastAiResponse(reply);
+			player.openInventory(screen.apply(reply));
 		});
 	}
 
-	private String callAi(final String prompt) {
-		return AiChat.ask(plugin.getLogger(), chatClient, prompt, "...");
+	private boolean isLive(final Player player, final ConversationState state) {
+		return conversations.get(player.getUniqueId()) == state
+			&& player.isOnline();
 	}
 
 	/**
@@ -740,13 +703,5 @@ public class ConversationManager {
 		if (entity instanceof Villager villager) {
 			player.openMerchant(villager, true);
 		}
-	}
-
-	/**
-	 * Opens a GUI inventory. Callers already run on the main thread inside
-	 * a scheduled task, so the inventory can be opened directly.
-	 */
-	private void openGuiSync(final Player player, final Inventory inventory) {
-		player.openInventory(inventory);
 	}
 }
