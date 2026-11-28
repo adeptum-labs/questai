@@ -349,6 +349,9 @@ The plugin builds against Minecraft 26.3 (Paper API `26.3.build.200-stable`, plu
 `api-version: '26.3'`). MockBukkit, which backs the GUI tests, ships one artifact per Minecraft
 version, so raising the API also means moving to the matching `mockbukkit-v*` artifact.
 
+The jar holds only the plugin's own classes. Paper downloads the OpenAI client library (`langchain4j-open-ai`, listed
+under `libraries:` in `plugin.yml`) and its dependencies from Maven Central on first start.
+
 Useful commands:
 
 ```bash

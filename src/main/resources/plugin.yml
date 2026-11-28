@@ -4,3 +4,5 @@ version: '${project.version}'
 description: Turns villagers into quest givers with persistent personalities.
 api-version: '26.3'
 depend: [mcMMO]
+libraries:
+  - dev.langchain4j:langchain4j-open-ai:${langchain4j.version}
