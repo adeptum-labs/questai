@@ -1024,8 +1024,8 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
-	 * Names, and sights, the villagers of a chunk: a chunk's entities load
-	 * apart from it, often after its load event, which then sees none.
+	 * Names, and sights, the villagers of a chunk as its entities load:
+	 * this is the event that carries them.
 	 */
 	@EventHandler(priority = EventPriority.MONITOR)
 	public void onEntitiesLoad(EntitiesLoadEvent event) {

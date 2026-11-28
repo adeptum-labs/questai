@@ -132,7 +132,7 @@ public final class VillagerProfileStore {
 	}
 
 	/**
-	 * Forgets a villager that has died, and every other villager's tie to
+	 * Forgets a villager that is gone, and every other villager's tie to
 	 * it, so no one speaks of a kin or rival that is no longer there.
 	 */
 	public synchronized void remove(final UUID villagerId) {
