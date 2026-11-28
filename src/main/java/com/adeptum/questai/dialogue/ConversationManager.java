@@ -626,6 +626,8 @@ public class ConversationManager {
 				speak(player, state, DialoguePrompts.questNarrative(npcName,
 					profession, quest, context), PLAIN_QUEST_OFFER,
 					ConversationPhase.QUEST_OFFER, screen);
+			} else {
+				coolDown(player);
 			}
 		}, () -> {
 			coolDown(player);

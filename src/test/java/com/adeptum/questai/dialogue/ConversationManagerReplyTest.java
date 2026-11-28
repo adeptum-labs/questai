@@ -261,6 +261,25 @@ class ConversationManagerReplyTest {
 	}
 
 	@Test
+	void aQuestDescribedAfterItsDialogueClosedOnlyCoolsThePlayerDown() {
+		final ConversationManager manager = manager();
+		greetQuestGiver(manager);
+		now += ConversationManager.REPLY_COOLDOWN_MILLIS;
+		askForQuest(manager);
+		manager.endConversation(player);
+		letRepliesLand();
+		now += ConversationManager.REPLY_COOLDOWN_MILLIS;
+
+		talk(manager, player, "Aldric Vale");
+		letRepliesLand();
+
+		assertEquals(3, asked.get(),
+			"the greeting, the description and the next greeting");
+		assertEquals("Aldric speaks",
+			manager.getState(player).getLastAiResponse());
+	}
+
+	@Test
 	void aQuestTheModelCouldNotDescribeIsOfferedWithoutAskingAgain() {
 		final ConversationManager manager = manager();
 		greetQuestGiver(manager);
