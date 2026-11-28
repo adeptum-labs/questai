@@ -71,6 +71,8 @@ public class VillageFortification implements SubPlugin {
 	private final Set<VillageWork> buildable = EnumSet.noneOf(VillageWork.class);
 	/** Where each village's mend pass left off in its list of gaps. */
 	private final Map<String, Integer> mendCursors = new java.util.HashMap<>();
+	/** Each village's ring line as its mend pass last drew it, by row. */
+	private final Map<String, DrawnRing> mendRings = new java.util.HashMap<>();
 	private BukkitTask task;
 
 	public VillageFortification(final JavaPlugin plugin,
@@ -214,6 +216,7 @@ public class VillageFortification implements SubPlugin {
 			task = null;
 		}
 		mendCursors.clear();
+		mendRings.clear();
 	}
 
 	/** True while the fortify feature is switched on in config. */
@@ -754,13 +757,35 @@ public class VillageFortification implements SubPlugin {
 			.get(VillageWork.PALISADE.ordinal());
 		if (palisade == null || state.getRingGaps().isEmpty()) {
 			mendCursors.remove(rowId);
+			mendRings.remove(rowId);
 			return;
 		}
 		final Location centre = palisade.origin().toLocation();
 		if (centre != null && witnessed(centre)) {
-			mendGaps(rowId, state, centre.getWorld(), PalisadeRing.ring(
+			mendGaps(rowId, state, centre.getWorld(), mendRing(rowId,
 				(int) palisade.origin().x(), (int) palisade.origin().z()));
 		}
+	}
+
+	/**
+	 * The ring round this origin, drawn again only once the row's palisade
+	 * stands round another: some hundred pieces, asked for at each tick of
+	 * the works.
+	 */
+	private List<PalisadeRing.RingModule> mendRing(final String rowId,
+		final int x, final int z) {
+
+		final DrawnRing drawn = mendRings.get(rowId);
+		if (drawn != null && drawn.x() == x && drawn.z() == z) {
+			return drawn.ring();
+		}
+		final List<PalisadeRing.RingModule> ring = PalisadeRing.ring(x, z);
+		mendRings.put(rowId, new DrawnRing(x, z, ring));
+		return ring;
+	}
+
+	/** A ring line and the origin it was drawn round. */
+	private record DrawnRing(int x, int z, List<PalisadeRing.RingModule> ring) {
 	}
 
 	/**
