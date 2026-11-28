@@ -94,6 +94,19 @@ class RiderDisplaysTest {
 	}
 
 	@Test
+	void strayRidersAreClearedWithoutAnyHandedOver() {
+		final ItemDisplay stray = ridingAPig();
+		final ItemDisplay kept = ridingAPig();
+		stray.getVehicle().remove();
+
+		riders.clearStrays();
+
+		assertFalse(stray.isValid());
+		assertTrue(kept.isValid());
+		assertEquals(1, riders.size());
+	}
+
+	@Test
 	void aRiderUnloadedIsLetGo() {
 		final ItemDisplay rider = ridingAPig();
 		rider.remove();

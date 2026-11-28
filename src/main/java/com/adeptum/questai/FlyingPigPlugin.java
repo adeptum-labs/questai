@@ -22,6 +22,7 @@ package com.adeptum.questai;
 
 import com.adeptum.questai.resourcepack.ResourcePackManager;
 import com.adeptum.questai.utility.Keys;
+import com.adeptum.questai.utility.RiderDisplays;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
@@ -37,7 +38,9 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Pig;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
@@ -92,6 +95,10 @@ public class FlyingPigPlugin implements SubPlugin {
 
 	private final Random random = new Random();
 	private final JavaPlugin plugin;
+	/** Every flying pig's wings, each riding its pig. */
+	private final RiderDisplays fittedWings = new RiderDisplays(
+		entity -> wingSide(entity) != null,
+		carrier -> carrier instanceof Pig pig && isFlyingPig(pig));
 
 	// Define a set of grass biomes where flying pigs can spawn
 	private static final Set<Biome> PIG_BIOMES = Set.of(
@@ -111,12 +118,19 @@ public class FlyingPigPlugin implements SubPlugin {
 	@Override
 	public void onEnable() {
 		plugin.getLogger().info("[FlyingPigPlugin] Enabled.");
+		fittedWings.admitLoaded();
 		new FlightTask().runTaskTimer(plugin, FLIGHT_INTERVAL, FLIGHT_INTERVAL);
 	}
 
 	@Override
 	public void onDisable() {
 		plugin.getLogger().info("[FlyingPigPlugin] Disabled.");
+	}
+
+	/** Takes up the wings of a chunk's pigs as its entities load. */
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onEntitiesLoad(final EntitiesLoadEvent event) {
+		fittedWings.admit(event.getEntities());
 	}
 
 	@EventHandler
@@ -173,6 +187,7 @@ public class FlyingPigPlugin implements SubPlugin {
 				});
 			pose(wing, side, GLIDE_ANGLE);
 			pig.addPassenger(wing);
+			fittedWings.track(wing);
 		}
 	}
 
@@ -212,8 +227,9 @@ public class FlyingPigPlugin implements SubPlugin {
 	}
 
 	/**
-	 * Moves every flying pig one step along its arc, and keeps the wings and
-	 * the world tidy around them.
+	 * Moves every flying pig one step along its arc, and clears wings whose
+	 * pig is gone: a despawn or a restart would otherwise leave a pair of
+	 * them hanging in the sky.
 	 */
 	private final class FlightTask extends BukkitRunnable {
 
@@ -225,8 +241,8 @@ public class FlyingPigPlugin implements SubPlugin {
 						fly(pig);
 					}
 				}
-				sweepStrayWings(world);
 			}
+			fittedWings.clearStrays();
 		}
 
 		/**
@@ -303,27 +319,6 @@ public class FlyingPigPlugin implements SubPlugin {
 						beating ? BEAT_ANGLE : GLIDE_ANGLE);
 				}
 			}
-		}
-
-		/**
-		 * Clears wings whose pig is gone. Display entities outlive the mob
-		 * they rode, so without this a despawn or a restart would leave a
-		 * pair of them hanging in the sky.
-		 */
-		private void sweepStrayWings(final World world) {
-			for (final ItemDisplay display
-				: world.getEntitiesByClass(ItemDisplay.class)) {
-
-				if (wingSide(display) != null && isStray(display)) {
-					display.remove();
-				}
-			}
-		}
-
-		private boolean isStray(final ItemDisplay wing) {
-			final Entity carrier = wing.getVehicle();
-			return carrier == null || carrier.isDead()
-				|| !(carrier instanceof Pig pig) || !isFlyingPig(pig);
 		}
 	}
 }

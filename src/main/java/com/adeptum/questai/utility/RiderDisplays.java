@@ -95,6 +95,11 @@ public final class RiderDisplays {
 		}
 	}
 
+	/** Removes the riders whose carrier is gone, and lets go of unloaded ones. */
+	public void clearStrays() {
+		forEachRiding((rider, carrier) -> { });
+	}
+
 	/** How many riders are held. */
 	/* default */ int size() {
 		return riders.size();
