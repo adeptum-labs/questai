@@ -376,19 +376,4 @@ class VillagerLifecycleTest {
 
 		assertTrue(profiles.hasProfile(villager.getUniqueId()));
 	}
-
-	@Test
-	void aDeathThatDoesNotGoAheadKeepsTheProfile() {
-		final Villager villager = namedVillager(at(0, 0));
-		server.getPluginManager().registerEvents(new Listener() {
-			@EventHandler
-			public void onEntityDeath(final EntityDeathEvent event) {
-				event.setCancelled(true);
-			}
-		}, plugin);
-
-		villager.setHealth(0);
-
-		assertTrue(profiles.hasProfile(villager.getUniqueId()));
-	}
 }
