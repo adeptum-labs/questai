@@ -31,6 +31,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.LocalDateTime;
 import java.security.NoSuchAlgorithmException;
 import java.util.Collections;
 import java.util.HashSet;
@@ -72,6 +73,13 @@ public class ResourcePackManager {
 
 	private static final int PACK_FORMAT = 34; // MC 1.21-1.21.1 baseline
 	private static final int PACK_FORMAT_MAX = 88; // MC 26.2
+
+	/**
+	 * Every entry's time: the build's own would change the pack's hash on
+	 * every start, and clients download a pack whose hash changed again.
+	 */
+	/* default */ static final LocalDateTime ENTRY_TIME =
+		LocalDateTime.of(2026, 1, 1, 0, 0);
 
 	private byte[] packBytes;
 	private byte[] packHash;
@@ -481,12 +489,14 @@ public class ResourcePackManager {
 		return s.getBytes(StandardCharsets.UTF_8);
 	}
 
-	private static byte[] zip(final Map<String, byte[]> files) {
+	/* default */ static byte[] zip(final Map<String, byte[]> files) {
 		try {
 			final ByteArrayOutputStream bos = new ByteArrayOutputStream();
 			try (ZipOutputStream zos = new ZipOutputStream(bos)) {
 				for (final var entry : files.entrySet()) {
-					zos.putNextEntry(new ZipEntry(entry.getKey()));
+					final ZipEntry zipEntry = new ZipEntry(entry.getKey());
+					zipEntry.setTimeLocal(ENTRY_TIME);
+					zos.putNextEntry(zipEntry);
 					zos.write(entry.getValue());
 					zos.closeEntry();
 				}

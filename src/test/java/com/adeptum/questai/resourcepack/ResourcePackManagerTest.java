@@ -28,6 +28,8 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
@@ -42,6 +44,22 @@ class ResourcePackManagerTest {
 
 	private static final Map<String, byte[]> ENTRIES =
 		ResourcePackManager.packEntries();
+
+	/** The same pack keeps its hash, so a client downloads it only once. */
+	@Test
+	void twoBuildsOfThePackAreTheSame() throws Exception {
+		final byte[] first = ResourcePackManager.zip(ResourcePackManager.packEntries());
+		final byte[] second = ResourcePackManager.zip(ResourcePackManager.packEntries());
+
+		assertArrayEquals(first, second);
+		try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(first))) {
+			for (ZipEntry entry = zip.getNextEntry(); entry != null;
+				entry = zip.getNextEntry()) {
+				assertEquals(ResourcePackManager.ENTRY_TIME, entry.getTimeLocal(),
+					"the build's own time is in no entry");
+			}
+		}
+	}
 
 	private static JsonObject json(final String key) {
 		final byte[] bytes = ENTRIES.get(key);
