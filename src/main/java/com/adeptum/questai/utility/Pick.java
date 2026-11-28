@@ -20,20 +20,21 @@
 
 package com.adeptum.questai.utility;
 
-import java.security.SecureRandom;
+import java.util.concurrent.ThreadLocalRandom;
 
-public final class EnumUtil {
-	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+/** Draws one of a set of values at random, each as likely as the next. */
+public final class Pick {
 
-	private EnumUtil() {
+	private Pick() {
 	}
 
-	public static <T extends Enum<?>> T random(Class<T> clazz) {
-		return random(clazz.getEnumConstants());
+	/** One of the enum's constants. */
+	public static <T extends Enum<?>> T oneOf(final Class<T> type) {
+		return oneOf(type.getEnumConstants());
 	}
 
 	@SafeVarargs
-	public static <T> T random(T... values) {
-		return values[SECURE_RANDOM.nextInt(values.length)];
+	public static <T> T oneOf(final T... values) {
+		return values[ThreadLocalRandom.current().nextInt(values.length)];
 	}
 }

@@ -22,9 +22,9 @@ package com.adeptum.questai;
 
 import com.adeptum.questai.event.VillageCheckListener;
 import com.adeptum.questai.model.VillageInfo;
+import com.adeptum.questai.utility.Pick;
 import com.adeptum.questai.village.VillageScanner;
 import com.adeptum.questai.village.VillageSurvey;
-import com.adeptum.questai.utility.EnumUtil;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -161,7 +161,7 @@ public class AutoVillagerPlugin implements SubPlugin, VillageScanner {
 			int y = world.getHighestBlockYAt(spawnLoc) + 1;
 			spawnLoc.setY(y);
 
-			Villager.Profession prof = EnumUtil.random(PROFESSIONS);
+			Villager.Profession prof = Pick.oneOf(PROFESSIONS);
 
 			// Set up before the spawn event, so naming sees the profession
 			world.spawn(spawnLoc, Villager.class, villager -> {

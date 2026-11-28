@@ -26,33 +26,33 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class EnumUtilTest {
+class PickTest {
 
 	@Test
-	void randomReturnsValidEnumConstant() {
+	void anEnumPickIsOneOfItsConstants() {
 		for (int i = 0; i < 100; i++) {
 			final QuestObjective.Type result =
-				EnumUtil.random(QuestObjective.Type.class);
+				Pick.oneOf(QuestObjective.Type.class);
 			assertNotNull(result);
 		}
 	}
 
 	@Test
-	void randomArrayReturnsContainedElement() {
+	void aPickIsOneOfTheValuesGiven() {
 		final String[] values = {"A", "B", "C"};
 		for (int i = 0; i < 100; i++) {
-			final String result = EnumUtil.random(values);
+			final String result = Pick.oneOf(values);
 			assertTrue(result.equals("A") || result.equals("B") || result.equals("C"));
 		}
 	}
 
 	@Test
-	void randomCoversAllValues() {
+	void everyValueGetsPicked() {
 		final EnumSet<QuestObjective.Type> seen =
 			EnumSet.noneOf(QuestObjective.Type.class);
 
 		for (int i = 0; i < 1000; i++) {
-			seen.add(EnumUtil.random(QuestObjective.Type.class));
+			seen.add(Pick.oneOf(QuestObjective.Type.class));
 		}
 
 		assertEquals(

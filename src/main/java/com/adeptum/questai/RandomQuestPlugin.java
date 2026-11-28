@@ -50,8 +50,8 @@ import com.adeptum.questai.star.Starfall;
 import com.adeptum.questai.utility.AiChat;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.Cooldowns;
-import com.adeptum.questai.utility.EnumUtil;
 import com.adeptum.questai.utility.Inventories;
+import com.adeptum.questai.utility.Pick;
 import com.adeptum.questai.utility.SkillXp;
 import com.adeptum.questai.villager.AmbientGreetingTask;
 import com.adeptum.questai.villager.MemoryEvent;
@@ -966,10 +966,10 @@ public class RandomQuestPlugin implements SubPlugin {
 
 		// Always give 2-3 common drops, 1-2 uncommon, and a 15% rare
 		for (int i = 0; i < 2 + rng.nextInt(2); i++) {
-			inv.addItem(EnumUtil.random(common).clone());
+			inv.addItem(Pick.oneOf(common).clone());
 		}
 		for (int i = 0; i < 1 + rng.nextInt(2); i++) {
-			inv.addItem(EnumUtil.random(uncommon).clone());
+			inv.addItem(Pick.oneOf(uncommon).clone());
 		}
 		addTreasureExtras(inv, rng, rare, owned);
 	}
@@ -980,7 +980,7 @@ public class RandomQuestPlugin implements SubPlugin {
 
 		if (rng.nextDouble() < RelicEffects.treasureRareChance(
 			owned.contains(QuestRelic.PROSPECTORS_CHARM))) {
-			inv.addItem(EnumUtil.random(rare).clone());
+			inv.addItem(Pick.oneOf(rare).clone());
 		}
 		final QuestRelic jackpot = RelicRoll.roll(rng,
 			RelicRoll.TREASURE_JACKPOT_CHANCE, owned);

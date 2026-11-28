@@ -25,7 +25,7 @@ import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.quest.QuestDestinations;
 import com.adeptum.questai.utility.AiChat;
 import com.adeptum.questai.utility.ChatClient;
-import com.adeptum.questai.utility.EnumUtil;
+import com.adeptum.questai.utility.Pick;
 import com.adeptum.questai.utility.SkillXp;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import org.bukkit.Location;
@@ -75,7 +75,7 @@ public class QuestGenerationService {
 	public Quest generateQuest(final UUID giverUuid, final World world,
 		final Location origin) {
 
-		if (EnumUtil.random(QuestObjective.Type.class) == DELIVERY) {
+		if (Pick.oneOf(QuestObjective.Type.class) == DELIVERY) {
 			final Quest delivery = tryDeliveryQuest(giverUuid, world, origin);
 			if (delivery != null) {
 				return delivery;
@@ -113,14 +113,14 @@ public class QuestGenerationService {
 
 	public QuestObjective generateRandomObjective() {
 		final QuestObjective objective = new QuestObjective();
-		final QuestObjective.Type type = EnumUtil.random(CONTEXT_FREE_TYPES);
+		final QuestObjective.Type type = Pick.oneOf(CONTEXT_FREE_TYPES);
 		objective.setType(type);
 
 		if (type == KILL) {
-			objective.setTarget(EnumUtil.random(MOBS));
+			objective.setTarget(Pick.oneOf(MOBS));
 			objective.setAmount(ThreadLocalRandom.current().nextInt(3, 51));
 		} else if (type == COLLECT) {
-			objective.setTarget(EnumUtil.random(ITEMS));
+			objective.setTarget(Pick.oneOf(ITEMS));
 			objective.setAmount(ThreadLocalRandom.current().nextInt(3, 51));
 		} else {
 			objective.setTarget("NONE");
