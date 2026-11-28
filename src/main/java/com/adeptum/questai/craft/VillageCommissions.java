@@ -167,7 +167,6 @@ public class VillageCommissions implements SubPlugin {
 		}
 	}
 
-	/** Anything the pack will not hold is set down rather than lost. */
 	/**
 	 * The craftsman remembers the work, and the village thinks a little
 	 * better of the player for having brought it.
