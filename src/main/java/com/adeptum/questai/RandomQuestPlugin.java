@@ -206,8 +206,12 @@ public class RandomQuestPlugin implements SubPlugin {
 	@Override
 	public void onDisable() {
 		try {
-			gossipTask.cancel();
-			ambientGreetingTask.cancel();
+			if (gossipTask != null) {
+				gossipTask.cancel();
+			}
+			if (ambientGreetingTask != null) {
+				ambientGreetingTask.cancel();
+			}
 			questManager.cleanupAllQuests();
 		} finally {
 			try {

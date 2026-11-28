@@ -84,7 +84,9 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 
 	@Override
 	public void onDisable() {
-		task.cancel();
+		if (task != null) {
+			task.cancel();
+		}
 		raids.values().forEach(this::removeRaiders);
 		raids.clear();
 	}

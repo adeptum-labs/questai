@@ -77,7 +77,9 @@ public class StarfallManager implements SubPlugin {
 
 	@Override
 	public void onDisable() {
-		pollTask.cancel();
+		if (pollTask != null) {
+			pollTask.cancel();
+		}
 		if (smokeTask != null) {
 			smokeTask.cancel();
 		}

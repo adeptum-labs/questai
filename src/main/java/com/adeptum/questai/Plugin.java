@@ -54,6 +54,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
@@ -72,7 +73,8 @@ public class Plugin extends JavaPlugin implements Listener {
 	/** Earlier releases shipped it in place of a key; old configs keep it. */
 	private static final String OLD_KEY_PLACEHOLDER = "YOUR_OPENAI_API_KEY_HERE";
 
-	private final List<SubPlugin> plugins = new ArrayList<>();
+	/** The sub-plugins started, in order: only these are stopped. */
+	private final List<SubPlugin> started = new ArrayList<>();
 	/** The stores this class owns, each saving a moment after a change. */
 	private final List<Runnable> storeFlushes = new ArrayList<>();
 	private ResourcePackManager resourcePackManager;
@@ -175,27 +177,14 @@ public class Plugin extends JavaPlugin implements Listener {
 		// on-demand half is wired back in once both exist
 		nameplate.setScanner(autoVillager);
 
-		plugins.add(autoVillager);
-		plugins.add(nameplate);
-		plugins.add(randomQuestPlugin);
-		plugins.add(peasantPlugin);
-		plugins.add(new FlyingPigPlugin(this));
-		plugins.add(new RelicListener(profileStore, peasantPlugin));
-		plugins.add(mobForge);
-		plugins.add(new RatSpawner(this, mobForge, autoVillager));
-		plugins.add(new RatCooking());
-		plugins.add(new StarfallManager(this, mobForge));
-		plugins.add(eventManager);
-		plugins.add(fortification);
-		plugins.add(teleportStones);
-		plugins.add(commissions);
-		plugins.add(new Whetstones());
-		plugins.add(new DemolitionWatch(registry, worksStore, standings));
-
-		plugins.forEach(p -> {
-			pm.registerEvents(p, this);
-			p.onEnable();
-		});
+		final List<SubPlugin> plugins = List.of(autoVillager, nameplate,
+			randomQuestPlugin, peasantPlugin, new FlyingPigPlugin(this),
+			new RelicListener(profileStore, peasantPlugin), mobForge,
+			new RatSpawner(this, mobForge, autoVillager), new RatCooking(),
+			new StarfallManager(this, mobForge), eventManager, fortification,
+			teleportStones, commissions, new Whetstones(),
+			new DemolitionWatch(registry, worksStore, standings));
+		startUp(plugins, started, p -> pm.registerEvents(p, this));
 
 		pm.registerEvents(
 			new QuestLogListener(randomQuestPlugin.getQuestManager()), this);
@@ -207,6 +196,21 @@ public class Plugin extends JavaPlugin implements Listener {
 		// Send resource pack to already online players (plugin reload)
 		for (final Player player : Bukkit.getOnlinePlayers()) {
 			resourcePackManager.sendToPlayer(player);
+		}
+	}
+
+	/**
+	 * Registers and starts each sub-plugin in turn, noting each once it has
+	 * started. One that fails stops the start-up there, and the server then
+	 * disables the plugin: what never started is not stopped either.
+	 */
+	static void startUp(final List<SubPlugin> plugins,
+		final List<SubPlugin> started, final Consumer<SubPlugin> register) {
+
+		for (final SubPlugin plugin : plugins) {
+			register.accept(plugin);
+			plugin.onEnable();
+			started.add(plugin);
 		}
 	}
 
@@ -256,7 +260,7 @@ public class Plugin extends JavaPlugin implements Listener {
 	public void onDisable() {
 		HandlerList.unregisterAll((Listener) this);
 		try {
-			shutDown(plugins, storeFlushes, getLogger());
+			shutDown(started, storeFlushes, getLogger());
 		} finally {
 			if (resourcePackManager != null) {
 				resourcePackManager.shutdown();

@@ -22,8 +22,10 @@ package com.adeptum.questai;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import java.util.ArrayList;
@@ -52,5 +54,21 @@ class PluginShutdownTest {
 
 		verify(next).onDisable();
 		assertEquals(List.of("second"), flushed);
+	}
+
+	/** Only one that started is stopped: the rest hold no task to cancel. */
+	@Test
+	void aSubPluginThatFailsToStartLeavesTheRestUnstartedAndOffRecord() {
+		final SubPlugin first = mock(SubPlugin.class);
+		final SubPlugin failing = mock(SubPlugin.class);
+		doThrow(new IllegalStateException("broken")).when(failing).onEnable();
+		final SubPlugin last = mock(SubPlugin.class);
+		final List<SubPlugin> started = new ArrayList<>();
+
+		assertThrows(IllegalStateException.class, () -> Plugin.startUp(
+			List.of(first, failing, last), started, plugin -> { }));
+
+		assertEquals(List.of(first), started);
+		verify(last, never()).onEnable();
 	}
 }
