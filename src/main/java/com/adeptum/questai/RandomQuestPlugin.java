@@ -65,6 +65,7 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
@@ -1137,10 +1138,27 @@ public class RandomQuestPlugin implements SubPlugin {
 	private void countCollected(final Player player, final Material material) {
 		final QuestProgress progress =
 			questManager.findQuest(player, COLLECT, material.name());
-		if (progress != null) {
-			progress.setCurrent(Math.max(0,
-				held(player, material) - progress.getHeldOnAccept()));
+		final int count = progress == null ? 0
+			: Math.max(0, held(player, material) - progress.getHeldOnAccept());
+		if (progress != null && count != progress.getCurrent()) {
+			progress.setCurrent(count);
 			reportProgress(player, progress, "collected");
+		}
+	}
+
+	/**
+	 * Counts what came in other than by a pickup, crafted, traded or taken
+	 * from a chest, once the window it came through shuts.
+	 */
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onWindowClosed(InventoryCloseEvent event) {
+		if (event.getPlayer() instanceof Player player) {
+			questManager.getActiveQuests(player).stream()
+				.map(progress -> progress.getQuest().getObjective())
+				.filter(objective -> objective.getType() == COLLECT)
+				.map(objective -> Material.matchMaterial(objective.getTarget()))
+				.filter(Objects::nonNull).distinct().toList()
+				.forEach(material -> countCollected(player, material));
 		}
 	}
 

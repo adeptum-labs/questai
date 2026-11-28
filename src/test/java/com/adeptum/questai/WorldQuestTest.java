@@ -360,6 +360,32 @@ class WorldQuestTest {
 		assertEquals(2, collected(player, quest));
 	}
 
+	/** Crafted, traded or taken from a chest: in once the window shuts. */
+	@Test
+	void whatComesInThroughAWindowCountsOnceItCloses() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_LOG, 5);
+		final Inventory chest = server.createInventory(null, 9);
+		player.openInventory(chest);
+
+		player.getInventory().addItem(new ItemStack(Material.OAK_LOG, 3));
+		player.closeInventory();
+
+		assertEquals(3, collected(player, quest));
+	}
+
+	@Test
+	void aWindowClosedWithNothingNewSaysNothing() {
+		final PlayerMock player = server.addPlayer();
+		collecting(player, Material.OAK_LOG, 5);
+		messages(player);
+		player.openInventory(server.createInventory(null, 9));
+
+		player.closeInventory();
+
+		assertTrue(messages(player).isEmpty());
+	}
+
 	@Test
 	void aTreasureIsPlacedAndMappedOnlyOnceItsGroundHasLoaded() {
 		final Player player = server.addPlayer();
