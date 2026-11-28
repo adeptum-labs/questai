@@ -21,6 +21,7 @@
 package com.adeptum.questai.utility;
 
 import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import java.time.Duration;
@@ -30,17 +31,21 @@ import java.time.Duration;
  */
 public final class OpenAiChatClient implements ChatClient {
 
-	private final OpenAiChatModel model;
+	private final ChatModel model;
 
 	public OpenAiChatClient(final String apiKey, final String modelName,
 		final Duration timeout, final int maxRetries) {
 
-		this.model = OpenAiChatModel.builder()
+		this(OpenAiChatModel.builder()
 			.apiKey(apiKey)
 			.modelName(modelName)
 			.timeout(timeout)
 			.maxRetries(maxRetries)
-			.build();
+			.build());
+	}
+
+	OpenAiChatClient(final ChatModel model) {
+		this.model = model;
 	}
 
 	@Override
