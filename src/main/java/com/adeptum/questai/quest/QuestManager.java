@@ -116,9 +116,8 @@ public class QuestManager {
 			return;
 		}
 
-		final BukkitTask task = Bukkit.getScheduler()
-			.runTaskTimerAsynchronously(plugin,
-				() -> updateAllQuests(player), 20L, 20L);
+		final BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin,
+			() -> updateAllQuests(player), 20L, 20L);
 		questTasks.put(playerId, task);
 	}
 
@@ -301,27 +300,22 @@ public class QuestManager {
 			updateBars(player, progress, remaining);
 		}
 
+		for (final QuestProgress progress : expired) {
+			final Quest quest = progress.getQuest();
+			player.sendMessage("§cYour quest '"
+				+ quest.getShortTitle() + "' has expired.");
+			removeBossBars(player, progress);
+			if (questCleanup != null) {
+				questCleanup.accept(player, quest);
+			}
+			quests.remove(progress);
+		}
 		if (!expired.isEmpty()) {
-			Bukkit.getScheduler().runTask(plugin, () -> {
-				for (final QuestProgress progress : expired) {
-					final Quest quest = progress.getQuest();
-					player.sendMessage("§cYour quest '"
-						+ quest.getShortTitle() + "' has expired.");
-					removeBossBars(player, progress);
-					if (questCleanup != null) {
-						questCleanup.accept(player, quest);
-					}
-					quests.remove(progress);
-				}
-				removePlayerIfEmpty(player, quests);
-			});
+			removePlayerIfEmpty(player, quests);
 		}
 	}
 
-	/**
-	 * Computes both boss bar states for a quest and applies them with a
-	 * single scheduled main-thread task.
-	 */
+	/** Brings both boss bars of a quest up to date. */
 	private void updateBars(final Player player, final QuestProgress progress,
 		final long remaining) {
 
@@ -333,31 +327,34 @@ public class QuestManager {
 		final double objectivePercent;
 		final String objectiveTitle;
 
-		if (quest.getObjective().getType().needsDestination()) {
-			final Location dest = quest.getDestination();
-			final double distance = player.getLocation().distance(dest);
+		final QuestObjective objective = quest.getObjective();
+		final Location dest = quest.getDestination();
+		final Location here = player.getLocation();
+		if (!objective.getType().needsDestination()) {
+			final int current = progress.getCurrent();
+			objectivePercent = clamp((double) current / objective.getAmount());
+			objectiveTitle = "Objective Progress: " + current + "/"
+				+ objective.getAmount();
+		} else if (here.getWorld() == dest.getWorld()) {
+			final double distance = here.distance(dest);
 			objectivePercent = clamp(1.0 - distance / progress.getMaxDistance());
 			objectiveTitle = "Distance to Destination: "
 				+ String.format("%.2f", distance) + " blocks";
 		} else {
-			final int current = progress.getCurrent();
-			final int required = quest.getObjective().getAmount();
-			objectivePercent = clamp((double) current / required);
-			objectiveTitle = "Objective Progress: " + current + "/" + required;
+			objectivePercent = 0;
+			objectiveTitle = "Destination is in another world";
 		}
 
-		Bukkit.getScheduler().runTask(plugin, () -> {
-			final BossBar timerBar = progress.getTimerBossBar();
-			if (timerBar != null) {
-				timerBar.setProgress(timerPercent);
-				timerBar.setTitle(timerTitle);
-			}
-			final BossBar objectiveBar = progress.getObjectiveBossBar();
-			if (objectiveBar != null) {
-				objectiveBar.setProgress(objectivePercent);
-				objectiveBar.setTitle(objectiveTitle);
-			}
-		});
+		final BossBar timerBar = progress.getTimerBossBar();
+		if (timerBar != null) {
+			timerBar.setProgress(timerPercent);
+			timerBar.setTitle(timerTitle);
+		}
+		final BossBar objectiveBar = progress.getObjectiveBossBar();
+		if (objectiveBar != null) {
+			objectiveBar.setProgress(objectivePercent);
+			objectiveBar.setTitle(objectiveTitle);
+		}
 	}
 
 	private static double clamp(final double value) {

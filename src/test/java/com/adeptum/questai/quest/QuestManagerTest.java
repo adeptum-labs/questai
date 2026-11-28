@@ -27,6 +27,7 @@ import java.util.UUID;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
@@ -37,6 +38,7 @@ import org.bukkit.scheduler.BukkitTask;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
@@ -45,6 +47,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.*;
 
 class QuestManagerTest {
@@ -78,7 +81,7 @@ class QuestManagerTest {
 		)).thenReturn(bossBar1, bossBar2, bossBar3, bossBar4);
 
 		bukkitMock.when(Bukkit::getScheduler).thenReturn(scheduler);
-		when(scheduler.runTaskTimerAsynchronously(
+		when(scheduler.runTaskTimer(
 			any(), any(Runnable.class), anyLong(), anyLong()
 		)).thenReturn(task);
 
@@ -383,6 +386,55 @@ class QuestManagerTest {
 		verify(cleanup).accept(player, zombie);
 		verify(cleanup).accept(player, skeleton);
 	}
+	/** Assigns the quest and hands back its update task, as scheduled. */
+	private Runnable assignAndCaptureUpdates(final Quest quest) {
+		final ArgumentCaptor<Runnable> updates =
+			ArgumentCaptor.forClass(Runnable.class);
+		when(scheduler.runTaskTimer(any(), updates.capture(), anyLong(),
+			anyLong())).thenReturn(task);
+		questManager.assignQuest(player, quest);
+		return updates.getValue();
+	}
+
+	private static World world(final String name) {
+		final World world = mock(World.class);
+		when(world.getName()).thenReturn(name);
+		return world;
+	}
+
+	@Test
+	void aPlayerInAnotherWorldThanTheDestinationStillSeesTheTimeRunDown() {
+		final World overworld = world("world");
+		final Quest quest = createDestinationQuest(QuestObjective.Type.TREASURE);
+		quest.setDestination(new Location(overworld, 900, 64, 900));
+		when(player.getLocation()).thenReturn(new Location(overworld, 0, 64, 0));
+		final Runnable updates = assignAndCaptureUpdates(quest);
+		final Location nether = new Location(world("world_nether"), 0, 64, 0);
+		when(player.getLocation()).thenReturn(nether);
+
+		assertDoesNotThrow(updates::run);
+
+		verify(bossBar2).setTitle(startsWith("Time Remaining: "));
+		verify(bossBar1).setTitle("Destination is in another world");
+	}
+
+	@Test
+	void aQuestRunOutExpiresWhileThePlayerIsInAnotherWorld() {
+		final World overworld = world("world");
+		final Quest quest = createDestinationQuest(QuestObjective.Type.TREASURE);
+		quest.setDestination(new Location(overworld, 900, 64, 900));
+		when(player.getLocation()).thenReturn(new Location(overworld, 0, 64, 0));
+		final Runnable updates = assignAndCaptureUpdates(quest);
+		questManager.getActiveQuests(player).get(0).setStartTime(
+			System.currentTimeMillis() - QuestProgress.DURATION_MILLIS - 1000);
+		final Location nether = new Location(world("world_nether"), 0, 64, 0);
+		when(player.getLocation()).thenReturn(nether);
+
+		updates.run();
+
+		assertFalse(questManager.hasActiveQuest(player));
+	}
+
 	private Quest createKillQuest(final int amount, final String target) {
 		final QuestObjective objective = new QuestObjective();
 		objective.setType(QuestObjective.Type.KILL);
