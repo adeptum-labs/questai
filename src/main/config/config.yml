@@ -2,6 +2,9 @@
 # blank unless set. Leave it blank to read the QUESTAI_OPENAI_API_KEY
 # environment variable instead. The plugin disables itself when neither
 # holds a key.
+#
+# Keep every model setting a flat "openai." key: an "openai:" block would
+# shadow the api-key and read back as unset.
 openai.api-key: "${questai.openai.api-key}"
 openai.model: "gpt-5.4-nano"
 
@@ -9,8 +12,6 @@ openai.model: "gpt-5.4-nano"
 # and how many further goes it gets after that. A player waits in front of
 # an open dialogue for the whole of it, so both are kept short; the reply
 # falls back to a written line once they run out.
-# Note the flat "openai." keys above and below: an "openai:" block here
-# would shadow the api-key above and read back as unset.
 openai.timeout-seconds: 10
 openai.max-retries: 1
 
