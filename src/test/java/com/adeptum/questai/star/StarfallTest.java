@@ -22,7 +22,6 @@ package com.adeptum.questai.star;
 
 import java.util.List;
 import java.util.Random;
-import org.bukkit.Material;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
 
@@ -66,26 +65,6 @@ class StarfallTest {
 				Math.sqrt(offset.x() * offset.x() + offset.z() * offset.z());
 			assertTrue(distance >= 199 && distance <= 501);
 		}
-	}
-
-	@Test
-	void naturalSurfacesAcceptTerrainAndRejectEverythingElse() {
-		assertTrue(Starfall.isNaturalSurface(Material.GRASS_BLOCK));
-		assertTrue(Starfall.isNaturalSurface(Material.STONE));
-		assertTrue(Starfall.isNaturalSurface(Material.RED_SAND));
-		assertTrue(Starfall.isNaturalSurface(Material.ORANGE_TERRACOTTA));
-		assertTrue(Starfall.isNaturalSurface(Material.SNOW));
-
-		assertFalse(Starfall.isNaturalSurface(Material.WATER));
-		assertFalse(Starfall.isNaturalSurface(Material.LAVA));
-		assertFalse(Starfall.isNaturalSurface(Material.OAK_PLANKS));
-		assertFalse(Starfall.isNaturalSurface(Material.CHEST));
-		assertFalse(Starfall.isNaturalSurface(Material.OAK_LEAVES));
-		assertFalse(Starfall.isNaturalSurface(Material.OAK_LOG));
-		assertFalse(Starfall.isNaturalSurface(Material.BEDROCK));
-		assertFalse(Starfall.isNaturalSurface(Material.DIRT_PATH));
-		assertFalse(Starfall.isNaturalSurface(
-			Material.ORANGE_GLAZED_TERRACOTTA));
 	}
 
 	@Test

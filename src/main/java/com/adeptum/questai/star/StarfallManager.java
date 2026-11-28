@@ -24,6 +24,7 @@ import com.adeptum.questai.SubPlugin;
 import com.adeptum.questai.mob.MobForge;
 import com.adeptum.questai.mob.MobVariant;
 import com.adeptum.questai.utility.GroundSearch;
+import com.adeptum.questai.utility.NaturalTerrain;
 import com.adeptum.questai.utility.SpawnGround;
 import java.util.ArrayList;
 import java.util.List;
@@ -186,7 +187,7 @@ public class StarfallManager implements SubPlugin {
 		final int x = candidate.getBlockX();
 		final int z = candidate.getBlockZ();
 		final int y = world.getHighestBlockYAt(x, z);
-		return y > world.getMinHeight() && Starfall.isNaturalSurface(
+		return y > world.getMinHeight() && NaturalTerrain.isSurface(
 			world.getBlockAt(x, y, z).getType())
 			? new Location(world, x + 0.5, y, z + 0.5) : null;
 	}
@@ -271,7 +272,7 @@ public class StarfallManager implements SubPlugin {
 
 		final Location loc =
 			center.clone().add(offset.x(), offset.y(), offset.z());
-		if (Starfall.isNaturalSurface(loc.getBlock().getType())) {
+		if (NaturalTerrain.isSurface(loc.getBlock().getType())) {
 			loc.getBlock().setType(material);
 			return true;
 		}

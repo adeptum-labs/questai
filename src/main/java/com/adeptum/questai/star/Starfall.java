@@ -21,12 +21,10 @@
 package com.adeptum.questai.star;
 
 import com.adeptum.questai.relic.RelicCompass;
-import com.adeptum.questai.utility.NaturalTerrain;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import org.bukkit.Material;
 import org.bukkit.util.Vector;
 
 /**
@@ -80,11 +78,6 @@ public final class Starfall {
 			IMPACT_MIN + rng.nextDouble() * (IMPACT_MAX - IMPACT_MIN);
 		return new Offset((int) Math.round(distance * Math.cos(angle)), 0,
 			(int) Math.round(distance * Math.sin(angle)));
-	}
-
-	/** True for the ordinary natural terrain a star may strike and carve. */
-	public static boolean isNaturalSurface(final Material material) {
-		return NaturalTerrain.isSurface(material);
 	}
 
 	/** The hemispheric bowl carved to air, relative to the impact block. */

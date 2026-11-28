@@ -53,4 +53,24 @@ class NaturalTerrainTest {
 		assertFalse(NaturalTerrain.isSurface(Material.LAVA));
 		assertFalse(NaturalTerrain.isSurface(Material.CHEST));
 	}
+
+	@Test
+	void theTerrainAStarMayStrikeIsOrdinaryGroundAndNothingElse() {
+		assertTrue(NaturalTerrain.isSurface(Material.GRASS_BLOCK));
+		assertTrue(NaturalTerrain.isSurface(Material.STONE));
+		assertTrue(NaturalTerrain.isSurface(Material.RED_SAND));
+		assertTrue(NaturalTerrain.isSurface(Material.ORANGE_TERRACOTTA));
+		assertTrue(NaturalTerrain.isSurface(Material.SNOW));
+
+		assertFalse(NaturalTerrain.isSurface(Material.WATER));
+		assertFalse(NaturalTerrain.isSurface(Material.LAVA));
+		assertFalse(NaturalTerrain.isSurface(Material.OAK_PLANKS));
+		assertFalse(NaturalTerrain.isSurface(Material.CHEST));
+		assertFalse(NaturalTerrain.isSurface(Material.OAK_LEAVES));
+		assertFalse(NaturalTerrain.isSurface(Material.OAK_LOG));
+		assertFalse(NaturalTerrain.isSurface(Material.BEDROCK));
+		assertFalse(NaturalTerrain.isSurface(Material.DIRT_PATH));
+		assertFalse(NaturalTerrain.isSurface(
+			Material.ORANGE_GLAZED_TERRACOTTA));
+	}
 }
