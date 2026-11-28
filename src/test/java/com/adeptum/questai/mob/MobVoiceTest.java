@@ -22,9 +22,11 @@ package com.adeptum.questai.mob;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.bukkit.entity.Zombie;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class MobVoiceTest {
 
@@ -105,6 +107,17 @@ class MobVoiceTest {
 	@Test
 	void theCinderlingKeepsItsVanillaSpiderVoice() {
 		assertNull(MobVariant.CINDERLING.getVoice());
+	}
+
+	/** Every hit on every mob is heard of: most need no tag read at all. */
+	@Test
+	void aMobStillHeardInItsOwnVoiceIsNotLookedUpWhenHurt() {
+		final Zombie zombie = mock(Zombie.class);
+		when(zombie.isSilent()).thenReturn(false);
+
+		MobVoices.hurt(zombie);
+
+		verify(zombie, never()).getPersistentDataContainer();
 	}
 
 	private static float averagePitch(final MobVariant variant) {

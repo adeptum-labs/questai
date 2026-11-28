@@ -109,8 +109,12 @@ public final class MobVoices {
 		}
 	}
 
+	/**
+	 * A forged mob with a voice of its own is silenced, so one that is not
+	 * is answered without reading its tags: every hit on any mob asks.
+	 */
 	private static MobVariant.Voice voiceOf(final Entity entity) {
-		if (!(entity instanceof LivingEntity living)) {
+		if (!(entity instanceof LivingEntity living) || !living.isSilent()) {
 			return null;
 		}
 		final MobVariant variant =
