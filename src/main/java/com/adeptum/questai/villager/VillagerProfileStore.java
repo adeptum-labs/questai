@@ -196,13 +196,8 @@ public final class VillagerProfileStore {
 	public synchronized boolean openChain(final UUID villagerId,
 		final UUID playerId, final int length, final String lastTitle) {
 
-		final VillagerProfile profile = profiles.get(villagerId);
-		if (profile == null) {
-			return false;
-		}
-		final PlayerMemory memory = profile.getPlayers()
-			.computeIfAbsent(playerId, k -> new PlayerMemory());
-		if (memory.getChain() != null) {
+		final PlayerMemory memory = memoryOf(villagerId, playerId);
+		if (memory == null || memory.getChain() != null) {
 			return false;
 		}
 		memory.setChain(new ChainState(2, length, lastTitle));
@@ -216,7 +211,7 @@ public final class VillagerProfileStore {
 
 		final ChainState chain = chainState(villagerId, playerId);
 		if (chain != null) {
-			profiles.get(villagerId).getPlayers().get(playerId).setChain(
+			memoryOf(villagerId, playerId).setChain(
 				new ChainState(chain.step() + 1, chain.length(), completedTitle));
 			file.markDirty();
 		}
@@ -227,7 +222,7 @@ public final class VillagerProfileStore {
 		final UUID playerId) {
 
 		if (chainState(villagerId, playerId) != null) {
-			profiles.get(villagerId).getPlayers().get(playerId).setChain(null);
+			memoryOf(villagerId, playerId).setChain(null);
 			file.markDirty();
 		}
 	}
@@ -348,12 +343,10 @@ public final class VillagerProfileStore {
 	public synchronized void recordConversation(final UUID villagerId,
 		final UUID playerId) {
 
-		final VillagerProfile profile = profiles.get(villagerId);
-		if (profile == null) {
+		final PlayerMemory memory = memoryOf(villagerId, playerId);
+		if (memory == null) {
 			return;
 		}
-		final PlayerMemory memory = profile.getPlayers()
-			.computeIfAbsent(playerId, k -> new PlayerMemory());
 		memory.setConversations(memory.getConversations() + 1);
 		memory.setLastSeen(System.currentTimeMillis());
 		file.markDirty();
@@ -366,12 +359,10 @@ public final class VillagerProfileStore {
 	public synchronized void recordEvent(final UUID villagerId, final UUID playerId,
 		final MemoryEvent.Type type, final String questTitle) {
 
-		final VillagerProfile profile = profiles.get(villagerId);
-		if (profile == null) {
+		final PlayerMemory memory = memoryOf(villagerId, playerId);
+		if (memory == null) {
 			return;
 		}
-		final PlayerMemory memory = profile.getPlayers()
-			.computeIfAbsent(playerId, k -> new PlayerMemory());
 		memory.setLastSeen(System.currentTimeMillis());
 		memory.getEvents().add(
 			new MemoryEvent(type, questTitle, System.currentTimeMillis()));
@@ -390,13 +381,12 @@ public final class VillagerProfileStore {
 	/* default */ synchronized boolean addHearsay(final UUID villagerId,
 		final UUID playerId, final HearsayEvent hearsay) {
 
-		final VillagerProfile profile = profiles.get(villagerId);
-		if (profile == null || hearsay.sourceName().equals(profile.getName())) {
+		if (hearsay.sourceName().equals(getName(villagerId))) {
 			return false;
 		}
-		final PlayerMemory memory = profile.getPlayers()
-			.computeIfAbsent(playerId, k -> new PlayerMemory());
-		if (memory.getHearsay().stream().anyMatch(hearsay::sameDeed)) {
+		final PlayerMemory memory = memoryOf(villagerId, playerId);
+		if (memory == null
+			|| memory.getHearsay().stream().anyMatch(hearsay::sameDeed)) {
 			return false;
 		}
 		memory.getHearsay().add(hearsay);
@@ -404,6 +394,16 @@ public final class VillagerProfileStore {
 			memory.getHearsay().remove(0);
 		}
 		return true;
+	}
+
+	/**
+	 * The villager's memory of the player, made on first use; null for a
+	 * villager without a profile.
+	 */
+	private PlayerMemory memoryOf(final UUID villagerId, final UUID playerId) {
+		final VillagerProfile profile = profiles.get(villagerId);
+		return profile == null ? null : profile.getPlayers()
+			.computeIfAbsent(playerId, k -> new PlayerMemory());
 	}
 
 	private boolean isNameTaken(final UUID villagerId, final String name) {
