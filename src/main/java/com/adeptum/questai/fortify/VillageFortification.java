@@ -1,17 +1,13 @@
 package com.adeptum.questai.fortify;
 
 import com.adeptum.questai.SubPlugin;
-import com.adeptum.questai.mob.MobDrops;
 import com.adeptum.questai.mob.MobForge;
-import com.adeptum.questai.utility.Inventories;
 import com.adeptum.questai.utility.NaturalTerrain;
 import com.adeptum.questai.utility.Nearby;
-import com.adeptum.questai.utility.SkillXp;
 import com.adeptum.questai.utility.SpawnGround;
 import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageCrowd;
 import com.adeptum.questai.village.VillageRegistry;
-import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.StoredLocation;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import java.util.Arrays;
@@ -22,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.stream.Stream;
@@ -35,9 +30,7 @@ import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Villager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -74,12 +67,11 @@ public class VillageFortification implements SubPlugin {
 	private final JavaPlugin plugin;
 	private final VillageRegistry registry;
 	private final VillageWorksStore worksStore;
-	private final VillagerProfileStore profileStore;
-	private final MobForge mobForge;
 	private final boolean enabled;
 	private final long stageIntervalMillis;
 	private final long pulseIntervalMillis;
 	private final double witnessRadius;
+	private final WorkPayoff payoff;
 	/** The tiers whose drawings can be written, found at the start. */
 	private final Set<VillageWork> buildable = EnumSet.noneOf(VillageWork.class);
 	/** Where each village's mend pass left off in its list of gaps. */
@@ -97,8 +89,6 @@ public class VillageFortification implements SubPlugin {
 		this.plugin = plugin;
 		this.registry = registry;
 		this.worksStore = worksStore;
-		this.profileStore = profileStore;
-		this.mobForge = mobForge;
 		this.enabled =
 			plugin.getConfig().getBoolean("villages.fortify.enabled", true);
 		this.stageIntervalMillis = plugin.getConfig()
@@ -107,6 +97,8 @@ public class VillageFortification implements SubPlugin {
 			.getLong("villages.fortify.pulse-interval-seconds", 60L) * 1000L;
 		this.witnessRadius =
 			plugin.getConfig().getDouble("villages.fortify.witness-radius", 96.0);
+		this.payoff = new WorkPayoff(plugin, worksStore, profileStore, mobForge,
+			witnessRadius);
 	}
 
 	@Override
@@ -621,7 +613,7 @@ public class VillageFortification implements SubPlugin {
 		worksStore.advanceStage(rowId, now);
 
 		if (stage == BuildStage.DETAIL) {
-			finish(rowId, state, site, work, schematic);
+			payoff.finish(rowId, state, site, work, schematic);
 		}
 	}
 
@@ -646,54 +638,6 @@ public class VillageFortification implements SubPlugin {
 			site.getBlockZ(), BiomePalette.forBiome(site.getBlock().getBiome()),
 			WorkBlocks.laidOut(schematic, schematic.stage(stage), rotation),
 			WorkBlocks::replaceable);
-	}
-
-	private void finish(final String rowId, final WorkState state,
-		final Location site, final VillageWork work,
-		final WorkSchematic schematic) {
-
-		clearTemporaryWorks(site, state.getRotation(), schematic);
-		celebrate(site, schematic);
-		if (work == VillageWork.BELL_TOWER) {
-			for (int ring = 1; ring <= 3; ring++) {
-				Bukkit.getScheduler().runTaskLater(plugin,
-					() -> site.getWorld().playSound(site,
-						Sound.BLOCK_BELL_USE, 1.0f, 1.0f),
-					20L * ring);
-			}
-		}
-		if (work == VillageWork.WATCHTOWER) {
-			site.getWorld().spawnEntity(site.clone().add(4, 1, 8),
-				EntityType.IRON_GOLEM);
-		}
-		payOff(rowId, work, site);
-	}
-
-	/**
-	 * Moves the ladder up, seeds the memory, rewards the witnesses. The
-	 * ladder moves first: a finish not on record pays out again next pulse.
-	 * A memory that fails to take costs the witnesses nothing.
-	 */
-	/* default */ void payOff(final String rowId, final VillageWork work,
-		final Location focus) {
-
-		worksStore.completeTier(rowId);
-		final List<Player> nearby = Nearby.players(focus, witnessRadius);
-		try {
-			recordMemory(focus, nearby, work);
-		} catch (final RuntimeException e) {
-			plugin.getLogger().log(Level.WARNING, "[VillageFortification] "
-				+ "Could not record the raising of " + work.getDisplayName(), e);
-		}
-		for (final Player player : nearby) {
-			try {
-				reward(player, work);
-			} catch (final RuntimeException e) {
-				plugin.getLogger().log(Level.WARNING, "[VillageFortification] "
-					+ "Could not reward " + player.getName() + " for "
-					+ work.getDisplayName(), e);
-			}
-		}
 	}
 
 	/**
@@ -726,7 +670,7 @@ public class VillageFortification implements SubPlugin {
 
 			sweepStakes(centre.getWorld(), ring, state.getRingGaps());
 			celebrateSeam(centre, ring, context.gate(), context.size());
-			payOff(rowId, VillageWork.PALISADE, centre);
+			payoff.payOff(rowId, VillageWork.PALISADE, centre);
 		}
 	}
 
@@ -1320,68 +1264,4 @@ public class VillageFortification implements SubPlugin {
 		return index < 0 || index >= ring.size() ? null : ring.get(index);
 	}
 
-	/** The payoff moment: the village audibly enjoys its new structure. */
-	private static void celebrate(final Location site,
-		final WorkSchematic schematic) {
-
-		final Location top = site.clone().add(schematic.getWidth() / 2.0,
-			6, schematic.getDepth() / 2.0);
-		site.getWorld().spawnParticle(Particle.HAPPY_VILLAGER,
-			top, 80, 3.0, 3.0, 3.0);
-		site.getWorld().playSound(top,
-			Sound.ENTITY_VILLAGER_CELEBRATE, 1.0f, 1.0f);
-	}
-
-	/**
-	 * What a finished project hands a witness. The skill is drawn now
-	 * rather than baked in when the project starts, matching how selling a
-	 * star fragment works, from the pool quests and fragment sales share.
-	 * Deliberately no relic roll: relics stay tied to quests, chains and
-	 * stars.
-	 */
-	private void reward(final Player player, final VillageWork work) {
-		SkillXp.award(player,
-			SkillXp.randomRewardSkill(ThreadLocalRandom.current()),
-			work.getXpReward());
-		player.sendMessage("§6The village raises " + work.getDisplayName()
-			+ ", and remembers who paid for it.");
-
-		final MobDrops.GearRoll roll =
-			MobDrops.roll(ThreadLocalRandom.current(), work.getGearChance());
-		if (roll == null) {
-			return;
-		}
-		Inventories.giveOrDrop(player, mobForge.buildGear(roll));
-	}
-
-	/** Everyone present is remembered by everyone who lives there. */
-	private void recordMemory(final Location site, final List<Player> nearby,
-		final VillageWork work) {
-
-		profileStore.recordWitnessed(
-			Nearby.villagers(site, witnessRadius).stream()
-				.map(Villager::getUniqueId).toList(),
-			nearby.stream().map(Player::getUniqueId).toList(),
-			MemoryEvent.Type.RAISED_WORKS, work.getMemoryTitle());
-	}
-
-	/** The staging, stakes and materials dump come down at the finish. */
-	private void clearTemporaryWorks(final Location site, final int rotation,
-		final WorkSchematic schematic) {
-
-		for (final BuildStage stage : BuildStage.values()) {
-			for (final SchematicEntry raw : schematic.stage(stage)) {
-				if (!raw.temporary()) {
-					continue;
-				}
-				final SchematicEntry entry = WorkSchematic.rotate(raw, rotation,
-					schematic.getWidth(), schematic.getDepth());
-				site.getWorld().getBlockAt(
-					site.getBlockX() + entry.x(),
-					site.getBlockY() + entry.y(),
-					site.getBlockZ() + entry.z())
-					.setType(Material.AIR, false);
-			}
-		}
-	}
 }

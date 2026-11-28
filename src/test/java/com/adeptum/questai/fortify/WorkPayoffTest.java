@@ -21,7 +21,6 @@
 package com.adeptum.questai.fortify;
 
 import com.adeptum.questai.mob.MobForge;
-import com.adeptum.questai.village.VillageRegistry;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import com.gmail.nossr50.api.ExperienceAPI;
 import org.bukkit.Location;
@@ -45,14 +44,14 @@ import static org.mockito.Mockito.*;
  * A finished project moves the village up its ladder whatever paying its
  * witnesses does: a reward that fails for one player costs no one else.
  */
-class WorkPayOffTest {
+class WorkPayoffTest {
 
 	private static final String ROW = "village";
 
 	private ServerMock server;
 	private WorldMock world;
 	private VillageWorksStore works;
-	private VillageFortification fortification;
+	private WorkPayoff payoff;
 	private MockedStatic<ExperienceAPI> xp;
 
 	@BeforeEach
@@ -62,17 +61,16 @@ class WorkPayOffTest {
 		world = server.addSimpleWorld("village");
 		works = new VillageWorksStore(plugin);
 		works.donate(ROW, "logs", 1);
-		fortification = fortification(plugin, new VillagerProfileStore(plugin));
+		payoff = payoff(plugin, new VillagerProfileStore(plugin));
 		xp = mockStatic(ExperienceAPI.class);
 	}
 
-	private VillageFortification fortification(final PluginMock plugin,
+	private WorkPayoff payoff(final PluginMock plugin,
 		final VillagerProfileStore profiles) {
 
 		final MobForge forge = mock(MobForge.class);
 		when(forge.buildGear(any())).thenReturn(new ItemStack(Material.IRON_SWORD));
-		return new VillageFortification(plugin, mock(VillageRegistry.class),
-			works, profiles, forge);
+		return new WorkPayoff(plugin, works, profiles, forge, 96.0);
 	}
 
 	@AfterEach
@@ -91,7 +89,7 @@ class WorkPayOffTest {
 		xp.when(() -> ExperienceAPI.addXP(eq(first), anyString(), anyInt(),
 			anyString())).thenThrow(new IllegalStateException("no profile yet"));
 
-		fortification.payOff(ROW, VillageWork.byTier(0), site);
+		payoff.payOff(ROW, VillageWork.byTier(0), site);
 
 		assertEquals(1, works.get(ROW).getTier());
 		xp.verify(() -> ExperienceAPI.addXP(eq(second), anyString(), anyInt(),
@@ -107,7 +105,7 @@ class WorkPayOffTest {
 		doThrow(new IllegalStateException("disk gone")).when(profiles)
 			.recordWitnessed(anyList(), anyList(), any(), anyString());
 
-		fortification(MockBukkit.createMockPlugin(), profiles)
+		payoff(MockBukkit.createMockPlugin(), profiles)
 			.payOff(ROW, VillageWork.byTier(0), site);
 
 		assertEquals(1, works.get(ROW).getTier());
