@@ -26,6 +26,8 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Logger;
 import org.bukkit.Location;
@@ -43,6 +45,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class VillagerProfileStoreTest {
+
+	private static final long DAY_MILLIS = 24L * 60 * 60 * 1000;
+	private static final long FORTY_DAYS_MILLIS = 40 * DAY_MILLIS;
 
 	@Mock private JavaPlugin plugin;
 
@@ -181,9 +186,12 @@ class VillagerProfileStoreTest {
 			List.of(oneId, otherId), MemoryEvent.Type.DEFENDED_VILLAGE,
 			"Broke a raid");
 
+		store.flush();
+
+		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
 		for (final UUID villagerId : List.of(firstId, secondId)) {
 			for (final UUID playerId : List.of(oneId, otherId)) {
-				final List<MemoryEvent> events = store.get(villagerId)
+				final List<MemoryEvent> events = reloaded.get(villagerId)
 					.getPlayers().get(playerId).getEvents();
 				assertEquals(1, events.size());
 				assertEquals(MemoryEvent.Type.DEFENDED_VILLAGE,
@@ -191,7 +199,7 @@ class VillagerProfileStoreTest {
 				assertEquals("Broke a raid", events.get(0).questTitle());
 			}
 		}
-		assertFalse(store.hasProfile(unprofiledId));
+		assertFalse(reloaded.hasProfile(unprofiledId));
 	}
 
 	@Test
@@ -388,7 +396,7 @@ class VillagerProfileStoreTest {
 		assertFalse(store.addHearsay(villagerId, playerId,
 			new HearsayEvent(MemoryEvent.Type.QUEST_COMPLETED, "Old News",
 				"Edric Stone",
-				System.currentTimeMillis() - 40L * 24 * 60 * 60 * 1000)));
+				System.currentTimeMillis() - FORTY_DAYS_MILLIS)));
 		assertTrue(store.get(villagerId).getPlayers().isEmpty());
 	}
 
@@ -444,7 +452,7 @@ class VillagerProfileStoreTest {
 		store.addHearsay(villagerId, playerId,
 			new HearsayEvent(MemoryEvent.Type.QUEST_COMPLETED, "Old News",
 				"Edric Stone",
-				System.currentTimeMillis() - 40L * 24 * 60 * 60 * 1000));
+				System.currentTimeMillis() - FORTY_DAYS_MILLIS));
 		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
@@ -468,7 +476,7 @@ class VillagerProfileStoreTest {
 		assertEquals(Relationship.Type.KIN, forward.type());
 		assertEquals("Mira Dusk", forward.otherName());
 		assertEquals("Edric Dusk", backward.otherName());
-		assertEquals(java.util.Set.of(secondId),
+		assertEquals(Set.of(secondId),
 			reloaded.tieTargets(firstId));
 	}
 
@@ -502,8 +510,8 @@ class VillagerProfileStoreTest {
 
 		final File file = new File(dataFolder, "villager-profiles.yml");
 		final YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
-		cfg.set("villagers." + villagerId + ".relationships", java.util.List.of(
-			java.util.Map.of("type", "NOT_A_TYPE", "other", "x", "name", "y")));
+		cfg.set("villagers." + villagerId + ".relationships", List.of(
+			Map.of("type", "NOT_A_TYPE", "other", "x", "name", "y")));
 		cfg.save(file);
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
@@ -694,9 +702,6 @@ class VillagerProfileStoreTest {
 		assertNull(reloaded.chainState(villagerId, playerId));
 	}
 
-	private static final long DAY_MILLIS = 24L * 60 * 60 * 1000;
-	private static final long FORTY_DAYS_MILLIS = 40 * DAY_MILLIS;
-
 	@Test
 	void gossipRoundForgetsStaleMemoryButKeepsFreshHearsay() {
 		final UUID villagerId = UUID.randomUUID();
@@ -714,9 +719,9 @@ class VillagerProfileStoreTest {
 
 		store.spreadGossip();
 
-		final java.util.Map<UUID, PlayerMemory> players =
+		final Map<UUID, PlayerMemory> players =
 			store.get(villagerId).getPlayers();
-		assertEquals(java.util.Set.of(talkedOfPlayer), players.keySet());
+		assertEquals(Set.of(talkedOfPlayer), players.keySet());
 		assertEquals(0, players.get(talkedOfPlayer).getConversations());
 		assertEquals(1, players.get(talkedOfPlayer).getHearsay().size());
 	}
@@ -829,7 +834,7 @@ class VillagerProfileStoreTest {
 
 		// Age the memory beyond the retention window and persist it
 		store.get(villagerId).getPlayers().get(playerId)
-			.setLastSeen(System.currentTimeMillis() - 40L * 24 * 60 * 60 * 1000);
+			.setLastSeen(System.currentTimeMillis() - FORTY_DAYS_MILLIS);
 		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
