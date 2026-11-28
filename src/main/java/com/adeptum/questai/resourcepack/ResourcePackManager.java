@@ -25,6 +25,11 @@ import com.adeptum.questai.mob.RatMeat;
 import com.adeptum.questai.relic.QuestRelic;
 import com.adeptum.questai.star.StarFragment;
 import com.adeptum.questai.teleport.VillageTeleportStone;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -80,6 +85,9 @@ public class ResourcePackManager {
 	 */
 	/* default */ static final LocalDateTime ENTRY_TIME =
 		LocalDateTime.of(2026, 1, 1, 0, 0);
+	/** Pack JSON is read by the client, not a browser: no HTML escaping. */
+	private static final Gson GSON =
+		new GsonBuilder().disableHtmlEscaping().create();
 
 	private byte[] packBytes;
 	private byte[] packHash;
@@ -197,14 +205,19 @@ public class ResourcePackManager {
 
 		// pack_format serves pre-1.20.2 clients, supported_formats covers
 		// 1.20.2-1.21.8, and min/max_format covers 1.21.9 onward
-		files.put("pack.mcmeta", utf8(
-			"{\"pack\":{\"pack_format\":" + PACK_FORMAT
-				+ ",\"supported_formats\":{\"min_inclusive\":" + PACK_FORMAT
-				+ ",\"max_inclusive\":" + PACK_FORMAT_MAX + "}"
-				+ ",\"min_format\":[" + PACK_FORMAT + ",0]"
-				+ ",\"max_format\":[" + PACK_FORMAT_MAX + ",0]"
-				+ ",\"description\":\"QuestAI dialogue UI, relic and star"
-				+ " fragment sprites\"}}"));
+		final JsonObject supported = new JsonObject();
+		supported.addProperty("min_inclusive", PACK_FORMAT);
+		supported.addProperty("max_inclusive", PACK_FORMAT_MAX);
+		final JsonObject pack = new JsonObject();
+		pack.addProperty("pack_format", PACK_FORMAT);
+		pack.add("supported_formats", supported);
+		pack.add("min_format", coords(PACK_FORMAT, 0));
+		pack.add("max_format", coords(PACK_FORMAT_MAX, 0));
+		pack.addProperty("description",
+			"QuestAI dialogue UI, relic and star fragment sprites");
+		final JsonObject meta = new JsonObject();
+		meta.add("pack", pack);
+		files.put("pack.mcmeta", json(meta));
 
 		// Every skinned item is emitted in both formats — legacy predicate
 		// overrides for pre-1.21.4 clients and item definitions for newer
@@ -321,25 +334,30 @@ public class ResourcePackManager {
 	private static void itemDefinition(final Map<String, byte[]> files,
 		final String itemName, final Object... cmdModelPairs) {
 
-		final StringBuilder sb = new StringBuilder(256);
-		sb.append("{\"model\":{\"type\":\"minecraft:range_dispatch\",")
-			.append("\"property\":\"minecraft:custom_model_data\",")
-			.append("\"entries\":[");
+		final JsonArray entries = new JsonArray();
 		for (int i = 0; i < cmdModelPairs.length; i += 2) {
-			if (i > 0) {
-				sb.append(',');
-			}
-			sb.append("{\"threshold\":").append(cmdModelPairs[i])
-				.append(",\"model\":{\"type\":\"minecraft:model\",")
-				.append("\"model\":\"").append(cmdModelPairs[i + 1])
-				.append("\"}}");
+			final JsonObject entry = new JsonObject();
+			entry.addProperty("threshold", (Number) cmdModelPairs[i]);
+			entry.add("model", modelRef(String.valueOf(cmdModelPairs[i + 1])));
+			entries.add(entry);
 		}
-		sb.append("],\"fallback\":{\"type\":\"minecraft:model\",")
-			.append("\"model\":\"minecraft:item/").append(itemName)
-			.append("\"}}}");
+		final JsonObject dispatch = new JsonObject();
+		dispatch.addProperty("type", "minecraft:range_dispatch");
+		dispatch.addProperty("property", "minecraft:custom_model_data");
+		dispatch.add("entries", entries);
+		dispatch.add("fallback", modelRef("minecraft:item/" + itemName));
+		final JsonObject definition = new JsonObject();
+		definition.add("model", dispatch);
 
 		files.put("assets/minecraft/items/" + itemName + ".json",
-			utf8(sb.toString()));
+			json(definition));
+	}
+
+	private static JsonObject modelRef(final String model) {
+		final JsonObject ref = new JsonObject();
+		ref.addProperty("type", "minecraft:model");
+		ref.addProperty("model", model);
+		return ref;
 	}
 
 	private static void registerDialogueFont(final Map<String, byte[]> files) {
@@ -348,39 +366,49 @@ public class ResourcePackManager {
 
 		// Custom namespace keeps vanilla text rendering untouched; only the
 		// banner glyph rendered with font(questai:dialogue) uses the bitmap.
-		final String provider = "{\"providers\":[{"
-			+ "\"type\":\"bitmap\","
-			+ "\"file\":\"questai:font/dialogue_banner.png\","
-			+ "\"ascent\":9,"
-			+ "\"height\":10,"
-			+ "\"chars\":[\"" + DIALOGUE_BANNER_GLYPH + "\"]"
-			+ "}]}";
-		files.put("assets/questai/font/dialogue.json", utf8(provider));
+		final JsonObject bitmap = new JsonObject();
+		bitmap.addProperty("type", "bitmap");
+		bitmap.addProperty("file", "questai:font/dialogue_banner.png");
+		bitmap.addProperty("ascent", 9);
+		bitmap.addProperty("height", 10);
+		final JsonArray chars = new JsonArray();
+		chars.add(DIALOGUE_BANNER_GLYPH);
+		bitmap.add("chars", chars);
+		final JsonArray providers = new JsonArray();
+		providers.add(bitmap);
+		final JsonObject font = new JsonObject();
+		font.add("providers", providers);
+		files.put("assets/questai/font/dialogue.json", json(font));
 	}
 
 	private static void vanillaOverride(final Map<String, byte[]> files,
 		final String itemName, final String vanillaTexture,
 		final Object... cmdModelPairs) {
 
-		final StringBuilder sb = new StringBuilder();
-		sb.append("{\"parent\":\"minecraft:item/generated\",");
-		sb.append("\"textures\":{\"layer0\":\"minecraft:")
-			.append(vanillaTexture).append("\"},");
-		sb.append("\"overrides\":[");
+		final JsonArray overrides = new JsonArray();
 		for (int i = 0; i < cmdModelPairs.length; i += 2) {
-			if (i > 0) {
-				sb.append(",");
-			}
-			sb.append("{\"predicate\":{\"custom_model_data\":")
-				.append(cmdModelPairs[i])
-				.append("},\"model\":\"")
-				.append(cmdModelPairs[i + 1])
-				.append("\"}");
+			final JsonObject predicate = new JsonObject();
+			predicate.addProperty("custom_model_data", (Number) cmdModelPairs[i]);
+			final JsonObject override = new JsonObject();
+			override.add("predicate", predicate);
+			override.addProperty("model", String.valueOf(cmdModelPairs[i + 1]));
+			overrides.add(override);
 		}
-		sb.append("]}");
+		final JsonObject model = generated("minecraft:" + vanillaTexture);
+		model.add("overrides", overrides);
 
 		files.put("assets/minecraft/models/item/" + itemName + ".json",
-			utf8(sb.toString()));
+			json(model));
+	}
+
+	/** A flat item model showing one texture. */
+	private static JsonObject generated(final String texture) {
+		final JsonObject textures = new JsonObject();
+		textures.addProperty("layer0", texture);
+		final JsonObject model = new JsonObject();
+		model.addProperty("parent", "minecraft:item/generated");
+		model.add("textures", textures);
+		return model;
 	}
 
 	/**
@@ -390,26 +418,18 @@ public class ResourcePackManager {
 	 * display entity puts one in the world.
 	 */
 	private static void ratBodyModel(final Map<String, byte[]> files) {
-		final String model = "{"
-			+ "\"textures\":{\"0\":\"questai:item/rat_body\","
-			+ "\"particle\":\"questai:item/rat_body\"},"
-			+ "\"elements\":["
-			+ cube(new double[] {5, 0, 4}, new double[] {11, 4, 13},
-				"[0,0,9,4]", "[0,9,9,11]")
-			+ ","
-			+ cube(new double[] {6, 0, 1}, new double[] {10, 3, 4},
-				"[0,12,4,15]", "[0,0,4,3]")
-			+ ","
-			+ cube(new double[] {6, 3, 1}, new double[] {7, 4, 2},
-				"[9,13,10,14]", "[9,13,10,14]")
-			+ ","
-			+ cube(new double[] {9, 3, 1}, new double[] {10, 4, 2},
-				"[9,13,10,14]", "[9,13,10,14]")
-			+ ","
-			+ cube(new double[] {7.5, 0, 13}, new double[] {8.5, 1, 16},
-				"[10,13,13,14]", "[10,13,13,14]")
-			+ "]}";
-		files.put("assets/questai/models/item/rat_body.json", utf8(model));
+		files.put("assets/questai/models/item/rat_body.json", json(cubeModel(
+			"questai:item/rat_body",
+			cube(coords(5, 0, 4), coords(11, 4, 13),
+				coords(0, 0, 9, 4), coords(0, 9, 9, 11)),
+			cube(coords(6, 0, 1), coords(10, 3, 4),
+				coords(0, 12, 4, 15), coords(0, 0, 4, 3)),
+			cube(coords(6, 3, 1), coords(7, 4, 2),
+				coords(9, 13, 10, 14), coords(9, 13, 10, 14)),
+			cube(coords(9, 3, 1), coords(10, 4, 2),
+				coords(9, 13, 10, 14), coords(9, 13, 10, 14)),
+			cube(coords(7.5, 0, 13), coords(8.5, 1, 16),
+				coords(10, 13, 13, 14), coords(10, 13, 13, 14)))));
 		files.put("assets/questai/textures/item/rat_body.png",
 			TextureGenerator.ratBody());
 	}
@@ -422,67 +442,78 @@ public class ResourcePackManager {
 	 * simply turned through half a circle.
 	 */
 	private static void pigWingModel(final Map<String, byte[]> files) {
-		final String model = "{"
-			+ "\"textures\":{\"0\":\"questai:item/pig_wing\","
-			+ "\"particle\":\"questai:item/pig_wing\"},"
-			+ "\"elements\":["
-			+ cube(new double[] {0, 7, 6}, new double[] {5, 8, 12},
-				"[0,0,5,6]", "[0,8,5,10]")
-			+ ","
-			+ cube(new double[] {5, 6.5, 7}, new double[] {10, 7.5, 12},
-				"[5,0,10,5]", "[5,8,10,10]")
-			+ ","
-			+ cube(new double[] {10, 6, 8}, new double[] {14, 7, 12},
-				"[10,0,14,4]", "[10,8,14,10]")
-			+ "]}";
-		files.put("assets/questai/models/item/pig_wing.json", utf8(model));
+		files.put("assets/questai/models/item/pig_wing.json", json(cubeModel(
+			"questai:item/pig_wing",
+			cube(coords(0, 7, 6), coords(5, 8, 12),
+				coords(0, 0, 5, 6), coords(0, 8, 5, 10)),
+			cube(coords(5, 6.5, 7), coords(10, 7.5, 12),
+				coords(5, 0, 10, 5), coords(5, 8, 10, 10)),
+			cube(coords(10, 6, 8), coords(14, 7, 12),
+				coords(10, 0, 14, 4), coords(10, 8, 14, 10)))));
 		files.put("assets/questai/textures/item/pig_wing.png",
 			TextureGenerator.pigWing());
 	}
 
-	/** One model element: the north face gets its own uv, the rest share. */
-	private static String cube(final double[] from, final double[] to,
-		final String northUv, final String otherUv) {
+	/** A model built of cubes that all wear the one texture. */
+	private static JsonObject cubeModel(final String texture,
+		final JsonObject... cubes) {
 
-		final StringBuilder sb = new StringBuilder(256);
-		sb.append("{\"from\":").append(coords(from))
-			.append(",\"to\":").append(coords(to)).append(",\"faces\":{");
-		final String[] sides = {"north", "east", "south", "west", "up", "down"};
-		for (int i = 0; i < sides.length; i++) {
-			if (i > 0) {
-				sb.append(',');
-			}
-			sb.append('"').append(sides[i]).append("\":{\"uv\":")
-				.append(i == 0 ? northUv : otherUv)
-				.append(",\"texture\":\"#0\"}");
+		final JsonObject textures = new JsonObject();
+		textures.addProperty("0", texture);
+		textures.addProperty("particle", texture);
+		final JsonArray elements = new JsonArray();
+		for (final JsonObject cube : cubes) {
+			elements.add(cube);
 		}
-		return sb.append("}}").toString();
+		final JsonObject model = new JsonObject();
+		model.add("textures", textures);
+		model.add("elements", elements);
+		return model;
 	}
 
-	private static String coords(final double... point) {
-		// Integral values print as integers to keep the JSON tidy
-		final StringBuilder sb = new StringBuilder(32).append('[');
-		for (int i = 0; i < point.length; i++) {
-			if (i > 0) {
-				sb.append(',');
-			}
-			sb.append(point[i] == Math.floor(point[i])
-				? String.valueOf((long) point[i]) : String.valueOf(point[i]));
+	/** One model element: the north face gets its own uv, the rest share. */
+	private static JsonObject cube(final JsonArray from, final JsonArray to,
+		final JsonArray northUv, final JsonArray otherUv) {
+
+		final JsonObject faces = new JsonObject();
+		for (final String side
+			: new String[] {"north", "east", "south", "west", "up", "down"}) {
+
+			final JsonObject face = new JsonObject();
+			face.add("uv", "north".equals(side) ? northUv : otherUv);
+			face.addProperty("texture", "#0");
+			faces.add(side, face);
 		}
-		return sb.append(']').toString();
+		final JsonObject cube = new JsonObject();
+		cube.add("from", from);
+		cube.add("to", to);
+		cube.add("faces", faces);
+		return cube;
+	}
+
+	private static JsonArray coords(final double... point) {
+		// Integral values print as integers to keep the JSON tidy
+		final JsonArray array = new JsonArray();
+		for (final double value : point) {
+			if (value == Math.floor(value)) {
+				array.add((long) value);
+			} else {
+				array.add(value);
+			}
+		}
+		return array;
 	}
 
 	private static void customItem(final Map<String, byte[]> files,
 		final String name, final byte[] texture) {
 
-		final String model = "{\"parent\":\"minecraft:item/generated\","
-			+ "\"textures\":{\"layer0\":\"questai:item/" + name + "\"}}";
-		files.put("assets/questai/models/item/" + name + ".json", utf8(model));
+		files.put("assets/questai/models/item/" + name + ".json",
+			json(generated("questai:item/" + name)));
 		files.put("assets/questai/textures/item/" + name + ".png", texture);
 	}
 
-	private static byte[] utf8(final String s) {
-		return s.getBytes(StandardCharsets.UTF_8);
+	private static byte[] json(final JsonElement element) {
+		return GSON.toJson(element).getBytes(StandardCharsets.UTF_8);
 	}
 
 	/* default */ static byte[] zip(final Map<String, byte[]> files) {
