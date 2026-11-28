@@ -20,6 +20,7 @@
 
 package com.adeptum.questai.villager;
 
+import com.adeptum.questai.utility.YamlFile;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -32,6 +33,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -76,6 +79,7 @@ class VillagerProfileStoreTest {
 		final String name = first.register(villagerId,
 			persona("Edric Stone"), "FARMER");
 		assertEquals("Edric Stone", name);
+		first.flush();
 
 		final VillagerProfileStore second = new VillagerProfileStore(plugin);
 		final VillagerProfile profile = second.get(villagerId);
@@ -124,6 +128,7 @@ class VillagerProfileStoreTest {
 			store.recordEvent(villagerId, playerId,
 				MemoryEvent.Type.QUEST_COMPLETED, "Quest " + i);
 		}
+		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
 		final List<MemoryEvent> events =
@@ -171,19 +176,68 @@ class VillagerProfileStoreTest {
 	}
 
 	@Test
-	void malformedProfileEntriesAreSkipped() throws Exception {
+	void malformedProfileEntriesAreSkippedAndKeptOnDisk() throws Exception {
+		final UUID validId = UUID.randomUUID();
+		final UUID namelessId = UUID.randomUUID();
 		final String yaml = """
 			villagers:
 			  not-a-uuid:
 			    name: Broken
 			  %s:
+			    profession: FARMER
+			  %s:
 			    name: Valid Name
-			""".formatted(UUID.randomUUID());
-		Files.writeString(
-			new File(dataFolder, "villager-profiles.yml").toPath(), yaml);
+			""".formatted(namelessId, validId);
+		final File file = new File(dataFolder, "villager-profiles.yml");
+		Files.writeString(file.toPath(), yaml);
 
 		final VillagerProfileStore store = new VillagerProfileStore(plugin);
-		assertDoesNotThrow(store::save);
+		assertEquals("Valid Name", store.getName(validId));
+		assertFalse(store.hasProfile(namelessId));
+		store.register(UUID.randomUUID(), persona("Edric Stone"), "FARMER");
+		store.flush();
+
+		final YamlConfiguration saved = YamlConfiguration.loadConfiguration(file);
+		assertEquals("Broken", saved.getString("villagers.not-a-uuid.name"));
+		assertEquals("FARMER",
+			saved.getString("villagers." + namelessId + ".profession"));
+		assertEquals("Valid Name",
+			saved.getString("villagers." + validId + ".name"));
+	}
+
+	private String savedName(final UUID villagerId) {
+		final File file = new File(dataFolder, "villager-profiles.yml");
+		return file.exists() ? YamlConfiguration.loadConfiguration(file)
+			.getString("villagers." + villagerId + ".name") : null;
+	}
+
+	/** Naming runs on an async thread once the model has answered. */
+	@Test
+	void aProfileRegisteredOffTheServerThreadIsSavedByTheScheduledFlush()
+		throws Exception {
+
+		final ServerMock server = MockBukkit.mock();
+		try {
+			when(plugin.getServer()).thenReturn(server);
+			when(plugin.isEnabled()).thenReturn(true);
+			final VillagerProfileStore store = new VillagerProfileStore(plugin);
+			final UUID villagerId = UUID.randomUUID();
+			final Thread naming = new Thread(() -> store.register(villagerId,
+				persona("Edric Stone"), "FARMER"));
+			naming.start();
+			naming.join();
+
+			server.getScheduler().performTicks(YamlFile.FLUSH_DELAY_TICKS + 1);
+
+			// The write itself lands on the scheduler's async pool
+			final long deadline = System.nanoTime() + 5_000_000_000L;
+			while (!"Edric Stone".equals(savedName(villagerId))) {
+				assertTrue(System.nanoTime() < deadline, "never saved");
+				Thread.sleep(10);
+			}
+		} finally {
+			MockBukkit.unmock();
+		}
 	}
 
 	@Test
@@ -197,6 +251,7 @@ class VillagerProfileStoreTest {
 		store.register(villagerId, persona("Mira Bloom"), "LIBRARIAN");
 		store.updateLocation(villagerId,
 			new org.bukkit.Location(world, 100.5, 70, -200.5));
+		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
 		final StoredLocation location = reloaded.get(villagerId).getLocation();
@@ -217,6 +272,7 @@ class VillagerProfileStoreTest {
 		store.updateLocation(villagerId,
 			new org.bukkit.Location(world, 1, 2, 3));
 		store.clearLocation(villagerId);
+		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
 		assertNull(reloaded.get(villagerId).getLocation());
@@ -227,6 +283,7 @@ class VillagerProfileStoreTest {
 		final UUID villagerId = UUID.randomUUID();
 		final VillagerProfileStore store = new VillagerProfileStore(plugin);
 		store.register(villagerId, persona("Mira Bloom"), "LIBRARIAN");
+		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
 		assertNull(reloaded.get(villagerId).getLocation());
@@ -246,7 +303,7 @@ class VillagerProfileStoreTest {
 
 		assertTrue(store.addHearsay(villagerId, playerId,
 			hearsay("Turnip Trouble", "Edric Stone")));
-		store.save();
+		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
 		final HearsayEvent loaded = reloaded.get(villagerId)
@@ -308,7 +365,7 @@ class VillagerProfileStoreTest {
 		store.register(villagerId, persona("Goran Dusk"), "CLERIC");
 		store.addHearsay(villagerId, playerId,
 			hearsay("Turnip Trouble", "Edric Stone"));
-		store.save();
+		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
 		final PlayerMemory memory =
@@ -328,7 +385,7 @@ class VillagerProfileStoreTest {
 			new HearsayEvent(MemoryEvent.Type.QUEST_COMPLETED, "Old News",
 				"Edric Stone",
 				System.currentTimeMillis() - 40L * 24 * 60 * 60 * 1000));
-		store.save();
+		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
 		assertNull(reloaded.get(villagerId).getPlayers().get(playerId));
@@ -343,7 +400,7 @@ class VillagerProfileStoreTest {
 		store.register(secondId, persona("Mira Dusk"), "LIBRARIAN");
 
 		assertTrue(store.addTie(firstId, secondId, Relationship.Type.KIN));
-		store.save();
+		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
 		final Relationship forward = reloaded.tieBetween(firstId, secondId);
@@ -381,7 +438,7 @@ class VillagerProfileStoreTest {
 		final UUID villagerId = UUID.randomUUID();
 		final VillagerProfileStore store = new VillagerProfileStore(plugin);
 		store.register(villagerId, persona("Edric Dusk"), "FARMER");
-		store.save();
+		store.flush();
 
 		final File file = new File(dataFolder, "villager-profiles.yml");
 		final YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
@@ -424,6 +481,7 @@ class VillagerProfileStoreTest {
 		store.recordConversation(villagerId, playerId);
 
 		assertTrue(store.openChain(villagerId, playerId, 3, "The Lost Ledger"));
+		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
 		final ChainState chain = reloaded.chainState(villagerId, playerId);
@@ -457,6 +515,7 @@ class VillagerProfileStoreTest {
 		store.openChain(villagerId, playerId, 3, "Step One");
 
 		store.advanceChain(villagerId, playerId, "Step Two");
+		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
 		final ChainState chain = reloaded.chainState(villagerId, playerId);
@@ -474,6 +533,7 @@ class VillagerProfileStoreTest {
 		store.openChain(villagerId, playerId, 2, "Step One");
 
 		store.clearChain(villagerId, playerId);
+		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
 		assertNull(reloaded.chainState(villagerId, playerId));
@@ -486,7 +546,7 @@ class VillagerProfileStoreTest {
 		final VillagerProfileStore store = new VillagerProfileStore(plugin);
 		store.register(villagerId, persona("Edric Stone"), "FARMER");
 		store.recordConversation(villagerId, playerId);
-		store.save();
+		store.flush();
 
 		final File file = new File(dataFolder, "villager-profiles.yml");
 		final YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
@@ -511,7 +571,7 @@ class VillagerProfileStoreTest {
 		// Age the memory beyond the retention window and persist it
 		store.get(villagerId).getPlayers().get(playerId)
 			.setLastSeen(System.currentTimeMillis() - 40L * 24 * 60 * 60 * 1000);
-		store.save();
+		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
 		assertTrue(reloaded.get(villagerId).getPlayers().isEmpty());

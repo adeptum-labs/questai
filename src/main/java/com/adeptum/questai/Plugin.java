@@ -94,6 +94,7 @@ public class Plugin extends JavaPlugin implements Listener {
 			model.name(), model.timeout(), model.maxRetries());
 
 		final VillagerProfileStore profileStore = new VillagerProfileStore(this);
+		storeFlushes.add(profileStore::flush);
 		final QuestGenerationService questService =
 			new QuestGenerationService(this, chatClient, profileStore);
 		final ConversationManager conversationManager =

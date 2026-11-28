@@ -22,6 +22,7 @@ package com.adeptum.questai.villager;
 
 import com.adeptum.questai.quest.QuestChains;
 import com.adeptum.questai.service.DeliveryRecipientPicker;
+import com.adeptum.questai.utility.YamlFile;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -53,14 +54,19 @@ public final class VillagerProfileStore {
 	private static final long PLAYER_MEMORY_TTL_MILLIS = 30L * 24 * 60 * 60 * 1000;
 
 	private final JavaPlugin plugin;
-	private final File file;
+	private final YamlFile file;
 	private final Map<UUID, VillagerProfile> profiles = new HashMap<>();
 
 	public VillagerProfileStore(final JavaPlugin plugin) {
 		this.plugin = plugin;
-		this.file = new File(plugin.getDataFolder(), "villager-profiles.yml");
+		this.file = new YamlFile(plugin, "villager-profiles.yml", this::writeTo);
 		load();
 		migrateLegacyNames();
+	}
+
+	/** Writes any change still waiting for its save; for shutdown. */
+	public void flush() {
+		file.flush();
 	}
 
 	public synchronized VillagerProfile get(final UUID villagerId) {
@@ -97,7 +103,7 @@ public final class VillagerProfileStore {
 			|| !previous.worldId().equals(current.worldId())
 			|| previous.distanceSquaredXz(current.x(), current.z()) > 32 * 32;
 		if (movedFar) {
-			save();
+			file.markDirty();
 		}
 	}
 
@@ -106,7 +112,7 @@ public final class VillagerProfileStore {
 		final VillagerProfile profile = profiles.get(villagerId);
 		if (profile != null && profile.getLocation() != null) {
 			profile.setLocation(null);
-			save();
+			file.markDirty();
 		}
 	}
 
@@ -201,7 +207,7 @@ public final class VillagerProfileStore {
 			return false;
 		}
 		memory.setChain(new ChainState(2, length, lastTitle));
-		save();
+		file.markDirty();
 		return true;
 	}
 
@@ -213,7 +219,7 @@ public final class VillagerProfileStore {
 		if (chain != null) {
 			profiles.get(villagerId).getPlayers().get(playerId).setChain(
 				new ChainState(chain.step() + 1, chain.length(), completedTitle));
-			save();
+			file.markDirty();
 		}
 	}
 
@@ -223,7 +229,7 @@ public final class VillagerProfileStore {
 
 		if (chainState(villagerId, playerId) != null) {
 			profiles.get(villagerId).getPlayers().get(playerId).setChain(null);
-			save();
+			file.markDirty();
 		}
 	}
 
@@ -244,7 +250,7 @@ public final class VillagerProfileStore {
 			changed |= addTie(tie.firstId(), tie.secondId(), tie.type());
 		}
 		if (changed) {
-			save();
+			file.markDirty();
 		}
 	}
 
@@ -332,7 +338,7 @@ public final class VillagerProfileStore {
 			.traits(persona.traits())
 			.greeting(persona.greeting())
 			.build());
-		save();
+		file.markDirty();
 		return name;
 	}
 
@@ -351,7 +357,7 @@ public final class VillagerProfileStore {
 			.computeIfAbsent(playerId, k -> new PlayerMemory());
 		memory.setConversations(memory.getConversations() + 1);
 		memory.setLastSeen(System.currentTimeMillis());
-		save();
+		file.markDirty();
 	}
 
 	/**
@@ -373,7 +379,7 @@ public final class VillagerProfileStore {
 		while (memory.getEvents().size() > MAX_EVENTS) {
 			memory.getEvents().remove(0);
 		}
-		save();
+		file.markDirty();
 	}
 
 	/**
@@ -408,25 +414,9 @@ public final class VillagerProfileStore {
 	}
 
 	private void load() {
-		if (!file.exists()) {
-			return;
-		}
-		final YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
-		final ConfigurationSection root = cfg.getConfigurationSection("villagers");
-		if (root == null) {
-			return;
-		}
-
 		final long cutoff = System.currentTimeMillis() - PLAYER_MEMORY_TTL_MILLIS;
-		for (final String key : root.getKeys(false)) {
-			try {
-				loadProfile(UUID.fromString(key),
-					root.getConfigurationSection(key), cutoff);
-			} catch (RuntimeException e) {
-				plugin.getLogger().log(Level.WARNING,
-					"[VillagerProfileStore] Skipping malformed profile " + key, e);
-			}
-		}
+		file.readRows(file.load(), "villagers", (key, sec) ->
+			loadProfile(UUID.fromString(key), sec, cutoff));
 	}
 
 	private void loadProfile(final UUID villagerId, final ConfigurationSection sec,
@@ -434,7 +424,7 @@ public final class VillagerProfileStore {
 
 		final String name = sec.getString("name");
 		if (name == null) {
-			return;
+			throw new IllegalArgumentException("profile has no name");
 		}
 		final VillagerProfile profile = VillagerProfile.builder()
 			.name(name)
@@ -585,7 +575,9 @@ public final class VillagerProfileStore {
 			migrated += migrateLegacyName(key, legacy.getString(key));
 		}
 
-		save();
+		// On disk before the names leave config.yml, or a crash loses them
+		file.markDirty();
+		file.flush();
 		cfg.set("villagerUniqueNames", null);
 		try {
 			cfg.save(configFile);
@@ -612,17 +604,10 @@ public final class VillagerProfileStore {
 		return 0;
 	}
 
-	public synchronized void save() {
-		final YamlConfiguration cfg = new YamlConfiguration();
+	/** Locked: register may change the profiles from an async thread. */
+	private synchronized void writeTo(final YamlConfiguration cfg) {
 		for (final Map.Entry<UUID, VillagerProfile> entry : profiles.entrySet()) {
 			saveProfile(cfg, "villagers." + entry.getKey(), entry.getValue());
-		}
-		try {
-			file.getParentFile().mkdirs();
-			cfg.save(file);
-		} catch (final IOException e) {
-			plugin.getLogger().log(Level.SEVERE,
-				"[VillagerProfileStore] Could not save villager-profiles.yml", e);
 		}
 	}
 
