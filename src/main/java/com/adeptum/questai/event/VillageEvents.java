@@ -20,6 +20,7 @@
 
 package com.adeptum.questai.event;
 
+import com.adeptum.questai.villager.StoredLocation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -37,7 +38,7 @@ public final class VillageEvents {
 	public static final long FESTIVAL_WINDOW_MILLIS = 300_000L;
 	public static final long RAID_COOLDOWN_MILLIS = 3L * 60 * 60 * 1000;
 	public static final long FESTIVAL_COOLDOWN_MILLIS = 8L * 60 * 60 * 1000;
-	public static final double EVENT_RADIUS = 48.0;
+	public static final double EVENT_RADIUS = StoredLocation.NEIGHBOURHOOD_RADIUS;
 
 	private static final long NIGHT_START = 13_000L;
 	private static final long RAID_LATEST_START = 19_000L;

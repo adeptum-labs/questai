@@ -31,6 +31,12 @@ import org.bukkit.World;
  */
 public record StoredLocation(UUID worldId, double x, double y, double z) {
 
+	/**
+	 * How near two places stand to count as one village's: how far its
+	 * gossip carries, its villagers befriend, and its events reach.
+	 */
+	public static final double NEIGHBOURHOOD_RADIUS = 48.0;
+
 	public static StoredLocation from(final Location location) {
 		return new StoredLocation(location.getWorld().getUID(),
 			location.getX(), location.getY(), location.getZ());
@@ -41,6 +47,18 @@ public record StoredLocation(UUID worldId, double x, double y, double z) {
 		final double dx = x - originX;
 		final double dz = z - originZ;
 		return dx * dx + dz * dz;
+	}
+
+	/** True for a point in the same world within the radius across the ground. */
+	public boolean withinXz(final UUID otherWorldId, final double otherX,
+		final double otherZ, final double radius) {
+
+		return worldId.equals(otherWorldId)
+			&& distanceSquaredXz(otherX, otherZ) <= radius * radius;
+	}
+
+	public boolean withinXz(final StoredLocation other, final double radius) {
+		return withinXz(other.worldId(), other.x(), other.z(), radius);
 	}
 
 	/** Resolves to a Bukkit location, or null when the world is not loaded. */

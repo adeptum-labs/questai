@@ -34,8 +34,6 @@ public record FestivalState(VillageKey key, StoredLocation center, long endsAt) 
 	}
 
 	public boolean covers(final UUID worldId, final double x, final double z) {
-		return center.worldId().equals(worldId)
-			&& center.distanceSquaredXz(x, z)
-				<= VillageEvents.EVENT_RADIUS * VillageEvents.EVENT_RADIUS;
+		return center.withinXz(worldId, x, z, VillageEvents.EVENT_RADIUS);
 	}
 }

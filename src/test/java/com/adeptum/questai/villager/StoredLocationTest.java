@@ -53,4 +53,14 @@ class StoredLocationTest {
 		assertEquals(25.0, stored.distanceSquaredXz(0, 0));
 		assertEquals(0.0, stored.distanceSquaredXz(3, 4));
 	}
+
+	@Test
+	void withinXzHoldsOnlyInsideTheRadiusOfTheSameWorld() {
+		final UUID worldId = UUID.randomUUID();
+		final StoredLocation stored = new StoredLocation(worldId, 0, 64, 0);
+
+		assertTrue(stored.withinXz(new StoredLocation(worldId, 3, 0, 4), 5));
+		assertFalse(stored.withinXz(new StoredLocation(worldId, 3, 0, 4.1), 5));
+		assertFalse(stored.withinXz(UUID.randomUUID(), 0, 0, 5));
+	}
 }

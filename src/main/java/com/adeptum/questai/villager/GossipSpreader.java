@@ -34,7 +34,6 @@ import java.util.UUID;
  */
 public final class GossipSpreader {
 
-	private static final double RANGE_SQUARED = 48.0 * 48.0;
 	private static final int MAX_SHARES_PER_RUN = 8;
 
 	/** What one villager knows first-hand, snapshotted under the store lock. */
@@ -82,9 +81,8 @@ public final class GossipSpreader {
 	}
 
 	private static boolean inRange(final Snapshot first, final Snapshot second) {
-		return first.location().worldId().equals(second.location().worldId())
-			&& first.location().distanceSquaredXz(
-				second.location().x(), second.location().z()) <= RANGE_SQUARED;
+		return first.location().withinXz(second.location(),
+			StoredLocation.NEIGHBOURHOOD_RADIUS);
 	}
 
 	/**

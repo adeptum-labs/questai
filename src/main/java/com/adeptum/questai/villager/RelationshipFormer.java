@@ -34,7 +34,6 @@ import java.util.UUID;
  */
 public final class RelationshipFormer {
 
-	private static final double RANGE_SQUARED = 48.0 * 48.0;
 	private static final int FORM_CHANCE_IN = 4;
 	private static final int FRIEND_WEIGHT = 7;
 	private static final int WEIGHT_RANGE = 10;
@@ -78,9 +77,8 @@ public final class RelationshipFormer {
 	}
 
 	private static boolean eligible(final Snapshot first, final Snapshot second) {
-		return first.location().worldId().equals(second.location().worldId())
-			&& first.location().distanceSquaredXz(
-				second.location().x(), second.location().z()) <= RANGE_SQUARED
+		return first.location().withinXz(second.location(),
+				StoredLocation.NEIGHBOURHOOD_RADIUS)
 			&& first.tieCount() < Relationship.MAX_TIES
 			&& second.tieCount() < Relationship.MAX_TIES
 			&& !first.tiedTo().contains(second.villagerId())

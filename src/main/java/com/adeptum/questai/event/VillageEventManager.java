@@ -154,15 +154,8 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 	}
 
 	private boolean raidActiveNear(final UUID worldId, final Location loc) {
-		final double range = 2 * VillageEvents.EVENT_RADIUS;
-		for (final RaidState raid : raids.values()) {
-			if (raid.getCenter().worldId().equals(worldId)
-				&& raid.getCenter().distanceSquaredXz(loc.getX(), loc.getZ())
-					<= range * range) {
-				return true;
-			}
-		}
-		return false;
+		return raids.values().stream().anyMatch(raid -> raid.getCenter()
+			.withinXz(worldId, loc.getX(), loc.getZ(), 2 * VillageEvents.EVENT_RADIUS));
 	}
 
 	private static boolean onCooldown(final Cooldowns<VillageKey> cooldowns,
