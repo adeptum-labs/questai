@@ -41,6 +41,8 @@ public class VillagerProfile {
 	private List<String> traits = List.of();
 	private String greeting;
 	private StoredLocation location;
+	/** When the villager was last seen alive, in epoch millis; 0 if never. */
+	private long seen;
 	@Builder.Default
 	private List<Relationship> relationships = new ArrayList<>();
 	@Builder.Default

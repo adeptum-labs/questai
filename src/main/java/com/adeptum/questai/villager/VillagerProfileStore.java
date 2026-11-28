@@ -49,7 +49,10 @@ public final class VillagerProfileStore {
 	private static final String VILLAGERS = "villagers";
 	private static final int MAX_EVENTS = 8;
 	private static final int MAX_HEARSAY = 4;
-	private static final long PLAYER_MEMORY_TTL_MILLIS = 30L * 24 * 60 * 60 * 1000;
+	private static final long DAY_MILLIS = 24L * 60 * 60 * 1000;
+	private static final long PLAYER_MEMORY_TTL_MILLIS = 30 * DAY_MILLIS;
+	/** How old a saved sighting may grow before a new one is saved. */
+	private static final long SIGHTING_SAVE_INTERVAL_MILLIS = DAY_MILLIS;
 
 	private final VillagerProfileYaml yaml;
 	private final YamlFile file;
@@ -85,10 +88,12 @@ public final class VillagerProfileStore {
 	}
 
 	/**
-	 * Remembers where a profiled villager was last seen. The in-memory value
-	 * always updates, but the file is only rewritten when the villager is
-	 * new to a world or has moved more than 32 blocks, to bound save churn
-	 * from chunk loads.
+	 * Records a sighting of a profiled villager: where it is, and that it is
+	 * still alive. The in-memory location always updates, but the file is
+	 * only rewritten when the villager is new to a world, has moved more than
+	 * 32 blocks or was last saved as seen over a day ago, to bound save churn
+	 * from chunk loads. The seen time changes only along with such a save,
+	 * so the one on disk is never more than a day behind the last sighting.
 	 */
 	public synchronized void updateLocation(final UUID villagerId,
 		final Location location) {
@@ -101,10 +106,13 @@ public final class VillagerProfileStore {
 		final StoredLocation current = StoredLocation.from(location);
 		profile.setLocation(current);
 
+		final long now = System.currentTimeMillis();
 		final boolean movedFar = previous == null
 			|| !previous.worldId().equals(current.worldId())
 			|| previous.distanceSquaredXz(current.x(), current.z()) > 32 * 32;
-		if (movedFar) {
+		if (movedFar
+			|| now - profile.getSeen() > SIGHTING_SAVE_INTERVAL_MILLIS) {
+			profile.setSeen(now);
 			file.markDirty();
 		}
 	}
@@ -349,6 +357,7 @@ public final class VillagerProfileStore {
 			.profession(profession)
 			.traits(persona.traits())
 			.greeting(persona.greeting())
+			.seen(System.currentTimeMillis())
 			.build());
 		file.markDirty();
 		return name;
@@ -460,8 +469,27 @@ public final class VillagerProfileStore {
 	private void load() {
 		file.readRows(file.load(), VILLAGERS, (key, row) ->
 			profiles.put(UUID.fromString(key), yaml.read(row)));
+		stampNeverSeen();
 		forgetStaleMemories();
 		forgetVanishedVillagers();
+	}
+
+	/**
+	 * Starts the clock now, and saves it, for profiles kept from before
+	 * sightings were recorded: nothing tells how long ago they were seen.
+	 */
+	private void stampNeverSeen() {
+		final long now = System.currentTimeMillis();
+		boolean stamped = false;
+		for (final VillagerProfile profile : profiles.values()) {
+			if (profile.getSeen() == 0) {
+				profile.setSeen(now);
+				stamped = true;
+			}
+		}
+		if (stamped) {
+			file.markDirty();
+		}
 	}
 
 	/**
@@ -492,13 +520,16 @@ public final class VillagerProfileStore {
 	}
 
 	/**
-	 * A villager is seen, and its location stored, on every chunk load and
-	 * click; one with no location and nothing remembered inside the
-	 * retention window has died unnoticed or not been seen in that time.
+	 * Forgets villagers neither seen nor remembering anyone inside the
+	 * retention window: they died unnoticed or stand where no one goes. The
+	 * window is widened by the save interval, which the seen time on disk
+	 * may lag the last sighting by, so a villager seen inside it is kept.
 	 */
 	private void forgetVanishedVillagers() {
+		final long cutoff = System.currentTimeMillis()
+			- PLAYER_MEMORY_TTL_MILLIS - SIGHTING_SAVE_INTERVAL_MILLIS;
 		profiles.entrySet().stream()
-			.filter(entry -> entry.getValue().getLocation() == null
+			.filter(entry -> entry.getValue().getSeen() < cutoff
 				&& entry.getValue().getPlayers().isEmpty())
 			.map(Map.Entry::getKey)
 			.toList()

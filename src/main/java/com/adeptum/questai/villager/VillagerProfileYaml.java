@@ -58,6 +58,7 @@ final class VillagerProfileYaml {
 			.traits(List.copyOf(row.getStringList("traits")))
 			.greeting(row.getString("greeting"))
 			.location(readLocation(row.getConfigurationSection("location")))
+			.seen(row.getLong("seen"))
 			.build();
 		final List<Relationship> ties = new ArrayList<>();
 		file.readItems(row, "relationships", tie -> ties.add(readTie(tie)));
@@ -157,6 +158,7 @@ final class VillagerProfileYaml {
 		if (profile.getGreeting() != null) {
 			row.set("greeting", profile.getGreeting());
 		}
+		row.set("seen", profile.getSeen());
 		final StoredLocation location = profile.getLocation();
 		if (location != null) {
 			row.set("location.world", location.worldId().toString());
