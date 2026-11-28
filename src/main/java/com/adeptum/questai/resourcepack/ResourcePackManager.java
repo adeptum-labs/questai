@@ -20,6 +20,7 @@
 
 package com.adeptum.questai.resourcepack;
 
+import com.adeptum.questai.SubPlugin;
 import com.adeptum.questai.craft.CraftsmansWhetstone;
 import com.adeptum.questai.mob.RatMeat;
 import com.adeptum.questai.relic.QuestRelic;
@@ -52,14 +53,17 @@ import java.util.logging.Logger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * Builds the QuestAI resource pack at runtime, serves it over HTTP,
  * and sends it to players on join.
  */
-public class ResourcePackManager {
+public class ResourcePackManager implements SubPlugin {
 
 	/** CustomModelData value applied to all QuestAI GUI items. */
 	public static final int CMD = 100001;
@@ -90,6 +94,7 @@ public class ResourcePackManager {
 	private static final Gson GSON =
 		new GsonBuilder().disableHtmlEscaping().create();
 
+	private final JavaPlugin plugin;
 	private byte[] packBytes;
 	private byte[] packHash;
 	private HttpServer server;
@@ -98,7 +103,12 @@ public class ResourcePackManager {
 	private final Set<UUID> loggedRecipients =
 		Collections.synchronizedSet(new HashSet<>());
 
-	public void initialize(final JavaPlugin plugin) {
+	public ResourcePackManager(final JavaPlugin plugin) {
+		this.plugin = plugin;
+	}
+
+	@Override
+	public void onEnable() {
 		final var config = plugin.getConfig();
 		final boolean enabled = config.getBoolean("resourcepack.enabled", true);
 		if (!enabled) {
@@ -146,6 +156,18 @@ public class ResourcePackManager {
 				+ " to the public IP or DNS name where port " + port
 				+ " is reachable.");
 		}
+
+		// Players already online, as after a plugin reload
+		for (final Player player : Bukkit.getOnlinePlayers()) {
+			sendToPlayer(player);
+		}
+	}
+
+	@EventHandler
+	public void onPlayerJoin(final PlayerJoinEvent event) {
+		// Slight delay so the client is ready to receive the pack
+		Bukkit.getScheduler().runTaskLater(plugin,
+			() -> sendToPlayer(event.getPlayer()), 20L);
 	}
 
 	/** Answers one download, its exchange closed however it ends. */
@@ -196,7 +218,8 @@ public class ResourcePackManager {
 		return "0.0.0.0".equals(serverIp) ? "127.0.0.1" : serverIp;
 	}
 
-	public void shutdown() {
+	@Override
+	public void onDisable() {
 		if (server != null) {
 			server.stop(0);
 		}

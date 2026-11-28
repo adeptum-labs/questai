@@ -60,15 +60,10 @@ import java.util.logging.Logger;
 import java.util.stream.Stream;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.HandlerList;
-import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
-public class Plugin extends JavaPlugin implements Listener {
+public class Plugin extends JavaPlugin {
 	static final String API_KEY_VARIABLE = "QUESTAI_OPENAI_API_KEY";
 	/** Earlier releases shipped it in place of a key; old configs keep it. */
 	private static final String OLD_KEY_PLACEHOLDER = "YOUR_OPENAI_API_KEY_HERE";
@@ -77,7 +72,6 @@ public class Plugin extends JavaPlugin implements Listener {
 	private final List<SubPlugin> started = new ArrayList<>();
 	/** The stores this class owns, each saving a moment after a change. */
 	private final List<Runnable> storeFlushes = new ArrayList<>();
-	private ResourcePackManager resourcePackManager;
 
 	@Override
 	public void onEnable() {
@@ -183,20 +177,12 @@ public class Plugin extends JavaPlugin implements Listener {
 			new RatSpawner(this, mobForge, autoVillager), new RatCooking(),
 			new StarfallManager(this, mobForge), eventManager, fortification,
 			teleportStones, commissions, new Whetstones(),
-			new DemolitionWatch(registry, worksStore, standings));
+			new DemolitionWatch(registry, worksStore, standings),
+			new ResourcePackManager(this));
 		startUp(plugins, started, p -> pm.registerEvents(p, this));
 
 		pm.registerEvents(
 			new QuestLogListener(randomQuestPlugin.getQuestManager()), this);
-
-		resourcePackManager = new ResourcePackManager();
-		resourcePackManager.initialize(this);
-		pm.registerEvents(this, this);
-
-		// Send resource pack to already online players (plugin reload)
-		for (final Player player : Bukkit.getOnlinePlayers()) {
-			resourcePackManager.sendToPlayer(player);
-		}
 	}
 
 	/**
@@ -248,25 +234,9 @@ public class Plugin extends JavaPlugin implements Listener {
 	record ModelSettings(String name, Duration timeout, int maxRetries) {
 	}
 
-	@EventHandler
-	public void onPlayerJoin(final PlayerJoinEvent event) {
-		if (resourcePackManager != null) {
-			// Slight delay so the client is ready to receive the pack
-			Bukkit.getScheduler().runTaskLater(this,
-				() -> resourcePackManager.sendToPlayer(event.getPlayer()), 20L);
-		}
-	}
-
 	@Override
 	public void onDisable() {
-		HandlerList.unregisterAll((Listener) this);
-		try {
-			shutDown(started, storeFlushes, getLogger());
-		} finally {
-			if (resourcePackManager != null) {
-				resourcePackManager.shutdown();
-			}
-		}
+		shutDown(started, storeFlushes, getLogger());
 	}
 
 	/**
