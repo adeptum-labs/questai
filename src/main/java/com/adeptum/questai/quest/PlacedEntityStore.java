@@ -20,17 +20,16 @@
 
 package com.adeptum.questai.quest;
 
-import java.io.File;
-import java.io.IOException;
+import com.adeptum.questai.utility.YamlFile;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
-import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Villager;
@@ -43,8 +42,10 @@ import org.bukkit.plugin.java.JavaPlugin;
  */
 public final class PlacedEntityStore {
 
-	private final JavaPlugin plugin;
-	private final File file;
+	private static final String CHESTS = "chests";
+	private static final String HIDDEN_NPCS = "hidden-npcs";
+
+	private final YamlFile file;
 	private final List<Entry> entries = new ArrayList<>();
 
 	public enum Kind { CHEST, HIDDEN_NPC }
@@ -58,9 +59,16 @@ public final class PlacedEntityStore {
 	}
 
 	public PlacedEntityStore(final JavaPlugin plugin) {
-		this.plugin = plugin;
-		this.file = new File(plugin.getDataFolder(), "placed-entities.yml");
-		load();
+		this.file = new YamlFile(plugin, "placed-entities.yml", this::writeTo);
+		final YamlConfiguration cfg = file.load();
+		file.readItems(cfg, CHESTS, item -> entries.add(entry(Kind.CHEST, item)));
+		file.readItems(cfg, HIDDEN_NPCS,
+			item -> entries.add(entry(Kind.HIDDEN_NPC, item)));
+	}
+
+	/** Writes any change still waiting for its save; for shutdown. */
+	public void flush() {
+		file.flush();
 	}
 
 	public synchronized void record(final Kind kind, final Location loc) {
@@ -69,7 +77,7 @@ public final class PlacedEntityStore {
 		}
 		entries.add(new Entry(kind, loc.getWorld().getUID(),
 			loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()));
-		save();
+		file.markDirty();
 	}
 
 	public synchronized void forget(final Kind kind, final Location loc) {
@@ -84,7 +92,7 @@ public final class PlacedEntityStore {
 			&& e.worldId().equals(worldId) && e.x() == bx && e.y() == by
 			&& e.z() == bz);
 		if (removed) {
-			save();
+			file.markDirty();
 		}
 	}
 
@@ -112,7 +120,7 @@ public final class PlacedEntityStore {
 			}
 		}
 		entries.clear();
-		save();
+		file.markDirty();
 		return swept;
 	}
 
@@ -138,64 +146,26 @@ public final class PlacedEntityStore {
 		return name != null && name.contains("Hidden NPC");
 	}
 
-	private void load() {
-		if (!file.exists()) {
-			return;
-		}
-		final YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
-		entries.clear();
-		loadKind(cfg, "chests", Kind.CHEST);
-		loadKind(cfg, "hidden-npcs", Kind.HIDDEN_NPC);
+	private static Entry entry(final Kind kind, final Map<?, ?> item) {
+		return new Entry(kind,
+			UUID.fromString(String.valueOf(item.get("world"))),
+			((Number) item.get("x")).intValue(),
+			((Number) item.get("y")).intValue(),
+			((Number) item.get("z")).intValue());
 	}
 
-	private void loadKind(final YamlConfiguration cfg, final String key,
-		final Kind kind) {
-
-		final List<?> raw = cfg.getList(key);
-		if (raw == null) {
-			return;
-		}
-		for (final Object o : raw) {
-			if (!(o instanceof ConfigurationSection || o instanceof java.util.Map)) {
-				continue;
-			}
-			@SuppressWarnings("unchecked")
-			final java.util.Map<String, Object> map = o instanceof ConfigurationSection sec
-				? sec.getValues(false)
-				: (java.util.Map<String, Object>) o;
-			try {
-				final UUID world = UUID.fromString(String.valueOf(map.get("world")));
-				final int x = ((Number) map.get("x")).intValue();
-				final int y = ((Number) map.get("y")).intValue();
-				final int z = ((Number) map.get("z")).intValue();
-				entries.add(new Entry(kind, world, x, y, z));
-			} catch (RuntimeException e) {
-				plugin.getLogger().log(Level.WARNING,
-					"[PlacedEntityStore] Skipping malformed " + key + " entry", e);
-			}
-		}
+	private void writeTo(final YamlConfiguration cfg) {
+		cfg.set(CHESTS, serialize(Kind.CHEST));
+		cfg.set(HIDDEN_NPCS, serialize(Kind.HIDDEN_NPC));
 	}
 
-	private void save() {
-		final YamlConfiguration cfg = new YamlConfiguration();
-		cfg.set("chests", serialize(Kind.CHEST));
-		cfg.set("hidden-npcs", serialize(Kind.HIDDEN_NPC));
-		try {
-			file.getParentFile().mkdirs();
-			cfg.save(file);
-		} catch (final IOException e) {
-			plugin.getLogger().log(Level.SEVERE,
-				"[PlacedEntityStore] Could not save placed-entities.yml", e);
-		}
-	}
-
-	private List<java.util.Map<String, Object>> serialize(final Kind kind) {
-		final List<java.util.Map<String, Object>> out = new ArrayList<>();
+	private List<Map<String, Object>> serialize(final Kind kind) {
+		final List<Map<String, Object>> out = new ArrayList<>();
 		for (final Entry e : entries) {
 			if (e.kind() != kind) {
 				continue;
 			}
-			final java.util.Map<String, Object> row = new java.util.LinkedHashMap<>();
+			final Map<String, Object> row = new LinkedHashMap<>();
 			row.put("world", e.worldId().toString());
 			row.put("x", e.x());
 			row.put("y", e.y());

@@ -163,6 +163,8 @@ public class RandomQuestPlugin implements SubPlugin {
 		gossipTask.cancel();
 		ambientGreetingTask.cancel();
 		questManager.cleanupAllQuests();
+		// After the cleanup, which forgets every chest and NPC it removes
+		placedEntityStore.flush();
 	}
 
 	public QuestManager getQuestManager() {

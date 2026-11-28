@@ -21,7 +21,10 @@
 package com.adeptum.questai.quest;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Logger;
 import org.bukkit.Location;
@@ -62,6 +65,7 @@ class PlacedEntityStoreTest {
 		final Location loc = new Location(world, 100.5, 64, 200.5);
 
 		store.record(PlacedEntityStore.Kind.CHEST, loc);
+		store.flush();
 
 		final File file = new File(dataFolder, "placed-entities.yml");
 		assertTrue(file.exists());
@@ -80,6 +84,7 @@ class PlacedEntityStoreTest {
 
 		store.record(PlacedEntityStore.Kind.CHEST, loc);
 		store.forget(PlacedEntityStore.Kind.CHEST, loc);
+		store.flush();
 
 		final File file = new File(dataFolder, "placed-entities.yml");
 		final YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
@@ -95,6 +100,7 @@ class PlacedEntityStoreTest {
 		final Location npcLoc = new Location(world, 50.5, 70, 150.5);
 		first.record(PlacedEntityStore.Kind.CHEST, chestLoc);
 		first.record(PlacedEntityStore.Kind.HIDDEN_NPC, npcLoc);
+		first.flush();
 
 		final PlacedEntityStore second = new PlacedEntityStore(plugin);
 		final File file = new File(dataFolder, "placed-entities.yml");
@@ -104,9 +110,29 @@ class PlacedEntityStoreTest {
 
 		// Round-trip does not lose coordinates even after reload
 		second.forget(PlacedEntityStore.Kind.CHEST, chestLoc);
+		second.flush();
 		final YamlConfiguration reloaded = YamlConfiguration.loadConfiguration(file);
 		assertEquals(0, reloaded.getList("chests").size());
 		assertEquals(1, reloaded.getList("hidden-npcs").size());
+
+		mocks.close();
+	}
+
+	@Test
+	void aMalformedEntryIsKeptThroughASave() throws Exception {
+		final File file = new File(dataFolder, "placed-entities.yml");
+		Files.writeString(file.toPath(), "chests:\n- world: nonsense\n"
+			+ "  x: 1\n  y: 2\n  z: 3\n");
+		final PlacedEntityStore store = new PlacedEntityStore(plugin);
+
+		store.record(PlacedEntityStore.Kind.CHEST,
+			new Location(world, 100.5, 64, 200.5));
+		store.flush();
+
+		final List<?> chests =
+			YamlConfiguration.loadConfiguration(file).getList("chests");
+		assertEquals(2, chests.size());
+		assertEquals("nonsense", ((Map<?, ?>) chests.get(1)).get("world"));
 
 		mocks.close();
 	}
