@@ -20,6 +20,7 @@
 
 package com.adeptum.questai.villager;
 
+import com.adeptum.questai.utility.ManualScheduler;
 import com.adeptum.questai.utility.YamlFile;
 import java.io.File;
 import java.nio.file.Files;
@@ -33,8 +34,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.mockbukkit.mockbukkit.MockBukkit;
-import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -251,28 +250,20 @@ class VillagerProfileStoreTest {
 	void aProfileRegisteredOffTheServerThreadIsSavedByTheScheduledFlush()
 		throws Exception {
 
-		final ServerMock server = MockBukkit.mock();
-		try {
-			when(plugin.getServer()).thenReturn(server);
-			when(plugin.isEnabled()).thenReturn(true);
-			final VillagerProfileStore store = new VillagerProfileStore(plugin);
-			final UUID villagerId = UUID.randomUUID();
-			final Thread naming = new Thread(() -> store.register(villagerId,
-				persona("Edric Stone"), "FARMER"));
-			naming.start();
-			naming.join();
+		final ManualScheduler scheduler = new ManualScheduler();
+		when(plugin.getServer()).thenReturn(scheduler.server());
+		when(plugin.isEnabled()).thenReturn(true);
+		final VillagerProfileStore store = new VillagerProfileStore(plugin);
+		final UUID villagerId = UUID.randomUUID();
+		final Thread naming = new Thread(() -> store.register(villagerId,
+			persona("Edric Stone"), "FARMER"));
+		naming.start();
+		naming.join();
 
-			server.getScheduler().performTicks(YamlFile.FLUSH_DELAY_TICKS + 1);
+		scheduler.tick(YamlFile.FLUSH_DELAY_TICKS);
+		scheduler.runBackground();
 
-			// The write itself lands on the scheduler's async pool
-			final long deadline = System.nanoTime() + 5_000_000_000L;
-			while (!"Edric Stone".equals(savedName(villagerId))) {
-				assertTrue(System.nanoTime() < deadline, "never saved");
-				Thread.sleep(10);
-			}
-		} finally {
-			MockBukkit.unmock();
-		}
+		assertEquals("Edric Stone", savedName(villagerId));
 	}
 
 	@Test

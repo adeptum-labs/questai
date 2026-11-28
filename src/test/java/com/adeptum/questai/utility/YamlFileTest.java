@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -41,16 +42,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Predicate;
 import java.util.logging.Logger;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
-import org.mockbukkit.mockbukkit.MockBukkit;
-import org.mockbukkit.mockbukkit.ServerMock;
 
 class YamlFileTest {
 
@@ -59,7 +57,7 @@ class YamlFileTest {
 	@TempDir
 	private Path folder;
 
-	private ServerMock server;
+	private final ManualScheduler scheduler = new ManualScheduler();
 	private JavaPlugin plugin;
 	/** What the store would write: one value per key. */
 	private final Map<String, Object> rows = new LinkedHashMap<>();
@@ -67,20 +65,13 @@ class YamlFileTest {
 
 	@BeforeEach
 	void setUp() {
-		server = MockBukkit.mock();
 		plugin = mock(JavaPlugin.class);
 		when(plugin.getDataFolder()).thenReturn(folder.toFile());
-		when(plugin.getServer()).thenReturn(server);
+		when(plugin.getServer()).thenReturn(scheduler.server());
 		when(plugin.isEnabled()).thenReturn(true);
-		when(plugin.getName()).thenReturn("QuestAI");
 		final Logger quiet = Logger.getAnonymousLogger();
 		quiet.setUseParentHandlers(false);
 		when(plugin.getLogger()).thenReturn(quiet);
-	}
-
-	@AfterEach
-	void tearDown() {
-		MockBukkit.unmock();
 	}
 
 	private YamlFile file() {
@@ -98,20 +89,10 @@ class YamlFileTest {
 		return YamlConfiguration.loadConfiguration(onDisk());
 	}
 
-	/** The scheduler hands an async task to its pool on the tick after. */
+	/** Takes the delayed snapshot and lets its write land. */
 	private void letTheFlushRun() {
-		server.getScheduler().performTicks(YamlFile.FLUSH_DELAY_TICKS + 1);
-	}
-
-	/** Waits out the write handed off the server thread. */
-	private void awaitOnDisk(final Predicate<YamlConfiguration> landed)
-		throws InterruptedException {
-
-		final long deadline = System.nanoTime() + 5_000_000_000L;
-		while (!(onDisk().exists() && landed.test(reread()))) {
-			assertTrue(System.nanoTime() < deadline, "the write never landed");
-			Thread.sleep(10);
-		}
+		scheduler.tick(YamlFile.FLUSH_DELAY_TICKS);
+		scheduler.runBackground();
 	}
 
 	private void seed(final String yaml) throws IOException {
@@ -119,36 +100,35 @@ class YamlFileTest {
 	}
 
 	@Test
-	void aBurstOfChangesIsWrittenOnceAfterTheDelay()
-		throws InterruptedException {
-
+	void aBurstOfChangesIsWrittenOnceAfterTheDelay() {
 		final YamlFile file = file();
 		for (int i = 0; i < 40; i++) {
 			rows.put("row" + i, i);
 			file.markDirty();
 		}
 
-		server.getScheduler().performTicks(YamlFile.FLUSH_DELAY_TICKS - 1);
+		scheduler.tick(YamlFile.FLUSH_DELAY_TICKS - 1);
+		scheduler.runBackground();
 		assertFalse(onDisk().exists(), "nothing may be written before the delay");
 
 		letTheFlushRun();
-		awaitOnDisk(saved -> saved.getInt("rows.row39") == 39);
+		assertEquals(39, reread().getInt("rows.row39"));
 		assertEquals(1, writes.get());
 	}
 
 	@Test
-	void aChangeAfterTheFlushSchedulesAnother() throws InterruptedException {
+	void aChangeAfterTheFlushSchedulesAnother() {
 		final YamlFile file = file();
 		rows.put("a", 1);
 		file.markDirty();
 		letTheFlushRun();
-		awaitOnDisk(saved -> saved.getInt("rows.a") == 1);
+		assertEquals(1, reread().getInt("rows.a"));
 
 		rows.put("a", 2);
 		file.markDirty();
 		letTheFlushRun();
 
-		awaitOnDisk(saved -> saved.getInt("rows.a") == 2);
+		assertEquals(2, reread().getInt("rows.a"));
 		assertEquals(2, writes.get());
 	}
 
@@ -171,13 +151,28 @@ class YamlFileTest {
 		final YamlFile file = file();
 		rows.put("a", 1);
 		file.markDirty();
-		// The snapshot is taken, but its async write is not yet dispatched
-		server.getScheduler().performTicks(YamlFile.FLUSH_DELAY_TICKS);
+		scheduler.tick(YamlFile.FLUSH_DELAY_TICKS);
+		assertFalse(onDisk().exists(), "the handed-off write has not run");
 
 		file.flush();
 
 		assertEquals(1, reread().getInt("rows.a"));
 		assertEquals(1, writes.get());
+	}
+
+	@Test
+	void aHandedOffWriteThatRunsLateNeverOverwritesANewerFlush() {
+		final YamlFile file = file();
+		rows.put("a", 1);
+		file.markDirty();
+		scheduler.tick(YamlFile.FLUSH_DELAY_TICKS);
+		rows.put("a", 2);
+		file.markDirty();
+		file.flush();
+
+		scheduler.runBackground();
+
+		assertEquals(2, reread().getInt("rows.a"));
 	}
 
 	@Test
@@ -195,8 +190,7 @@ class YamlFileTest {
 		rows.put("a", 1);
 		file.markDirty();
 
-		letTheFlushRun();
-		assertFalse(onDisk().exists());
+		assertEquals(0, scheduler.pending());
 
 		file.flush();
 		assertEquals(1, reread().getInt("rows.a"));
@@ -204,29 +198,35 @@ class YamlFileTest {
 
 	@Test
 	void aFailedWriteLeavesThePreviousFileWholeAndIsRetried()
-		throws IOException {
+		throws Throwable {
 
-		assumeTrue(FileSystems.getDefault().supportedFileAttributeViews()
-			.contains("posix"));
 		seed("rows:\n  a: 1\n");
 		final YamlFile file = file();
 		rows.put("a", 2);
 		file.markDirty();
 
-		// A folder nothing can be created in makes the write fail
+		whileReadOnly(file::flush);
+		assertEquals(1, reread().getInt("rows.a"));
+
+		file.flush();
+		assertEquals(2, reread().getInt("rows.a"));
+	}
+
+	/** Runs the action while nothing can be created in the folder. */
+	private void whileReadOnly(final Executable action) throws Throwable {
+		assumeTrue(FileSystems.getDefault().supportedFileAttributeViews()
+			.contains("posix"));
 		final Set<PosixFilePermission> writable =
 			Files.getPosixFilePermissions(folder);
 		Files.setPosixFilePermissions(folder,
 			PosixFilePermissions.fromString("r-x------"));
 		try {
-			file.flush();
+			// Root writes through the permission bits
+			assumeFalse(Files.isWritable(folder));
+			action.execute();
 		} finally {
 			Files.setPosixFilePermissions(folder, writable);
 		}
-		assertEquals(1, reread().getInt("rows.a"));
-
-		file.flush();
-		assertEquals(2, reread().getInt("rows.a"));
 	}
 
 	@Test
