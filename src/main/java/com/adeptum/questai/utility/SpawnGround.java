@@ -20,8 +20,11 @@
 
 package com.adeptum.questai.utility;
 
+import java.util.Set;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 
 /**
  * Finds somewhere a mob can actually stand. The motion-blocking heightmap
@@ -37,6 +40,11 @@ public final class SpawnGround {
 
 	/** How far up and down to look when hugging an already-placed mob. */
 	private static final int SEARCH = 4;
+
+	/** Blocks a mob walks into but is trapped, frozen or burnt in. */
+	private static final Set<Material> HARMFUL = Set.of(Material.POWDER_SNOW,
+		Material.COBWEB, Material.SWEET_BERRY_BUSH, Material.FIRE,
+		Material.SOUL_FIRE, Material.LAVA, Material.WITHER_ROSE);
 
 	private SpawnGround() {
 	}
@@ -71,11 +79,15 @@ public final class SpawnGround {
 			return false;
 		}
 		for (int step = 0; step < HEADROOM; step++) {
-			if (!world.getBlockAt(x, y + step, z).isPassable()) {
+			if (!roomIn(world.getBlockAt(x, y + step, z))) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	private static boolean roomIn(final Block block) {
+		return block.isPassable() && !HARMFUL.contains(block.getType());
 	}
 
 	/**
@@ -98,7 +110,7 @@ public final class SpawnGround {
 		for (int step = 1; step <= HEADROOM; step++) {
 			final int above = y + step;
 			if (above >= world.getMaxHeight()
-				|| !world.getBlockAt(x, above, z).isPassable()) {
+				|| !roomIn(world.getBlockAt(x, above, z))) {
 				return null;
 			}
 		}
