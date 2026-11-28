@@ -21,10 +21,10 @@
 package com.adeptum.questai.villager;
 
 import com.adeptum.questai.dialogue.ConversationManager;
-import com.adeptum.questai.quest.DeliveryPackage;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Entity;
@@ -47,6 +47,8 @@ public final class AmbientGreetingTask implements Runnable {
 
 	private final VillagerProfileStore profileStore;
 	private final ConversationManager conversationManager;
+	/** Whether the player holds the parcel a delivery of theirs owes it. */
+	private final BiPredicate<Player, UUID> holdsParcelFor;
 	private final Map<PairKey, Long> lastGreeted = new HashMap<>();
 	private final Map<PairKey, Long> lastHinted = new HashMap<>();
 	private final Map<PairKey, Long> lastRecognized = new HashMap<>();
@@ -55,10 +57,12 @@ public final class AmbientGreetingTask implements Runnable {
 	}
 
 	public AmbientGreetingTask(final VillagerProfileStore profileStore,
-		final ConversationManager conversationManager) {
+		final ConversationManager conversationManager,
+		final BiPredicate<Player, UUID> holdsParcelFor) {
 
 		this.profileStore = profileStore;
 		this.conversationManager = conversationManager;
+		this.holdsParcelFor = holdsParcelFor;
 	}
 
 	@Override
@@ -98,8 +102,7 @@ public final class AmbientGreetingTask implements Runnable {
 			villager.getUniqueId(), player.getUniqueId());
 		final long now = System.currentTimeMillis();
 
-		if (DeliveryPackage.matches(
-			player.getInventory().getItemInMainHand(), profile.getName())) {
+		if (holdsParcelFor.test(player, villager.getUniqueId())) {
 			if (shouldHint(key, now)) {
 				player.sendActionBar(Component.text("§6" + profile.getName()
 					+ " is expecting a parcel."));

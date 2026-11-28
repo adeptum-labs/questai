@@ -20,70 +20,70 @@
 
 package com.adeptum.questai.quest;
 
-import net.kyori.adventure.text.Component;
+import com.adeptum.questai.model.world.quest.Quest;
+import com.adeptum.questai.model.world.quest.QuestObjective;
+import com.adeptum.questai.utility.GuiItems;
 import org.bukkit.Material;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 
 class DeliveryPackageTest {
 
-	private ItemStack packageFor(final String recipientName) {
-		final ItemStack item = mock(ItemStack.class);
-		final ItemMeta meta = mock(ItemMeta.class);
-		when(item.getType()).thenReturn(Material.BUNDLE);
-		when(item.getItemMeta()).thenReturn(meta);
-		when(meta.displayName()).thenReturn(
-			Component.text("§6Sealed Package for " + recipientName));
-		return item;
+	private ServerMock server;
+
+	@BeforeEach
+	void setUp() {
+		server = MockBukkit.mock();
+	}
+
+	@AfterEach
+	void tearDown() {
+		MockBukkit.unmock();
+	}
+
+	private static Quest deliveryTo(final String recipientName) {
+		final QuestObjective objective = new QuestObjective();
+		objective.setType(QuestObjective.Type.DELIVERY);
+		objective.setTarget(recipientName);
+		final Quest quest = new Quest();
+		quest.setObjective(objective);
+		return quest;
 	}
 
 	@Test
-	void matchesTheRightRecipient() {
-		assertTrue(DeliveryPackage.matches(
-			packageFor("Mira Bloom"), "Mira Bloom"));
+	void aPackageIsForItsOwnQuestOnly() {
+		final Quest quest = deliveryTo("Mira Bloom");
+		final ItemStack parcel = DeliveryPackage.create(quest);
+
+		assertTrue(DeliveryPackage.isFor(parcel, quest));
+		assertFalse(DeliveryPackage.isFor(parcel, deliveryTo("Mira Bloom")));
+		assertFalse(DeliveryPackage.isFor(null, quest));
 	}
 
 	@Test
-	void rejectsOtherRecipientsAndItems() {
-		assertFalse(DeliveryPackage.matches(
-			packageFor("Mira Bloom"), "Edric Stone"));
-		assertFalse(DeliveryPackage.matches(null, "Mira Bloom"));
+	void aBundleNamedLikeAPackageIsNone() {
+		final Quest quest = deliveryTo("Mira Bloom");
+		final ItemStack named = GuiItems.item(Material.BUNDLE,
+			"§6Sealed Package for Mira Bloom");
 
-		final ItemStack sword = mock(ItemStack.class);
-		when(sword.getType()).thenReturn(Material.IRON_SWORD);
-		assertFalse(DeliveryPackage.matches(sword, "Mira Bloom"));
-
-		final ItemStack bareBundle = mock(ItemStack.class);
-		when(bareBundle.getType()).thenReturn(Material.BUNDLE);
-		assertFalse(DeliveryPackage.matches(bareBundle, "Mira Bloom"));
+		assertFalse(DeliveryPackage.isFor(named, quest));
 	}
 
 	@Test
-	void removeOneClearsExactlyOneMatchingSlot() {
-		final ItemStack first = packageFor("Mira Bloom");
-		final ItemStack second = packageFor("Mira Bloom");
-		final Inventory inventory = mock(Inventory.class);
-		when(inventory.getSize()).thenReturn(3);
-		when(inventory.getItem(0)).thenReturn(null);
-		when(inventory.getItem(1)).thenReturn(first);
-		when(inventory.getItem(2)).thenReturn(second);
+	void anInventoryCarriesThePackageWhereverItLies() {
+		final Quest quest = deliveryTo("Mira Bloom");
+		final Inventory inventory = server.createInventory(null, 27);
+		assertFalse(DeliveryPackage.carried(inventory, quest));
 
-		assertTrue(DeliveryPackage.removeOne(inventory, "Mira Bloom"));
-		verify(inventory).setItem(1, null);
-		verify(inventory, never()).setItem(eq(2), any());
-	}
+		inventory.setItem(20, DeliveryPackage.create(quest));
 
-	@Test
-	void removeOneReturnsFalseWithoutPackage() {
-		final Inventory inventory = mock(Inventory.class);
-		when(inventory.getSize()).thenReturn(2);
-
-		assertFalse(DeliveryPackage.removeOne(inventory, "Mira Bloom"));
-		verify(inventory, never()).setItem(anyInt(), any());
+		assertTrue(DeliveryPackage.carried(inventory, quest));
 	}
 }

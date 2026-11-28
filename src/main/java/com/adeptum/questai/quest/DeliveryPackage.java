@@ -20,57 +20,39 @@
 
 package com.adeptum.questai.quest;
 
+import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.utility.GuiItems;
+import java.util.Arrays;
 import java.util.List;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 
 /**
- * The sealed package item carried during delivery quests, identified by its
- * display name like the quest maps are.
+ * The sealed package item carried during delivery quests, tagged with its
+ * quest, so a bundle renamed to look like it delivers nothing.
  */
 public final class DeliveryPackage {
-
-	private static final String NAME_MARKER = "Sealed Package for ";
 
 	private DeliveryPackage() {
 	}
 
-	public static ItemStack create(final String recipientName) {
-		return GuiItems.item(Material.BUNDLE, "§6" + NAME_MARKER + recipientName,
+	public static ItemStack create(final Quest quest) {
+		final ItemStack item = GuiItems.item(Material.BUNDLE,
+			"§6Sealed Package for " + quest.getObjective().getTarget(),
 			List.of("§7Handle with care.", "§7Deliver it unopened."));
+		QuestTags.tag(item, quest);
+		return item;
 	}
 
-	public static boolean matches(final ItemStack item, final String recipientName) {
-		if (item == null || item.getType() != Material.BUNDLE) {
-			return false;
-		}
-		final ItemMeta meta = item.getItemMeta();
-		if (meta == null) {
-			return false;
-		}
-		final Component display = meta.displayName();
-		return display != null
-			&& display.toString().contains(NAME_MARKER + recipientName);
+	/** True only for the package handed out with this quest. */
+	public static boolean isFor(final ItemStack item, final Quest quest) {
+		return item != null && item.getType() == Material.BUNDLE
+			&& QuestTags.isFrom(item, quest);
 	}
 
-	/**
-	 * Removes one matching package from the inventory.
-	 *
-	 * @return true when a package was found and removed
-	 */
-	public static boolean removeOne(final Inventory inventory,
-		final String recipientName) {
-
-		for (int i = 0; i < inventory.getSize(); i++) {
-			if (matches(inventory.getItem(i), recipientName)) {
-				inventory.setItem(i, null);
-				return true;
-			}
-		}
-		return false;
+	public static boolean carried(final Inventory inventory, final Quest quest) {
+		return Arrays.stream(inventory.getContents())
+			.anyMatch(item -> isFor(item, quest));
 	}
 }

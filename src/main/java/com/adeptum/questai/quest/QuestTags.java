@@ -25,6 +25,7 @@ import com.adeptum.questai.utility.ItemTags;
 import com.adeptum.questai.utility.Keys;
 import java.util.UUID;
 import org.bukkit.NamespacedKey;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataHolder;
 import org.bukkit.persistence.PersistentDataType;
@@ -60,6 +61,19 @@ public final class QuestTags {
 	/** The id of the quest that handed this out, or null for anything else. */
 	public static UUID questIdOf(final ItemStack item) {
 		return parse(ItemTags.get(item, KEY));
+	}
+
+	public static boolean isFrom(final ItemStack item, final Quest quest) {
+		return quest.getId().equals(questIdOf(item));
+	}
+
+	/** Takes every item the quest handed out from the inventory. */
+	public static void removeFrom(final Inventory inventory, final Quest quest) {
+		for (int slot = 0; slot < inventory.getSize(); slot++) {
+			if (isFrom(inventory.getItem(slot), quest)) {
+				inventory.setItem(slot, null);
+			}
+		}
 	}
 
 	private static UUID parse(final String id) {

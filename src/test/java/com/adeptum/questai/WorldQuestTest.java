@@ -25,13 +25,18 @@ import com.adeptum.questai.event.VillageEventManager;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.quest.QuestTags;
+import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.service.QuestGenerationService;
+import com.adeptum.questai.utility.GuiItems;
+import com.adeptum.questai.villager.VillagerPersona;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import com.gmail.nossr50.api.ExperienceAPI;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import org.bukkit.Location;
@@ -83,6 +88,7 @@ class WorldQuestTest {
 			mock(QuestGenerationService.class), prompt -> "Edric Stone",
 			profiles = new VillagerProfileStore(plugin),
 			mock(VillageEventManager.class), null);
+		quests.setStandings(mock(Standings.class));
 		server.getPluginManager().registerEvents(quests, plugin);
 		quests.onEnable();
 
@@ -128,6 +134,18 @@ class WorldQuestTest {
 	private Quest takeOn(final Player player, final QuestObjective.Type type,
 		final Location destination) {
 
+		return takeOn(player, questTo(type, destination));
+	}
+
+	private Quest takeOn(final Player player, final Quest quest) {
+		quests.getQuestManager().assignQuest(player, quest);
+		accepted.accept(player, quest);
+		return quest;
+	}
+
+	private static Quest questTo(final QuestObjective.Type type,
+		final Location destination) {
+
 		final QuestObjective objective = new QuestObjective();
 		objective.setType(type);
 		final Quest quest = new Quest();
@@ -138,9 +156,28 @@ class WorldQuestTest {
 		quest.setRewardAmount(100);
 		quest.setDestination(destination);
 		quest.setVillagerUuid(UUID.randomUUID());
-		quests.getQuestManager().assignQuest(player, quest);
-		accepted.accept(player, quest);
 		return quest;
+	}
+
+	/** A villager of the village, named before anyone asks the model. */
+	private Villager villagerNamed(final String name, final Location where) {
+		final Villager villager = world.spawn(where, Villager.class);
+		profiles.register(villager.getUniqueId(),
+			new VillagerPersona(name, List.of("kind"), "Hello."), "FARMER");
+		return villager;
+	}
+
+	private Quest deliveryTo(final Player player, final Villager recipient) {
+		final Quest quest = questTo(QuestObjective.Type.DELIVERY,
+			recipient.getLocation());
+		quest.getObjective().setTarget(profiles.getName(recipient.getUniqueId()));
+		quest.setRecipientUuid(recipient.getUniqueId());
+		return takeOn(player, quest);
+	}
+
+	private static long count(final Player player, final Material type) {
+		return Arrays.stream(player.getInventory().getContents())
+			.filter(item -> item != null && item.getType() == type).count();
 	}
 
 	private boolean isActive(final Player player, final Quest quest) {
@@ -385,5 +422,64 @@ class WorldQuestTest {
 		startAgainWith(chestRow(left, ""));
 
 		assertEquals(Material.AIR, left.getBlock().getType());
+	}
+
+	@Test
+	void aDeliveryCompletesOnHandingOverItsPackageAndTakesItsMap() {
+		final Player player = server.addPlayer();
+		final Villager recipient = villagerNamed("Mira Bloom",
+			new Location(world, 40, 64, 40));
+		final Quest quest = deliveryTo(player, recipient);
+		assertEquals(1, count(player, Material.BUNDLE));
+		assertEquals(1, count(player, Material.FILLED_MAP));
+
+		click(player, recipient);
+
+		assertFalse(isActive(player, quest));
+		assertEquals(0, count(player, Material.BUNDLE));
+		assertEquals(0, count(player, Material.FILLED_MAP));
+	}
+
+	/** An anvil names a bundle as well as the plugin does. */
+	@Test
+	void aBundleNamedLikeThePackageDeliversNothing() {
+		final Player player = server.addPlayer();
+		final Villager recipient = villagerNamed("Mira Bloom",
+			new Location(world, 40, 64, 40));
+		final Quest quest = deliveryTo(player, recipient);
+		player.getInventory().remove(Material.BUNDLE);
+		player.getInventory().addItem(GuiItems.item(Material.BUNDLE,
+			"§6Sealed Package for Mira Bloom"));
+
+		click(player, recipient);
+
+		assertTrue(isActive(player, quest));
+	}
+
+	@Test
+	void anEndedHuntTakesOnlyItsOwnMap() {
+		final Player player = server.addPlayer();
+		takeOn(player, QuestObjective.Type.TREASURE,
+			new Location(world, 900, 64, 900));
+		final Quest kept = takeOn(player, QuestObjective.Type.TREASURE,
+			new Location(world, -900, 64, 900));
+
+		quests.getQuestManager().abandonQuest(player, 0);
+
+		assertEquals(1, count(player, Material.FILLED_MAP));
+		assertEquals(kept.getId(), Arrays.stream(player.getInventory().getContents())
+			.map(QuestTags::questIdOf).filter(Objects::nonNull).findFirst()
+			.orElseThrow());
+	}
+
+	@Test
+	void aCompletedHuntTakesItsMap() {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		takeOn(player, QuestObjective.Type.TREASURE, destination);
+
+		player.openInventory(chestAt(destination).getInventory());
+
+		assertEquals(0, count(player, Material.FILLED_MAP));
 	}
 }

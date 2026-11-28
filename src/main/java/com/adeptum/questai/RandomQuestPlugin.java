@@ -183,7 +183,8 @@ public class RandomQuestPlugin implements SubPlugin {
 
 		assignUniqueNamesToAllVillagers();
 		this.ambientGreetingTask = Bukkit.getScheduler().runTaskTimer(plugin,
-			new AmbientGreetingTask(profileStore, conversationManager), 100L, 100L);
+			new AmbientGreetingTask(profileStore, conversationManager,
+				this::holdsParcelFor), 100L, 100L);
 		this.gossipTask = Bukkit.getScheduler().runTaskTimer(plugin,
 			this::gossipRound, GOSSIP_INTERVAL_TICKS, GOSSIP_INTERVAL_TICKS);
 		logger.info("[RandomQuestPlugin] onEnable() end -> plugin fully enabled.");
@@ -256,6 +257,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		if (!questManager.completeQuest(player, quest)) {
 			return false;
 		}
+		QuestTags.removeFrom(player.getInventory(), quest);
 		questManager.setVillagerData(quest.getVillagerUuid(), null);
 		removeQuestIndicator(quest.getVillagerUuid());
 
@@ -530,7 +532,7 @@ public class RandomQuestPlugin implements SubPlugin {
 
 		final Quest quest = delivery.getQuest();
 		final String recipientName = quest.getObjective().getTarget();
-		if (!DeliveryPackage.removeOne(player.getInventory(), recipientName)) {
+		if (!DeliveryPackage.carried(player.getInventory(), quest)) {
 			player.sendMessage("§eYou seem to have misplaced the package for "
 				+ recipientName + ".");
 			return false;
@@ -576,6 +578,12 @@ public class RandomQuestPlugin implements SubPlugin {
 			MemoryEvent.Type.CLAIMED_STAR, "a fragment of a fallen star");
 		maybeAwardRelic(player, Starfall.SELL_RELIC_CHANCE);
 		return true;
+	}
+
+	private boolean holdsParcelFor(final Player player, final UUID recipientId) {
+		final QuestProgress delivery = findDeliveryFor(player, recipientId);
+		return delivery != null && DeliveryPackage.isFor(
+			player.getInventory().getItemInMainHand(), delivery.getQuest());
 	}
 
 	private QuestProgress findDeliveryFor(Player player, UUID recipientId) {
@@ -669,15 +677,14 @@ public class RandomQuestPlugin implements SubPlugin {
 		if (type == TREASURE) {
 			spawnTreasureChest(quest, player);
 			player.getInventory().addItem(
-				createMapItem(quest.getDestination(), "Treasure Hunt"));
+				createMapItem(quest, "Treasure Hunt"));
 		} else if (type == FIND_NPC) {
 			spawnHiddenVillager(quest, "Hidden NPC");
 			player.getInventory().addItem(
-				createMapItem(quest.getDestination(), "Find NPC"));
+				createMapItem(quest, "Find NPC"));
 		} else if (type == DELIVERY) {
 			player.getInventory().addItem(
-				createMapItem(quest.getDestination(), "Delivery"),
-				DeliveryPackage.create(quest.getObjective().getTarget()));
+				createMapItem(quest, "Delivery"), DeliveryPackage.create(quest));
 		}
 	}
 	/**
@@ -696,15 +703,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			placedEntityStore.removeHiddenNpc(dest);
 		}
 
-		if (type == DELIVERY) {
-			DeliveryPackage.removeOne(player.getInventory(),
-				quest.getObjective().getTarget());
-		}
-
-		// Remove quest maps from player inventory
-		if (type.needsDestination()) {
-			removeQuestMaps(player, quest);
-		}
+		QuestTags.removeFrom(player.getInventory(), quest);
 
 		// Clear villager NPC data, indicator and any broken chain
 		if (quest.getVillagerUuid() != null) {
@@ -717,21 +716,6 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 	}
 
-	private void removeQuestMaps(Player player, Quest quest) {
-		final Inventory inv = player.getInventory();
-		for (int i = 0; i < inv.getSize(); i++) {
-			final ItemStack item = inv.getItem(i);
-			if (item != null && item.getType() == Material.FILLED_MAP) {
-				final var meta = item.getItemMeta();
-				if (meta != null) {
-					final var display = meta.displayName();
-					if (display != null && display.toString().contains("Quest Map")) {
-						inv.setItem(i, null);
-					}
-				}
-			}
-		}
-	}
 	private void assignUniqueNamesToAllVillagers() {
 		for (World world : Bukkit.getWorlds()) {
 			world.getEntitiesByClass(Villager.class).forEach(this::admit);
@@ -943,7 +927,8 @@ public class RandomQuestPlugin implements SubPlugin {
 		placedEntityStore.recordHiddenNpc(loc, hidden.getUniqueId());
 	}
 
-	private ItemStack createMapItem(org.bukkit.Location dest, String title) {
+	private ItemStack createMapItem(final Quest quest, final String title) {
+		final Location dest = quest.getDestination();
 		final ItemStack mapItem = new ItemStack(Material.FILLED_MAP);
 		final MapMeta meta = (MapMeta) mapItem.getItemMeta();
 		final World world = dest.getWorld();
@@ -959,6 +944,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		meta.setMapView(mapView);
 		meta.displayName(Component.text("§6Quest Map: " + title));
 		mapItem.setItemMeta(meta);
+		QuestTags.tag(mapItem, quest);
 		return mapItem;
 	}
 	@EventHandler

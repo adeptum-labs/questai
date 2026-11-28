@@ -31,7 +31,7 @@ class AmbientGreetingTaskTest {
 
 	@Test
 	void greetsOnceThenHonorsCooldown() {
-		final AmbientGreetingTask task = new AmbientGreetingTask(null, null);
+		final AmbientGreetingTask task = new AmbientGreetingTask(null, null, null);
 		final AmbientGreetingTask.PairKey key = new AmbientGreetingTask.PairKey(
 			UUID.randomUUID(), UUID.randomUUID());
 
@@ -42,7 +42,7 @@ class AmbientGreetingTaskTest {
 
 	@Test
 	void parcelHintUsesItsOwnShorterCooldown() {
-		final AmbientGreetingTask task = new AmbientGreetingTask(null, null);
+		final AmbientGreetingTask task = new AmbientGreetingTask(null, null, null);
 		final AmbientGreetingTask.PairKey key = new AmbientGreetingTask.PairKey(
 			UUID.randomUUID(), UUID.randomUUID());
 
@@ -56,7 +56,7 @@ class AmbientGreetingTaskTest {
 
 	@Test
 	void recognitionUsesItsOwnCooldown() {
-		final AmbientGreetingTask task = new AmbientGreetingTask(null, null);
+		final AmbientGreetingTask task = new AmbientGreetingTask(null, null, null);
 		final AmbientGreetingTask.PairKey key = new AmbientGreetingTask.PairKey(
 			UUID.randomUUID(), UUID.randomUUID());
 
@@ -70,7 +70,7 @@ class AmbientGreetingTaskTest {
 
 	@Test
 	void cooldownsAreIndependentPerPair() {
-		final AmbientGreetingTask task = new AmbientGreetingTask(null, null);
+		final AmbientGreetingTask task = new AmbientGreetingTask(null, null, null);
 		final UUID villager = UUID.randomUUID();
 		final AmbientGreetingTask.PairKey first = new AmbientGreetingTask.PairKey(
 			villager, UUID.randomUUID());
