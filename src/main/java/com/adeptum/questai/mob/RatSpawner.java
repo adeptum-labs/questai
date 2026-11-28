@@ -22,6 +22,7 @@ package com.adeptum.questai.mob;
 
 import com.adeptum.questai.SubPlugin;
 import com.adeptum.questai.resourcepack.ResourcePackManager;
+import com.adeptum.questai.utility.RiderDisplays;
 import com.adeptum.questai.utility.SpawnGround;
 import com.adeptum.questai.village.VillageScanner;
 import java.util.Random;
@@ -35,8 +36,10 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Silverfish;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -82,6 +85,9 @@ public class RatSpawner implements SubPlugin {
 	private final VillageScanner scanner;
 	private final Random random = new Random();
 	private final boolean enabled;
+	/** The rats' models, each riding its carrier. */
+	private final RiderDisplays bodies =
+		new RiderDisplays(RatSpawner::isRat, carrier -> true);
 
 	private BukkitTask spawnTask;
 	private BukkitTask facingTask;
@@ -100,6 +106,7 @@ public class RatSpawner implements SubPlugin {
 		if (!enabled) {
 			return;
 		}
+		bodies.admitLoaded();
 		spawnTask = Bukkit.getScheduler().runTaskTimer(plugin, this::spawnSweep,
 			SPAWN_INTERVAL_TICKS, SPAWN_INTERVAL_TICKS);
 		facingTask = Bukkit.getScheduler().runTaskTimer(plugin, this::faceSweep,
@@ -135,6 +142,14 @@ public class RatSpawner implements SubPlugin {
 			}
 		}
 		event.getDrops().add(RatMeat.create());
+	}
+
+	/** Takes up the models of a chunk's rats as its entities load. */
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onEntitiesLoad(final EntitiesLoadEvent event) {
+		if (enabled) {
+			bodies.admit(event.getEntities());
+		}
 	}
 
 	private void spawnSweep() {
@@ -202,7 +217,9 @@ public class RatSpawner implements SubPlugin {
 				rat.setInvisible(true);
 				rat.setRemoveWhenFarAway(true);
 			});
-		carrier.addPassenger(spawnBody(spot));
+		final ItemDisplay body = spawnBody(spot);
+		carrier.addPassenger(body);
+		bodies.track(body);
 	}
 
 	private ItemDisplay spawnBody(final Location spot) {
@@ -211,7 +228,7 @@ public class RatSpawner implements SubPlugin {
 			display.setTransformation(new Transformation(
 				new Vector3f(0.0f, MODEL_RAISE, 0.0f), new AxisAngle4f(),
 				new Vector3f(1.0f, 1.0f, 1.0f), new AxisAngle4f()));
-			// The same tag as the carrier, so a sweep can find strays
+			// The same tag as the carrier, so a load can tell it for one
 			MobTags.tag(display.getPersistentDataContainer(), MobVariant.RAT);
 		});
 	}
@@ -225,28 +242,12 @@ public class RatSpawner implements SubPlugin {
 	}
 
 	/**
-	 * Turns every rat model to face where its carrier runs, and removes any
-	 * model whose carrier is gone — which also mops up after despawns and
-	 * restarts, so no separate orphan sweep is needed.
+	 * Turns every rat model to face where its carrier runs; one whose
+	 * carrier is gone goes, which also mops up after despawns and restarts.
 	 */
 	private void faceSweep() {
-		for (final World world : Bukkit.getWorlds()) {
-			for (final ItemDisplay display
-				: world.getEntitiesByClass(ItemDisplay.class)) {
-				if (isRat(display)) {
-					steer(display);
-				}
-			}
-		}
-	}
-
-	private static void steer(final ItemDisplay display) {
-		final Entity carrier = display.getVehicle();
-		if (carrier == null || carrier.isDead()) {
-			display.remove();
-		} else {
-			display.setRotation(carrier.getLocation().getYaw(), 0.0f);
-		}
+		bodies.forEachRiding((body, carrier) ->
+			body.setRotation(carrier.getLocation().getYaw(), 0.0f));
 	}
 
 	/** True for both the carrier and its display, which share the tag. */
