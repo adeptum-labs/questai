@@ -56,8 +56,8 @@ public final class VillagerProfileStore {
 	private final Map<UUID, VillagerProfile> profiles = new HashMap<>();
 
 	public VillagerProfileStore(final JavaPlugin plugin) {
-		this.yaml = new VillagerProfileYaml(plugin.getLogger());
 		this.file = new YamlFile(plugin, "villager-profiles.yml", this::writeTo);
+		this.yaml = new VillagerProfileYaml(plugin.getLogger(), file);
 		load();
 	}
 
@@ -472,11 +472,21 @@ public final class VillagerProfileStore {
 	private boolean forgetStaleMemories() {
 		final long cutoff = System.currentTimeMillis() - PLAYER_MEMORY_TTL_MILLIS;
 		boolean forgot = false;
-		for (final VillagerProfile profile : profiles.values()) {
-			for (final PlayerMemory memory : profile.getPlayers().values()) {
+		for (final Map.Entry<UUID, VillagerProfile> profile : profiles.entrySet()) {
+			final Map<UUID, PlayerMemory> players = profile.getValue().getPlayers();
+			for (final PlayerMemory memory : players.values()) {
 				forgot |= memory.forgetBefore(cutoff);
 			}
-			forgot |= profile.getPlayers().values().removeIf(PlayerMemory::isEmpty);
+			final List<UUID> emptied = players.entrySet().stream()
+				.filter(player -> player.getValue().isEmpty())
+				.map(Map.Entry::getKey)
+				.toList();
+			for (final UUID playerId : emptied) {
+				players.remove(playerId);
+				file.forget(VILLAGERS + "." + profile.getKey() + ".players."
+					+ playerId);
+			}
+			forgot |= !emptied.isEmpty();
 		}
 		return forgot;
 	}

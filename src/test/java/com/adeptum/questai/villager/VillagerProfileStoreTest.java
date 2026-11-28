@@ -501,6 +501,80 @@ class VillagerProfileStoreTest {
 	}
 
 	@Test
+	void malformedTiesEventsAndHearsayAreKeptOnDisk() throws Exception {
+		final UUID villagerId = UUID.randomUUID();
+		final UUID kinId = UUID.randomUUID();
+		final UUID playerId = UUID.randomUUID();
+		final long now = System.currentTimeMillis();
+		final File file = new File(dataFolder, "villager-profiles.yml");
+		Files.writeString(file.toPath(), """
+			villagers:
+			  %s:
+			    name: Edric Dusk
+			    location:
+			      world: %s
+			    relationships:
+			    - {type: KIN, other: %s, name: Mira Dusk}
+			    - {type: SWORN_FOE, other: x, name: y}
+			    players:
+			      %s:
+			        lastSeen: %d
+			        events:
+			        - {type: QUEST_COMPLETED, title: Turnips, at: %d}
+			        - {type: QUEST_COMPLETED, title: Beets, at: soon}
+			        hearsay:
+			        - scrawl
+			""".formatted(villagerId, UUID.randomUUID(), kinId, playerId, now,
+			now));
+
+		final VillagerProfileStore store = new VillagerProfileStore(plugin);
+		final VillagerProfile profile = store.get(villagerId);
+		assertEquals(1, profile.getRelationships().size());
+		assertEquals(1, profile.getPlayers().get(playerId).getEvents().size());
+		assertTrue(profile.getPlayers().get(playerId).getHearsay().isEmpty());
+		store.recordEvent(villagerId, playerId,
+			MemoryEvent.Type.QUEST_ACCEPTED, "Carrots");
+		store.flush();
+
+		final YamlConfiguration saved = YamlConfiguration.loadConfiguration(file);
+		final String base = "villagers." + villagerId;
+		final String player = base + ".players." + playerId;
+		assertEquals(2, saved.getList(base + ".relationships").size());
+		assertEquals(3, saved.getList(player + ".events").size());
+		assertEquals(List.of("scrawl"), saved.getList(player + ".hearsay"));
+		assertEquals(2, new VillagerProfileStore(plugin).get(villagerId)
+			.getPlayers().get(playerId).getEvents().size());
+	}
+
+	@Test
+	void malformedEventsGoWithTheStalePlayerMemoryTheyBelongTo()
+		throws Exception {
+
+		final UUID villagerId = UUID.randomUUID();
+		final UUID playerId = UUID.randomUUID();
+		final File file = new File(dataFolder, "villager-profiles.yml");
+		Files.writeString(file.toPath(), """
+			villagers:
+			  %s:
+			    name: Edric Dusk
+			    location:
+			      world: %s
+			    players:
+			      %s:
+			        lastSeen: 1
+			        events:
+			        - {type: QUEST_COMPLETED, title: Beets, at: soon}
+			""".formatted(villagerId, UUID.randomUUID(), playerId));
+
+		final VillagerProfileStore store = new VillagerProfileStore(plugin);
+		assertTrue(store.get(villagerId).getPlayers().isEmpty());
+		store.flush();
+
+		assertFalse(YamlConfiguration.loadConfiguration(file)
+			.contains("villagers." + villagerId + ".players"));
+	}
+
+	@Test
 	void gossipRoundFormsKinBetweenNearbyNamesakes() {
 		final UUID firstId = UUID.randomUUID();
 		final UUID secondId = UUID.randomUUID();

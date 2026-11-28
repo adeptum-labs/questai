@@ -21,27 +21,30 @@
 package com.adeptum.questai.villager;
 
 import com.adeptum.questai.quest.QuestChains;
+import com.adeptum.questai.utility.YamlFile;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.bukkit.configuration.ConfigurationSection;
 
 /**
  * One villager profile as a row of villager-profiles.yml. A profile without
- * a name is refused; a bad tie, memory or chain inside an otherwise sound
- * profile is logged and left out.
+ * a name is refused; a bad tie, event or piece of hearsay inside an
+ * otherwise sound profile is logged and kept as found, and a bad location
+ * or chain is logged and left out.
  */
 final class VillagerProfileYaml {
 
 	private final Logger logger;
+	private final YamlFile file;
 
-	VillagerProfileYaml(final Logger logger) {
+	VillagerProfileYaml(final Logger logger, final YamlFile file) {
 		this.logger = logger;
+		this.file = file;
 	}
 
 	VillagerProfile read(final ConfigurationSection row) {
@@ -56,9 +59,10 @@ final class VillagerProfileYaml {
 			.greeting(row.getString("greeting"))
 			.location(readLocation(row.getConfigurationSection("location")))
 			.build();
-		profile.getRelationships().addAll(readAll(row.getMapList("relationships"),
-			"relationship", VillagerProfileYaml::readTie).stream()
-			.limit(Relationship.MAX_TIES).toList());
+		final List<Relationship> ties = new ArrayList<>();
+		file.readItems(row, "relationships", tie -> ties.add(readTie(tie)));
+		profile.getRelationships().addAll(
+			ties.stream().limit(Relationship.MAX_TIES).toList());
 		readPlayers(row.getConfigurationSection("players"), profile);
 		return profile;
 	}
@@ -102,10 +106,10 @@ final class VillagerProfileYaml {
 		final PlayerMemory memory = new PlayerMemory();
 		memory.setConversations(sec.getInt("conversations"));
 		memory.setLastSeen(sec.getLong("lastSeen"));
-		memory.getEvents().addAll(readAll(sec.getMapList("events"),
-			"memory event", VillagerProfileYaml::readEvent));
-		memory.getHearsay().addAll(readAll(sec.getMapList("hearsay"),
-			"hearsay", VillagerProfileYaml::readHearsay));
+		file.readItems(sec, "events",
+			event -> memory.getEvents().add(readEvent(event)));
+		file.readItems(sec, "hearsay",
+			heard -> memory.getHearsay().add(readHearsay(heard)));
 		memory.setChain(readChain(sec.getConfigurationSection("chain")));
 		return memory;
 	}
@@ -137,20 +141,6 @@ final class VillagerProfileYaml {
 		final MemoryEvent event = readEvent(row);
 		return new HearsayEvent(event.type(), event.questTitle(),
 			String.valueOf(row.get("source")), event.at());
-	}
-
-	private <T> List<T> readAll(final List<Map<?, ?>> rows, final String what,
-		final Function<Map<?, ?>, T> reader) {
-
-		final List<T> items = new ArrayList<>();
-		for (final Map<?, ?> row : rows) {
-			try {
-				items.add(reader.apply(row));
-			} catch (final RuntimeException e) {
-				warn(what, e);
-			}
-		}
-		return items;
 	}
 
 	private void warn(final String what, final RuntimeException e) {

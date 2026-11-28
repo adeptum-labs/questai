@@ -141,7 +141,8 @@ public final class YamlFile {
 
 	/**
 	 * Hands every row under {@code path} to the reader. A row that is not a
-	 * section, or that the reader throws on, is logged and kept.
+	 * section, or that the reader throws on, is logged and kept whole. The
+	 * section may be a row being read itself, to read its parts one by one.
 	 */
 	public void readRows(final ConfigurationSection config, final String path,
 		final BiConsumer<String, ConfigurationSection> reader) {
@@ -150,16 +151,20 @@ public final class YamlFile {
 		if (root == null) {
 			return;
 		}
+		final String rootPath = fullPath(config, path);
 		for (final String key : root.getKeys(false)) {
 			final Object raw = root.get(key);
+			final String rowPath = rootPath + "." + key;
 			try {
 				if (!(raw instanceof ConfigurationSection row)) {
 					throw new IllegalArgumentException("not a section");
 				}
 				reader.accept(key, row);
 			} catch (final RuntimeException e) {
-				warn(path + "." + key, e);
-				keptRows.put(path + "." + key, plain(raw));
+				warn(rowPath, e);
+				// Kept whole, so nothing kept from inside it may be added twice
+				drop(rowPath);
+				keptRows.put(rowPath, plain(raw));
 			}
 		}
 	}
@@ -175,15 +180,23 @@ public final class YamlFile {
 		if (items == null) {
 			return;
 		}
+		final String listPath = fullPath(config, path);
 		for (final Object raw : items) {
 			try {
 				reader.accept(asMap(raw));
 			} catch (final RuntimeException e) {
-				warn(path + " item " + raw, e);
-				keptItems.computeIfAbsent(path, key -> new ArrayList<>())
+				warn(listPath + " item " + raw, e);
+				keptItems.computeIfAbsent(listPath, key -> new ArrayList<>())
 					.add(plain(raw));
 			}
 		}
+	}
+
+	private static String fullPath(final ConfigurationSection config,
+		final String path) {
+
+		final String base = config.getCurrentPath();
+		return base == null || base.isEmpty() ? path : base + "." + path;
 	}
 
 	/**
@@ -193,13 +206,17 @@ public final class YamlFile {
 	 * the server thread, like the writer that reads what is kept.
 	 */
 	public void forget(final String path) {
+		if (drop(path)) {
+			markDirty();
+		}
+	}
+
+	private boolean drop(final String path) {
 		final String under = path + ".";
 		final Predicate<String> doomed =
 			kept -> kept.equals(path) || kept.startsWith(under);
 		final boolean rows = keptRows.keySet().removeIf(doomed);
-		if (keptItems.keySet().removeIf(doomed) || rows) {
-			markDirty();
-		}
+		return keptItems.keySet().removeIf(doomed) || rows;
 	}
 
 	private static Map<?, ?> asMap(final Object raw) {
