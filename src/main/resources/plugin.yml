@@ -1,4 +1,5 @@
 main: com.adeptum.questai.Plugin
 name: questai
-version: 1.0
-api-version: '26.1'
+version: '${project.version}'
+description: Turns villagers into quest givers with persistent personalities.
+api-version: '26.3'
