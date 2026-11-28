@@ -40,6 +40,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -86,6 +87,7 @@ class WorldQuestTest {
 	private BiConsumer<Player, Quest> accepted;
 	private MockedStatic<ExperienceAPI> xp;
 	private ConversationManager conversations;
+	private final AtomicInteger asked = new AtomicInteger();
 
 	@BeforeEach
 	void setUp() {
@@ -96,7 +98,10 @@ class WorldQuestTest {
 		xp = mockStatic(ExperienceAPI.class);
 		conversations = mock(ConversationManager.class);
 		quests = new RandomQuestPlugin(plugin, conversations,
-			prompt -> "Edric Stone",
+			prompt -> {
+				asked.incrementAndGet();
+				return "Edric Stone";
+			},
 			profiles = new VillagerProfileStore(plugin),
 			mock(VillageEventManager.class), null);
 		quests.setStandings(mock(Standings.class));
@@ -510,6 +515,7 @@ class WorldQuestTest {
 		entitiesLoad(hidden);
 		settle();
 
+		assertEquals(0, asked.get(), "no name is asked for");
 		assertFalse(profiles.hasProfile(hidden.getUniqueId()));
 		assertEquals("§6Hidden NPC: Hidden NPC", hidden.getCustomName());
 	}
