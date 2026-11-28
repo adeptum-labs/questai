@@ -12,6 +12,7 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.UUID;
 import java.util.logging.Logger;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -37,6 +38,7 @@ class VillageWorksStoreTest {
 		store.donate(ROW, "logs", 12);
 		store.donate(ROW, "logs", 20);
 		store.donate(ROW, "rough_stone", 5);
+		store.flush();
 
 		final VillageWorksStore reloaded = new VillageWorksStore(pluginIn(folder));
 		final WorkState state = reloaded.get(ROW);
@@ -58,6 +60,7 @@ class VillageWorksStoreTest {
 		store.donate(ROW, "logs", 1);
 		store.beginBuild(ROW, new StoredLocation(world, 8, 64, 16), 2);
 		store.advanceStage(ROW, 1_700_000_000_000L);
+		store.flush();
 
 		final WorkState state = new VillageWorksStore(pluginIn(folder)).get(ROW);
 		assertEquals(1, state.getStage());
@@ -87,6 +90,7 @@ class VillageWorksStoreTest {
 		final VillageWorksStore store = new VillageWorksStore(pluginIn(folder));
 		store.beginBuild(ROW, new StoredLocation(world, 40, 65, -12), 3);
 		store.completeTier(ROW);
+		store.flush();
 
 		final WorkState reloaded =
 			new VillageWorksStore(pluginIn(folder)).get(ROW);
@@ -104,6 +108,7 @@ class VillageWorksStoreTest {
 
 		final VillageWorksStore store = new VillageWorksStore(pluginIn(folder));
 		store.donate(ROW, "logs", 7);
+		store.flush();
 
 		final File file = new File(folder.toFile(), "village-works.yml");
 		final String text = java.nio.file.Files.readString(file.toPath());
@@ -116,11 +121,30 @@ class VillageWorksStoreTest {
 	}
 
 	@Test
+	void aMalformedRowKeepsItsDonationsOnDiskThroughASave(
+		@TempDir final Path folder) throws Exception {
+
+		final File file = new File(folder.toFile(), "village-works.yml");
+		java.nio.file.Files.writeString(file.toPath(), "works:\n"
+			+ "  broken:\n    tier: not-a-number\n    tally:\n      logs: 64\n");
+
+		final VillageWorksStore store = new VillageWorksStore(pluginIn(folder));
+		store.donate(ROW, "logs", 7);
+		store.flush();
+
+		final YamlConfiguration saved = YamlConfiguration.loadConfiguration(file);
+		assertEquals(64, saved.getInt("works.broken.tally.logs"));
+		assertEquals("not-a-number", saved.getString("works.broken.tier"));
+		assertEquals(7, saved.getInt("works." + ROW + ".tally.logs"));
+	}
+
+	@Test
 	void aCorruptStageTimestampSkipsTheRow(@TempDir final Path folder)
 		throws Exception {
 
 		final VillageWorksStore store = new VillageWorksStore(pluginIn(folder));
 		store.donate(ROW, "logs", 7);
+		store.flush();
 
 		final File file = new File(folder.toFile(), "village-works.yml");
 		final String text = java.nio.file.Files.readString(file.toPath());
@@ -138,6 +162,7 @@ class VillageWorksStoreTest {
 
 		final VillageWorksStore store = new VillageWorksStore(pluginIn(folder));
 		store.donate(ROW, "logs", 7);
+		store.flush();
 
 		final File file = new File(folder.toFile(), "village-works.yml");
 		final String text = java.nio.file.Files.readString(file.toPath());
@@ -158,6 +183,7 @@ class VillageWorksStoreTest {
 		store.recordGap(ROW, 40);
 		store.recordGap(ROW, 41);
 		store.recordGap(ROW, 40);
+		store.flush();
 
 		final WorkState state = new VillageWorksStore(pluginIn(folder)).get(ROW);
 		assertEquals(12, state.getFrontForward());
@@ -178,6 +204,7 @@ class VillageWorksStoreTest {
 		assertEquals(java.util.List.of(40, 41), store.get(ROW).getRingGaps());
 
 		store.clearGap(ROW, 40);
+		store.flush();
 		final WorkState state = new VillageWorksStore(pluginIn(folder)).get(ROW);
 		assertEquals(java.util.List.of(41), state.getRingGaps());
 	}
@@ -207,6 +234,7 @@ class VillageWorksStoreTest {
 		store.donate(ROW, "logs", 1);
 		store.recordGap(ROW, 7);
 		store.clearGap(ROW, 7);
+		store.flush();
 
 		assertTrue(new VillageWorksStore(pluginIn(folder))
 			.get(ROW).getRingGaps().isEmpty());
@@ -250,6 +278,7 @@ class VillageWorksStoreTest {
 		store.donate("hawthorn", "logs", 5);
 
 		store.merge("hawthorn", "woldmere");
+		store.flush();
 
 		final VillageWorksStore reloaded = new VillageWorksStore(pluginIn(folder));
 		assertEquals(5, reloaded.get("woldmere").getTally().get("logs"));

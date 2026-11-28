@@ -1,12 +1,10 @@
 package com.adeptum.questai.fortify;
 
+import com.adeptum.questai.utility.YamlFile;
 import com.adeptum.questai.villager.StoredLocation;
-import java.io.File;
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.logging.Level;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -22,14 +20,18 @@ public final class VillageWorksStore {
 
 	private static final String ROOT = "works";
 
-	private final JavaPlugin plugin;
-	private final File file;
+	private final YamlFile file;
 	private final Map<String, WorkState> states = new HashMap<>();
 
 	public VillageWorksStore(final JavaPlugin plugin) {
-		this.plugin = plugin;
-		this.file = new File(plugin.getDataFolder(), "village-works.yml");
-		load();
+		this.file = new YamlFile(plugin, "village-works.yml", this::writeTo);
+		file.readRows(file.load(), ROOT,
+			(rowId, row) -> states.put(rowId, loadState(row)));
+	}
+
+	/** Writes any change still waiting for its save; for shutdown. */
+	public void flush() {
+		file.flush();
 	}
 
 	/** The state for this village, or null when it has never been touched. */
@@ -66,7 +68,7 @@ public final class VillageWorksStore {
 	public record WorksHit(String rowId, BuiltBlocks.Hit hit) {
 	}
 
-	/** Adds material toward the active project and writes through. */
+	/** Adds material toward the active project and saves it. */
 	public synchronized void donate(final String rowId, final String role,
 		final int amount) {
 
@@ -76,7 +78,7 @@ public final class VillageWorksStore {
 		final WorkState state =
 			states.computeIfAbsent(rowId, key -> new WorkState());
 		state.getTally().merge(role, amount, Integer::sum);
-		save();
+		file.markDirty();
 	}
 
 	/** Records where the funded project will stand and how it is turned. */
@@ -89,7 +91,7 @@ public final class VillageWorksStore {
 		state.setRotation(rotation);
 		state.setStage(0);
 		state.setStageAt(System.currentTimeMillis());
-		save();
+		file.markDirty();
 	}
 
 	/** Marks one more construction stage as standing. */
@@ -100,7 +102,7 @@ public final class VillageWorksStore {
 		}
 		state.setStage(state.getStage() + 1);
 		state.setStageAt(now);
-		save();
+		file.markDirty();
 	}
 
 	/** Records how far each palisade front has got; stamps the pulse clock. */
@@ -114,7 +116,7 @@ public final class VillageWorksStore {
 		state.setFrontForward(forward);
 		state.setFrontBackward(backward);
 		state.setStageAt(now);
-		save();
+		file.markDirty();
 	}
 
 	/** Remembers a ring slot the wall must forever skip. */
@@ -124,7 +126,7 @@ public final class VillageWorksStore {
 			return;
 		}
 		state.getRingGaps().add(index);
-		save();
+		file.markDirty();
 	}
 
 	/** Forgets a skipped ring slot, once the wall has caught up with it. */
@@ -134,7 +136,7 @@ public final class VillageWorksStore {
 		if (state == null || !state.getRingGaps().remove(Integer.valueOf(index))) {
 			return;
 		}
-		save();
+		file.markDirty();
 	}
 
 	/** Moves the village up a rung and clears the finished project. */
@@ -153,7 +155,7 @@ public final class VillageWorksStore {
 		state.setSite(null);
 		state.setRotation(0);
 		state.getTally().clear();
-		save();
+		file.markDirty();
 	}
 
 	/**
@@ -174,7 +176,7 @@ public final class VillageWorksStore {
 		if (into != null) {
 			foldInto(from, into);
 		}
-		save();
+		file.markDirty();
 	}
 
 	/**
@@ -188,53 +190,30 @@ public final class VillageWorksStore {
 		from.getBuiltSites().forEach(into.getBuiltSites()::putIfAbsent);
 	}
 
-	private void load() {
-		if (!file.exists()) {
-			return;
-		}
-		final YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
-		final ConfigurationSection root = cfg.getConfigurationSection(ROOT);
-		if (root == null) {
-			return;
-		}
-		for (final String rowId : root.getKeys(false)) {
-			try {
-				final ConfigurationSection row =
-					root.getConfigurationSection(rowId);
-				if (row != null) {
-					states.put(rowId, loadState(row));
-				}
-			} catch (final RuntimeException e) {
-				plugin.getLogger().log(Level.WARNING,
-					"[VillageWorksStore] Skipping malformed works row " + rowId, e);
-			}
-		}
-	}
-
 	private static WorkState loadState(final ConfigurationSection row) {
 		final WorkState state = new WorkState();
-		state.setTier(readInt(row, "tier"));
-		state.setStage(readInt(row, "stage"));
-		state.setStageAt(readLong(row, "stageAt"));
-		state.setRotation(readInt(row, "rotation"));
+		state.setTier(YamlFile.readInt(row, "tier"));
+		state.setStage(YamlFile.readInt(row, "stage"));
+		state.setStageAt(YamlFile.readLong(row, "stageAt"));
+		state.setRotation(YamlFile.readInt(row, "rotation"));
 
 		final ConfigurationSection site = row.getConfigurationSection("site");
 		if (site != null) {
 			state.setSite(new StoredLocation(
 				UUID.fromString(site.getString("world")),
-				readDouble(site, "x"), readDouble(site, "y"),
-				readDouble(site, "z")));
+				YamlFile.readDouble(site, "x"), YamlFile.readDouble(site, "y"),
+				YamlFile.readDouble(site, "z")));
 		}
 
 		final ConfigurationSection tally = row.getConfigurationSection("tally");
 		if (tally != null) {
 			for (final String role : tally.getKeys(false)) {
-				state.getTally().put(role, readInt(tally, role));
+				state.getTally().put(role, YamlFile.readInt(tally, role));
 			}
 		}
 
-		state.setFrontForward(readInt(row, "frontForward"));
-		state.setFrontBackward(readInt(row, "frontBackward"));
+		state.setFrontForward(YamlFile.readInt(row, "frontForward"));
+		state.setFrontBackward(YamlFile.readInt(row, "frontBackward"));
 		state.getRingGaps().addAll(row.getIntegerList("ringGaps"));
 
 		final ConfigurationSection built = row.getConfigurationSection("built");
@@ -245,66 +224,16 @@ public final class VillageWorksStore {
 				state.getBuiltSites().put(Integer.parseInt(tier),
 					new WorkState.BuiltSite(new StoredLocation(
 						UUID.fromString(entry.getString("world")),
-						readDouble(entry, "x"), readDouble(entry, "y"),
-						readDouble(entry, "z")), readInt(entry, "rotation")));
+						YamlFile.readDouble(entry, "x"),
+						YamlFile.readDouble(entry, "y"),
+						YamlFile.readDouble(entry, "z")),
+						YamlFile.readInt(entry, "rotation")));
 			}
 		}
 		return state;
 	}
 
-	/**
-	 * Reads an integer, refusing a non-numeric value rather than silently
-	 * defaulting it to zero, so a corrupt row is skipped as malformed.
-	 */
-	private static int readInt(final ConfigurationSection section,
-		final String path) {
-
-		final Object raw = section.get(path);
-		if (raw == null) {
-			return 0;
-		}
-		if (!(raw instanceof Number number)) {
-			throw new IllegalArgumentException(path + " is not a number");
-		}
-		return number.intValue();
-	}
-
-	/**
-	 * Reads a long, refusing a non-numeric value rather than silently
-	 * defaulting it to zero, so a corrupt row is skipped as malformed.
-	 */
-	private static long readLong(final ConfigurationSection section,
-		final String path) {
-
-		final Object raw = section.get(path);
-		if (raw == null) {
-			return 0L;
-		}
-		if (!(raw instanceof Number number)) {
-			throw new IllegalArgumentException(path + " is not a number");
-		}
-		return number.longValue();
-	}
-
-	/**
-	 * Reads a double, refusing a non-numeric value rather than silently
-	 * defaulting it to zero, so a corrupt row is skipped as malformed.
-	 */
-	private static double readDouble(final ConfigurationSection section,
-		final String path) {
-
-		final Object raw = section.get(path);
-		if (raw == null) {
-			return 0.0;
-		}
-		if (!(raw instanceof Number number)) {
-			throw new IllegalArgumentException(path + " is not a number");
-		}
-		return number.doubleValue();
-	}
-
-	private void save() {
-		final YamlConfiguration cfg = new YamlConfiguration();
+	private void writeTo(final YamlConfiguration cfg) {
 		states.forEach((rowId, state) -> {
 			final String base = ROOT + "." + rowId;
 			cfg.set(base + ".tier", state.getTier());
@@ -333,13 +262,5 @@ public final class VillageWorksStore {
 				cfg.set(base + ".ringGaps", state.getRingGaps());
 			}
 		});
-
-		try {
-			file.getParentFile().mkdirs();
-			cfg.save(file);
-		} catch (final IOException e) {
-			plugin.getLogger().log(Level.SEVERE,
-				"[VillageWorksStore] Could not save village-works.yml", e);
-		}
 	}
 }

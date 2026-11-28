@@ -114,6 +114,7 @@ public class Plugin extends JavaPlugin implements Listener {
 			new VillageEventManager(this, profileStore, standings);
 		final MobForge mobForge = new MobForge(this);
 		final VillageWorksStore worksStore = new VillageWorksStore(this);
+		storeFlushes.add(worksStore::flush);
 		final VillageFortification fortification = new VillageFortification(
 			this, registry, worksStore, profileStore, mobForge);
 		// A disabled fortify keeps its donation entry out of the dialogue GUI
