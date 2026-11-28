@@ -331,7 +331,7 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 			reply -> {
 				try {
 					final String name = VillageNames.sanitise(reply);
-					claimSurveyed(key, centre,
+					claimSurveyed(centre,
 						name == null ? VillageNames.fallbackName(key) : name);
 				} finally {
 					naming.remove(key);
@@ -350,14 +350,14 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 	 * lands the new row within reach of one that was already there, and
 	 * neither would afterwards drift far enough to notice the other.
 	 */
-	/* default */ NamedVillage claimSurveyed(final VillageKey key,
-		final Location centre, final String name) {
+	/* default */ NamedVillage claimSurveyed(final Location centre,
+		final String name) {
 
 		final StoredLocation surveyed =
 			VillageCrowd.measure(StoredLocation.from(centre));
 		final Location claimAt = surveyed == null ? null : surveyed.toLocation();
 		return merger.settle(
-			registry.claim(key, claimAt == null ? centre : claimAt, name));
+			registry.claim(claimAt == null ? centre : claimAt, name));
 	}
 
 	private static VillageKey keyOf(final Location location) {

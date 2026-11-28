@@ -20,7 +20,6 @@
 
 package com.adeptum.questai.teleport;
 
-import com.adeptum.questai.event.VillageKey;
 import com.adeptum.questai.utility.AsyncChunkWorldMock;
 import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageRegistry;
@@ -105,10 +104,9 @@ class VillageTeleportStonesTest {
 		when(plugin.getConfig()).thenReturn(new YamlConfiguration());
 
 		registry = new VillageRegistry(plugin, RADIUS);
-		survivor = registry.claim(VillageKey.from(world.getUID(), 0, 0),
-			at(0, 0), "Woldmere Hamlets");
+		survivor = registry.claim(at(0, 0), "Woldmere Hamlets");
 		final NamedVillage absorbed = registry.claim(
-			VillageKey.from(world.getUID(), 30, 0), at(30, 0), "Larkspur Hollow");
+			at(30, 0), "Larkspur Hollow");
 		absorbedId = absorbed.id();
 		registry.absorb(absorbedId, survivor.id());
 

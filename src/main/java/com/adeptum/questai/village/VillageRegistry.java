@@ -20,7 +20,6 @@
 
 package com.adeptum.questai.village;
 
-import com.adeptum.questai.event.VillageKey;
 import com.adeptum.questai.utility.YamlFile;
 import com.adeptum.questai.villager.StoredLocation;
 import java.util.Comparator;
@@ -38,10 +37,9 @@ import org.bukkit.plugin.java.JavaPlugin;
  * village-names.yml beside the villager profiles.
  *
  * <p>Lookups are by distance to a stored centre rather than by cell.
- * {@link VillageKey} buckets the world into 64-block columns, so a village
- * spanning a boundary would otherwise answer to two names depending on
- * which half the player stood in. The key only identifies the cell a
- * village was discovered in; its id is what a row is filed under.
+ * A 64-block cell would leave a village that spans a boundary answering
+ * to two names, depending on which half the player stood in. A village's
+ * id is what its row is filed under.
  *
  * <p>Not thread-safe: call it from the server thread only.
  */
@@ -55,7 +53,7 @@ public class VillageRegistry {
 	private final JavaPlugin plugin;
 	private final YamlFile file;
 	private final double claimRadius;
-	// Keyed by id, not by VillageKey: two villages can share one 64-block
+	// Keyed by id, not by cell: two villages can share one 64-block
 	// cell, and a cell-keyed map would evict the first
 	private final Map<String, NamedVillage> villages = new HashMap<>();
 	// An absorbed village's id still arrives from teleport stones already in
@@ -111,12 +109,10 @@ public class VillageRegistry {
 	}
 
 	/** Records a newly discovered village and saves it. */
-	public NamedVillage claim(final VillageKey key,
-		final Location centre, final String name) {
-
+	public NamedVillage claim(final Location centre, final String name) {
 		final StoredLocation stored = StoredLocation.from(centre);
-		final NamedVillage village = new NamedVillage(mintId(stored), key,
-			stored, name, System.currentTimeMillis());
+		final NamedVillage village = new NamedVillage(mintId(stored), stored,
+			name, System.currentTimeMillis());
 		villages.put(village.id(), village);
 		file.markDirty();
 		return village;
@@ -222,8 +218,8 @@ public class VillageRegistry {
 			village.centre().z()
 				+ (measured.z() - village.centre().z()) * DRIFT_DAMPING);
 
-		final NamedVillage moved = new NamedVillage(village.id(),
-			village.key(), centre, village.name(), village.discoveredAt());
+		final NamedVillage moved = new NamedVillage(village.id(), centre,
+			village.name(), village.discoveredAt());
 		villages.put(moved.id(), moved);
 		file.markDirty();
 		return moved;
@@ -290,9 +286,7 @@ public class VillageRegistry {
 		final UUID worldId = UUID.fromString(world);
 		final StoredLocation centre = new StoredLocation(worldId,
 			sec.getDouble("x"), sec.getDouble("y"), sec.getDouble("z"));
-		villages.put(id, new NamedVillage(id,
-			VillageKey.from(worldId, (int) Math.floor(centre.x()),
-				(int) Math.floor(centre.z())), centre, name,
+		villages.put(id, new NamedVillage(id, centre, name,
 			sec.getLong("discoveredAt")));
 	}
 

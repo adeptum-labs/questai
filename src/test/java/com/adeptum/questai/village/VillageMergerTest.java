@@ -21,7 +21,6 @@
 package com.adeptum.questai.village;
 
 import com.adeptum.questai.craft.CommissionStore;
-import com.adeptum.questai.event.VillageKey;
 import com.adeptum.questai.fortify.VillageWorksStore;
 import com.adeptum.questai.fortify.WorkState;
 import com.adeptum.questai.reputation.VillageReputationStore;
@@ -69,8 +68,8 @@ class VillageMergerTest {
 	}
 
 	private NamedVillage village(final String id, final long discoveredAt) {
-		return new NamedVillage(id, VillageKey.from(WORLD_ID, 0, 0),
-			new StoredLocation(WORLD_ID, 0, 64, 0), id, discoveredAt);
+		return new NamedVillage(id, new StoredLocation(WORLD_ID, 0, 64, 0), id,
+			discoveredAt);
 	}
 
 	private WorkState tierFour() {

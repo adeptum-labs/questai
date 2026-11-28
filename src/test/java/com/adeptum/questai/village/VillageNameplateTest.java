@@ -21,7 +21,6 @@
 package com.adeptum.questai.village;
 
 import com.adeptum.questai.craft.CommissionStore;
-import com.adeptum.questai.event.VillageKey;
 import com.adeptum.questai.fortify.VillageWorksStore;
 import com.adeptum.questai.reputation.Reputation;
 import com.adeptum.questai.reputation.Standings;
@@ -96,8 +95,7 @@ class VillageNameplateTest {
 	}
 
 	private void claimRavenhollow() {
-		registry.claim(VillageKey.from(world.getUID(), 0, 0), at(0, 0),
-			"Ravenhollow");
+		registry.claim(at(0, 0), "Ravenhollow");
 	}
 
 	/** A villager standing at this spot in the mock world. */
@@ -118,9 +116,7 @@ class VillageNameplateTest {
 		final Villager... crowd) {
 
 		stubCrowd(crowd);
-		return nameplate.claimSurveyed(
-			VillageKey.from(world.getUID(), (int) x, (int) z), at(x, z),
-			"Ravenhollow");
+		return nameplate.claimSurveyed(at(x, z), "Ravenhollow");
 	}
 
 	/** The name of the village the player is greeted in, or null. */
@@ -143,8 +139,7 @@ class VillageNameplateTest {
 	@Test
 	void theGreetingReadsTheStandingOfTheVillageWalkedInto() {
 		claimRavenhollow();
-		registry.claim(VillageKey.from(world.getUID(), 200, 0), at(200, 0),
-			"Frostmere");
+		registry.claim(at(200, 0), "Frostmere");
 		final PlayerMock player = server.addPlayer();
 		reputationStore.adjust(
 			registry.rowIdAt(at(0, 0)),
@@ -235,8 +230,7 @@ class VillageNameplateTest {
 	@Test
 	void crossingBetweenVillagesSwapsWithoutPassingOutside() {
 		claimRavenhollow();
-		registry.claim(VillageKey.from(world.getUID(), 200, 0), at(200, 0),
-			"Frostmere");
+		registry.claim(at(200, 0), "Frostmere");
 		final PlayerMock player = server.addPlayer();
 
 		player.setLocation(at(0, 0));
@@ -251,8 +245,7 @@ class VillageNameplateTest {
 	@Test
 	void crossingBetweenVillagesOfOneNameGreetsAgain() {
 		claimRavenhollow();
-		final NamedVillage twin = registry.claim(
-			VillageKey.from(world.getUID(), 200, 0), at(200, 0), "Ravenhollow");
+		final NamedVillage twin = registry.claim(at(200, 0), "Ravenhollow");
 		final PlayerMock player = server.addPlayer();
 		player.setLocation(at(0, 0));
 		nameplate.tick();
@@ -350,8 +343,7 @@ class VillageNameplateTest {
 		// titles quietly got no duplicate collapsing and no centre correction
 		// either, and there is no setting that is meant to say that
 		claimRavenhollow();
-		registry.claim(VillageKey.from(world.getUID(), 20, 0), at(20, 0),
-			"Frostmere");
+		registry.claim(at(20, 0), "Frostmere");
 		assertEquals(2, registry.size());
 
 		nameplate.onEnable();

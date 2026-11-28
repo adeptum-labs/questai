@@ -20,7 +20,6 @@
 
 package com.adeptum.questai.village;
 
-import com.adeptum.questai.event.VillageKey;
 import com.adeptum.questai.villager.StoredLocation;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -115,8 +114,7 @@ class VillageRegistryTest {
 	@Test
 	void aClaimedVillageIsFoundWithinItsRadius() {
 		final VillageRegistry registry = registry();
-		registry.claim(VillageKey.from(WORLD_ID, 100, 100), at(100, 100),
-			"Ravenhollow");
+		registry.claim(at(100, 100), "Ravenhollow");
 
 		assertEquals("Ravenhollow", registry.find(at(100, 100)).name());
 		assertEquals("Ravenhollow", registry.find(at(140, 100)).name());
@@ -125,7 +123,7 @@ class VillageRegistryTest {
 	@Test
 	void aLocationBeyondTheRadiusIsOutside() {
 		final VillageRegistry registry = registry();
-		registry.claim(VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
+		registry.claim(at(0, 0), "Ravenhollow");
 
 		assertNull(registry.find(at(RADIUS + 5, 0)));
 	}
@@ -135,7 +133,7 @@ class VillageRegistryTest {
 		// The centre sits just inside cell 0; 64 blocks east is cell 1, which
 		// would be a different key but is the same village on the ground
 		final VillageRegistry registry = registry();
-		registry.claim(VillageKey.from(WORLD_ID, 40, 40), at(40, 40), "Ravenhollow");
+		registry.claim(at(40, 40), "Ravenhollow");
 
 		assertEquals(0, Math.floorDiv(40, 64));
 		assertEquals(1, Math.floorDiv(80, 64));
@@ -146,8 +144,8 @@ class VillageRegistryTest {
 	void theNearestVillageWinsWhenClaimsOverlap() {
 		// 80 apart, so both radii cover x=35 and the tie has to be broken
 		final VillageRegistry registry = registry();
-		registry.claim(VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
-		registry.claim(VillageKey.from(WORLD_ID, 80, 0), at(80, 0), "Frostmere");
+		registry.claim(at(0, 0), "Ravenhollow");
+		registry.claim(at(80, 0), "Frostmere");
 
 		assertEquals("Ravenhollow", registry.find(at(35, 0)).name());
 		assertEquals("Frostmere", registry.find(at(45, 0)).name());
@@ -157,8 +155,8 @@ class VillageRegistryTest {
 	void twoVillagesSharingACellBothKeepTheirNames() {
 		// Both centres bucket to cell 0, so a cell-keyed store would drop one
 		final VillageRegistry registry = registry();
-		registry.claim(VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
-		registry.claim(VillageKey.from(WORLD_ID, 60, 0), at(60, 0), "Frostmere");
+		registry.claim(at(0, 0), "Ravenhollow");
+		registry.claim(at(60, 0), "Frostmere");
 
 		assertEquals(2, registry.size());
 		assertEquals("Ravenhollow", registry.find(at(0, 0)).name());
@@ -168,8 +166,7 @@ class VillageRegistryTest {
 	@Test
 	void aClaimSurvivesAcrossInstances() {
 		final VillageRegistry registry = registry();
-		registry.claim(VillageKey.from(WORLD_ID, -300, 250), at(-300, 250),
-			"Elder Mere");
+		registry.claim(at(-300, 250), "Elder Mere");
 		registry.flush();
 
 		final NamedVillage reloaded = registry().find(at(-300, 250));
@@ -182,7 +179,7 @@ class VillageRegistryTest {
 	@Test
 	void otherWorldsAreNeverMatched() {
 		final VillageRegistry registry = registry();
-		registry.claim(VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
+		registry.claim(at(0, 0), "Ravenhollow");
 
 		final World other = mock(World.class);
 		when(other.getUID()).thenReturn(UUID.randomUUID());
@@ -192,7 +189,7 @@ class VillageRegistryTest {
 	@Test
 	void aMalformedRowDoesNotCostTheOthersTheirNames() throws Exception {
 		final VillageRegistry registry = registry();
-		registry.claim(VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
+		registry.claim(at(0, 0), "Ravenhollow");
 		registry.flush();
 
 		// A world that is not a UUID throws inside the per-row parse
@@ -210,7 +207,7 @@ class VillageRegistryTest {
 			"villages:\n  not_a_key:\n    name: Broken\n    world: nonsense\n");
 
 		final VillageRegistry registry = registry();
-		registry.claim(VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
+		registry.claim(at(0, 0), "Ravenhollow");
 		registry.flush();
 
 		final YamlConfiguration saved =
@@ -228,10 +225,8 @@ class VillageRegistryTest {
 		Files.writeString(file,
 			"villages:\n  " + id + ":\n    name: Broken\n    world: nonsense\n");
 		final VillageRegistry registry = registry();
-		final NamedVillage gone = registry.claim(
-			VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
-		final NamedVillage keep = registry.claim(
-			VillageKey.from(WORLD_ID, 10, 10), at(10, 10), "Woldmere");
+		final NamedVillage gone = registry.claim(at(0, 0), "Ravenhollow");
+		final NamedVillage keep = registry.claim(at(10, 10), "Woldmere");
 		assertEquals(id, gone.id());
 
 		registry.absorb(gone.id(), keep.id());
@@ -245,7 +240,7 @@ class VillageRegistryTest {
 	void aVillageKeepsItsIdWhenItsCentreMoves() {
 		final VillageRegistry registry = registry();
 		final NamedVillage claimed = registry.claim(
-			VillageKey.from(WORLD_ID, 100, 100), at(100, 100), "Ravenhollow");
+			at(100, 100), "Ravenhollow");
 
 		final NamedVillage moved = registry.recentre(claimed,
 			new StoredLocation(WORLD_ID, 160, 64, 160));
@@ -258,8 +253,7 @@ class VillageRegistryTest {
 	@Test
 	void noVillageHasARowIdOutsideEveryVillage() {
 		final VillageRegistry registry = registry();
-		registry.claim(VillageKey.from(WORLD_ID, 100, 100), at(100, 100),
-			"Ravenhollow");
+		registry.claim(at(100, 100), "Ravenhollow");
 
 		assertNull(registry.rowIdAt(at(5000, 5000)));
 	}
@@ -277,8 +271,7 @@ class VillageRegistryTest {
 	@Test
 	void aRowOnDiskAdoptsItsKeyAsItsId() {
 		final VillageRegistry registry = registry();
-		registry.claim(VillageKey.from(WORLD_ID, 140, 135), at(140, 135),
-			"Woldmere Hamlets");
+		registry.claim(at(140, 135), "Woldmere Hamlets");
 		registry.flush();
 
 		final NamedVillage reloaded = registry().find(at(140, 135));
@@ -288,10 +281,8 @@ class VillageRegistryTest {
 	@Test
 	void anAbsorbedIdResolvesToItsSurvivor() {
 		final VillageRegistry registry = registry();
-		final NamedVillage keep = registry.claim(VillageKey.from(WORLD_ID, 0, 0),
-			at(0, 0), "Ravenhollow");
-		final NamedVillage gone = registry.claim(
-			VillageKey.from(WORLD_ID, 200, 0), at(200, 0), "Frostmere");
+		final NamedVillage keep = registry.claim(at(0, 0), "Ravenhollow");
+		final NamedVillage gone = registry.claim(at(200, 0), "Frostmere");
 
 		registry.absorb(gone.id(), keep.id());
 
@@ -303,10 +294,8 @@ class VillageRegistryTest {
 	@Test
 	void anAbsorbedIdStillAnswersButIsNoLongerALivingRow() {
 		final VillageRegistry registry = registry();
-		final NamedVillage keep = registry.claim(VillageKey.from(WORLD_ID, 0, 0),
-			at(0, 0), "Ravenhollow");
-		final NamedVillage gone = registry.claim(
-			VillageKey.from(WORLD_ID, 200, 0), at(200, 0), "Frostmere");
+		final NamedVillage keep = registry.claim(at(0, 0), "Ravenhollow");
+		final NamedVillage gone = registry.claim(at(200, 0), "Frostmere");
 
 		registry.absorb(gone.id(), keep.id());
 
@@ -319,12 +308,9 @@ class VillageRegistryTest {
 	@Test
 	void anAliasChainResolvesToTheLastSurvivor() {
 		final VillageRegistry registry = registry();
-		final NamedVillage keep = registry.claim(VillageKey.from(WORLD_ID, 0, 0),
-			at(0, 0), "Ravenhollow");
-		final NamedVillage first = registry.claim(
-			VillageKey.from(WORLD_ID, 200, 0), at(200, 0), "Frostmere");
-		final NamedVillage second = registry.claim(
-			VillageKey.from(WORLD_ID, 400, 0), at(400, 0), "Elder Mere");
+		final NamedVillage keep = registry.claim(at(0, 0), "Ravenhollow");
+		final NamedVillage first = registry.claim(at(200, 0), "Frostmere");
+		final NamedVillage second = registry.claim(at(400, 0), "Elder Mere");
 
 		registry.absorb(second.id(), first.id());
 		registry.absorb(first.id(), keep.id());
@@ -335,10 +321,8 @@ class VillageRegistryTest {
 	@Test
 	void aliasesSurviveAcrossInstances() {
 		final VillageRegistry registry = registry();
-		final NamedVillage keep = registry.claim(VillageKey.from(WORLD_ID, 0, 0),
-			at(0, 0), "Ravenhollow");
-		final NamedVillage gone = registry.claim(
-			VillageKey.from(WORLD_ID, 200, 0), at(200, 0), "Frostmere");
+		final NamedVillage keep = registry.claim(at(0, 0), "Ravenhollow");
+		final NamedVillage gone = registry.claim(at(200, 0), "Frostmere");
 		registry.absorb(gone.id(), keep.id());
 		registry.flush();
 
@@ -354,14 +338,12 @@ class VillageRegistryTest {
 	@Test
 	void aRetiredIdIsNeverReissuedToANewVillage() {
 		final VillageRegistry registry = registry();
-		final NamedVillage original = registry.claim(
-			VillageKey.from(WORLD_ID, 200, 0), at(200, 0), "Frostmere");
-		final NamedVillage keep = registry.claim(VillageKey.from(WORLD_ID, 0, 0),
-			at(0, 0), "Ravenhollow");
+		final NamedVillage original = registry.claim(at(200, 0), "Frostmere");
+		final NamedVillage keep = registry.claim(at(0, 0), "Ravenhollow");
 		registry.absorb(original.id(), keep.id());
 
 		final NamedVillage rebuilt = registry.claim(
-			VillageKey.from(WORLD_ID, 200, 0), at(200, 0), "Frostmere Reborn");
+			at(200, 0), "Frostmere Reborn");
 
 		assertNotEquals(original.id(), rebuilt.id());
 		assertEquals(rebuilt.id(), registry.byRowId(rebuilt.id()).id());
@@ -370,8 +352,7 @@ class VillageRegistryTest {
 	@Test
 	void absorbIgnoresNullOrEqualIds() {
 		final VillageRegistry registry = registry();
-		final NamedVillage village = registry.claim(
-			VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
+		final NamedVillage village = registry.claim(at(0, 0), "Ravenhollow");
 
 		registry.absorb(null, village.id());
 		registry.absorb(village.id(), null);
@@ -414,8 +395,7 @@ class VillageRegistryTest {
 	@Test
 	void anOrdinaryLookupSaysNothing() {
 		final VillageRegistry registry = registry();
-		final NamedVillage village = registry.claim(
-			VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
+		final NamedVillage village = registry.claim(at(0, 0), "Ravenhollow");
 		logged.clear();
 
 		registry.resolve(village.id());
@@ -437,8 +417,7 @@ class VillageRegistryTest {
 	@Test
 	void aSmallDriftLeavesTheCentreWhereItIs() {
 		final VillageRegistry registry = registry();
-		final NamedVillage village = registry.claim(
-			VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
+		final NamedVillage village = registry.claim(at(0, 0), "Ravenhollow");
 
 		assertNull(registry.recentre(village,
 			new StoredLocation(WORLD_ID, 10, 64, 0)));
@@ -447,8 +426,7 @@ class VillageRegistryTest {
 	@Test
 	void aLargeDriftMovesTheCentreHalfway() {
 		final VillageRegistry registry = registry();
-		final NamedVillage village = registry.claim(
-			VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
+		final NamedVillage village = registry.claim(at(0, 0), "Ravenhollow");
 
 		final NamedVillage moved = registry.recentre(village,
 			new StoredLocation(WORLD_ID, 100, 64, 0));
@@ -456,7 +434,6 @@ class VillageRegistryTest {
 		assertNotNull(moved);
 		assertEquals(50, moved.centre().x(), 0.001);
 		assertEquals(village.id(), moved.id());
-		assertEquals(village.key(), moved.key());
 		assertEquals(village.discoveredAt(), moved.discoveredAt());
 		assertEquals("Ravenhollow", moved.name());
 	}
@@ -464,8 +441,7 @@ class VillageRegistryTest {
 	@Test
 	void aMovedCentreSurvivesAcrossInstances() {
 		final VillageRegistry registry = registry();
-		final NamedVillage village = registry.claim(
-			VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
+		final NamedVillage village = registry.claim(at(0, 0), "Ravenhollow");
 		registry.recentre(village, new StoredLocation(WORLD_ID, 100, 64, 0));
 		registry.flush();
 
@@ -475,9 +451,8 @@ class VillageRegistryTest {
 	@Test
 	void rowsInsideTheRadiusAreSeenAsOneVillage() {
 		final VillageRegistry registry = registry();
-		final NamedVillage first = registry.claim(
-			VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
-		registry.claim(VillageKey.from(WORLD_ID, 30, 0), at(30, 0), "Frostmere");
+		final NamedVillage first = registry.claim(at(0, 0), "Ravenhollow");
+		registry.claim(at(30, 0), "Frostmere");
 
 		assertEquals(1, registry.overlapping(first).size());
 		assertEquals("Frostmere", registry.overlapping(first).get(0).name());
@@ -486,9 +461,8 @@ class VillageRegistryTest {
 	@Test
 	void rowsBeyondTheRadiusStayApart() {
 		final VillageRegistry registry = registry();
-		final NamedVillage first = registry.claim(
-			VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
-		registry.claim(VillageKey.from(WORLD_ID, 200, 0), at(200, 0), "Frostmere");
+		final NamedVillage first = registry.claim(at(0, 0), "Ravenhollow");
+		registry.claim(at(200, 0), "Frostmere");
 
 		assertTrue(registry.overlapping(first).isEmpty());
 	}
@@ -496,14 +470,12 @@ class VillageRegistryTest {
 	@Test
 	void rowsInAnotherWorldNeverOverlapEvenWhenClose() {
 		final VillageRegistry registry = registry();
-		final NamedVillage first = registry.claim(
-			VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
+		final NamedVillage first = registry.claim(at(0, 0), "Ravenhollow");
 
 		final World other = mock(World.class);
 		final UUID otherWorldId = UUID.randomUUID();
 		when(other.getUID()).thenReturn(otherWorldId);
-		registry.claim(VillageKey.from(otherWorldId, 0, 0),
-			new Location(other, 0, 64, 0), "Frostmere");
+		registry.claim(new Location(other, 0, 64, 0), "Frostmere");
 
 		assertTrue(registry.overlapping(first).isEmpty());
 	}
