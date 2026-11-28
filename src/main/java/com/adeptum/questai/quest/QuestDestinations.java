@@ -21,8 +21,11 @@
 package com.adeptum.questai.quest;
 
 import com.adeptum.questai.utility.GroundSearch;
+import com.adeptum.questai.utility.SpawnGround;
+import java.util.Iterator;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.bukkit.Location;
 import org.bukkit.World;
 
@@ -36,6 +39,12 @@ public final class QuestDestinations {
 
 	private static final double MIN_RADIUS = 500;
 	private static final double MAX_RADIUS = 15_000;
+	/** Places tried, the chosen one and then others near it: a load each. */
+	private static final int PLACES_TRIED = 4;
+	private static final int NEARBY_MIN = 64;
+	private static final int NEARBY_MAX = 256;
+	/** Where in a loaded chunk to look further, spread over it. */
+	private static final int[] COLUMNS_IN_CHUNK = {2, 7, 12};
 
 	private QuestDestinations() {
 	}
@@ -58,21 +67,54 @@ public final class QuestDestinations {
 
 	/**
 	 * Loads the destination's ground off the server thread and hands the
-	 * spot to place the quest's find at back on it, or runs {@code lost}
-	 * when there is none to be had.
+	 * spot to place the quest's find at back on it: natural ground with
+	 * room above, inside the world border, at the destination or elsewhere
+	 * in its chunk, or else at a few places near it. Runs {@code lost}
+	 * when none of them has any, out at sea or past the border.
 	 */
 	public static void settle(final Location destination,
 		final Consumer<Location> found, final Runnable lost) {
 
-		GroundSearch.find(() -> destination, 1,
-			QuestDestinations::onTopOf, found, lost);
+		final Iterator<Location> places = Stream.concat(Stream.of(destination),
+			Stream.generate(() -> near(destination))).iterator();
+		GroundSearch.find(places::next, PLACES_TRIED,
+			QuestDestinations::groundIn, found, lost);
 	}
 
-	private static Location onTopOf(final Location column) {
-		final World world = column.getWorld();
-		final int x = column.getBlockX();
-		final int z = column.getBlockZ();
-		return new Location(world, x + 0.5,
-			world.getHighestBlockYAt(x, z) + 1.0, z + 0.5);
+	private static Location near(final Location destination) {
+		final ThreadLocalRandom rng = ThreadLocalRandom.current();
+		final double angle = rng.nextDouble(0, 2 * Math.PI);
+		final double distance = rng.nextDouble(NEARBY_MIN, NEARBY_MAX);
+		return destination.clone().add(distance * Math.cos(angle), 0,
+			distance * Math.sin(angle));
+	}
+
+	/** Ground at the place, or elsewhere in its chunk, which is loaded. */
+	private static Location groundIn(final Location place) {
+		final World world = place.getWorld();
+		final Location ground = groundAt(world, place.getBlockX(),
+			place.getBlockZ());
+		if (ground != null) {
+			return ground;
+		}
+		final int chunkX = place.getBlockX() & ~15;
+		final int chunkZ = place.getBlockZ() & ~15;
+		for (final int dx : COLUMNS_IN_CHUNK) {
+			for (final int dz : COLUMNS_IN_CHUNK) {
+				final Location other = groundAt(world, chunkX + dx, chunkZ + dz);
+				if (other != null) {
+					return other;
+				}
+			}
+		}
+		return null;
+	}
+
+	private static Location groundAt(final World world, final int x,
+		final int z) {
+
+		final Location ground = SpawnGround.findSurface(world, x, z);
+		return ground != null && world.getWorldBorder().isInside(ground)
+			? ground : null;
 	}
 }

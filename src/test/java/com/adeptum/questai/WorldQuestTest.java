@@ -351,6 +351,39 @@ class WorldQuestTest {
 		assertEquals(0, count(player, Material.FILLED_MAP));
 	}
 
+	@Test
+	void aTreasureWhoseSpotIsWaterIsBuriedOnGroundNearby() {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		world.getBlockAt(900, AsyncChunkWorldMock.GROUND_Y, 900)
+			.setType(Material.WATER);
+
+		final Quest quest =
+			takeOn(player, QuestObjective.Type.TREASURE, destination);
+
+		assertNotEquals(destination.getBlock(),
+			quest.getDestination().getBlock(), "not on the water");
+		chestAt(quest.getDestination());
+		assertEquals(Material.GRASS_BLOCK, quest.getDestination().getBlock()
+			.getRelative(0, -1, 0).getType());
+		assertTrue(quest.getDestination().distance(destination) < 32);
+	}
+
+	@Test
+	void aTreasureBeyondTheWorldBorderIsGivenUp() {
+		final Player player = server.addPlayer();
+		world.getWorldBorder().setCenter(0, 0);
+		world.getWorldBorder().setSize(200);
+		final Location destination = new Location(world, 5000, 64, 5000);
+
+		final Quest quest =
+			takeOn(player, QuestObjective.Type.TREASURE, destination);
+
+		assertFalse(isActive(player, quest));
+		assertNotEquals(Material.CHEST, destination.getBlock().getType());
+		assertEquals(0, count(player, Material.FILLED_MAP));
+	}
+
 	private void entitiesLoad(final Villager villager) {
 		server.getPluginManager().callEvent(new EntitiesLoadEvent(
 			villager.getLocation().getChunk(), List.of(villager)));

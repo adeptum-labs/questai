@@ -21,22 +21,28 @@
 package com.adeptum.questai.utility;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.Chunk;
 import org.bukkit.Material;
+import org.mockbukkit.mockbukkit.block.BlockMock;
+import org.mockbukkit.mockbukkit.world.Coordinate;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
 /**
- * A flat mock world, grass up to y 63, that loads chunks asynchronously
- * as Paper does: at once, or, once a test holds them back, only when it
- * lets them finish, so it can step in while a load is under way.
+ * A flat mock world, grass up to y 63, whose blocks tell whether they can
+ * be walked through, and that loads chunks asynchronously as Paper does:
+ * at once, or, once a test holds them back, only when it lets them
+ * finish, so it can step in while a load is under way.
  */
 public class AsyncChunkWorldMock extends WorldMock {
 
 	/** The top of the ground: whatever stands on it stands at y 64. */
 	public static final int GROUND_Y = 63;
 
+	private final Map<Coordinate, BlockMock> blocks = new HashMap<>();
 	private final List<Runnable> held = new ArrayList<>();
 	private boolean holding;
 
@@ -56,6 +62,20 @@ public class AsyncChunkWorldMock extends WorldMock {
 		final List<Runnable> loads = List.copyOf(held);
 		held.clear();
 		loads.forEach(Runnable::run);
+	}
+
+	/** Blocks that tell whether they can be walked through: when not solid. */
+	@Override
+	public BlockMock getBlockAt(final Coordinate coordinate) {
+		return blocks.computeIfAbsent(coordinate, at -> {
+			final BlockMock made = super.createBlock(at);
+			return new BlockMock(made.getType(), made.getLocation()) {
+				@Override
+				public boolean isPassable() {
+					return !getType().isSolid();
+				}
+			};
+		});
 	}
 
 	@Override

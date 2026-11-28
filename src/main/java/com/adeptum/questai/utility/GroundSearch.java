@@ -23,6 +23,8 @@ package com.adeptum.questai.utility;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import java.util.logging.Level;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 
 /**
@@ -56,12 +58,19 @@ public final class GroundSearch {
 		final Location candidate = candidates.get();
 		candidate.getWorld().getChunkAtAsync(candidate.getBlockX() >> 4,
 			candidate.getBlockZ() >> 4, true).whenComplete((chunk, failure) -> {
-				final Location spot = failure == null ? spotAt.apply(candidate)
-					: null;
-				if (spot == null) {
-					find(candidates, tries - 1, spotAt, found, none);
-				} else {
-					found.accept(spot);
+				try {
+					final Location spot = failure == null
+						? spotAt.apply(candidate) : null;
+					if (spot == null) {
+						find(candidates, tries - 1, spotAt, found, none);
+					} else {
+						found.accept(spot);
+					}
+				} catch (final RuntimeException e) {
+					// The future would swallow it, and leave the caller waiting
+					Bukkit.getLogger().log(Level.SEVERE,
+						"Could not look for ground at " + candidate, e);
+					none.run();
 				}
 			});
 	}
