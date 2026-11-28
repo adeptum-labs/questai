@@ -32,9 +32,9 @@ import org.bukkit.Material;
  * <p>Kept free of the registry-backed enchantment type in the same way the
  * mob loot tables are: gear is described as a {@link GearItem} plus levelled
  * {@link GearEnchant}s and only becomes a real stack when the forge builds
- * it. A masterwork names no vanilla item at all — the plugin's own item
- * stands behind it — so {@link #supply()} carries only the base material the
- * finished piece is skinned onto.
+ * it. A masterwork names no vanilla item at all — the toolsmith's own
+ * whetstone stands behind it, and names itself — so {@link #supply()}
+ * carries only the base material the stone is skinned onto.
  *
  * @param kind which of the three shapes this output takes
  * @param gear the gear pattern, or null unless the kind is GEAR
@@ -42,7 +42,8 @@ import org.bukkit.Material;
  * @param supply the material handed over for SUPPLY and MASTERWORK
  * @param amount how many of it
  * @param displayName the name the finished piece carries, or null for plain
- *     supplies that should keep their vanilla name
+ *     supplies that keep their vanilla name and the masterwork that brings
+ *     its own
  */
 public record CommissionOutput(Kind kind, GearItem gear,
 	Map<GearEnchant, Integer> enchants, Material supply, int amount,
@@ -64,12 +65,10 @@ public record CommissionOutput(Kind kind, GearItem gear,
 			amount, null);
 	}
 
-	/** One of the plugin's own items, skinned onto a vanilla base. */
-	public static CommissionOutput masterwork(final Material base,
-		final String name) {
-
-		return new CommissionOutput(Kind.MASTERWORK, null, Map.of(), base, 1,
-			name);
+	/** The toolsmith's whetstone, the plugin's own item. */
+	public static CommissionOutput masterwork() {
+		return new CommissionOutput(Kind.MASTERWORK, null, Map.of(),
+			CraftsmansWhetstone.MATERIAL, 1, null);
 	}
 
 	private static Map<GearEnchant, Integer> levels(final Object... pairs) {

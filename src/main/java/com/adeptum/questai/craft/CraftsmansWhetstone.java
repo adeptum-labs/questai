@@ -42,7 +42,7 @@ public final class CraftsmansWhetstone {
 	/** Above the teleport stone at 100024; below nothing yet. */
 	public static final int CMD = 100025;
 
-	private static final Material MATERIAL = Material.BRICK;
+	/* default */ static final Material MATERIAL = Material.BRICK;
 	private static final NamespacedKey KEY = Keys.of("craftsmans_whetstone");
 
 	private CraftsmansWhetstone() {
