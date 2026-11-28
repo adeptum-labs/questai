@@ -65,6 +65,11 @@ public final class VillagerProfileStore {
 		file.flush();
 	}
 
+	/**
+	 * The live profile, not a copy: read and change it on the server thread
+	 * only. The lock does not cover it once returned; it is safe because the
+	 * one async caller, naming, only ever calls {@link #register}.
+	 */
 	public synchronized VillagerProfile get(final UUID villagerId) {
 		return profiles.get(villagerId);
 	}
