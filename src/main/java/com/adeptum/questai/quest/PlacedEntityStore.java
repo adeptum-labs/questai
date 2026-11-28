@@ -140,6 +140,8 @@ public final class PlacedEntityStore {
 	 * Removes a treasure chest and its loot, but only while the block is
 	 * still the chest the quest placed: tagged with the quest's id, or, if
 	 * recorded before chests were tagged, any chest still there untagged.
+	 * Only its own half is cleared: a chest placed beside it shares one
+	 * inventory with it, which holds that chest's contents too.
 	 */
 	private static boolean removeTreasureChest(final Location loc,
 		final UUID questId) {
@@ -148,7 +150,7 @@ public final class PlacedEntityStore {
 			|| !Objects.equals(QuestTags.questIdOf(chest), questId)) {
 			return false;
 		}
-		chest.getInventory().clear();
+		chest.getBlockInventory().clear();
 		loc.getBlock().setType(Material.AIR);
 		return true;
 	}

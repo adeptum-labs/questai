@@ -69,6 +69,7 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Stream;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -76,6 +77,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Chest;
+import org.bukkit.block.DoubleChest;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -98,6 +100,7 @@ import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.MapMeta;
 import org.bukkit.map.MapView;
@@ -431,21 +434,32 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
-	 * Completes a treasure hunt as its own hunter opens the chest; the loot
-	 * stays in it, and the chest in the world, as the hunter's find.
+	 * Completes a treasure hunt as its own hunter opens the chest, alone or
+	 * as half of a double chest someone placed beside it; the loot stays in
+	 * it, and the chest in the world, as the hunter's find.
 	 */
 	@EventHandler(ignoreCancelled = true)
 	public void onTreasureOpen(InventoryOpenEvent event) {
-		if (!(event.getInventory().getHolder() instanceof Chest chest)
-			|| !(event.getPlayer() instanceof Player player)) {
+		if (!(event.getPlayer() instanceof Player player)) {
 			return;
 		}
-		final QuestProgress hunt =
-			questManager.findQuest(player, QuestTags.questIdOf(chest));
-		if (hunt != null && completeFound(player, hunt)) {
-			placedEntityStore.forget(PlacedEntityStore.Kind.CHEST,
-				hunt.getQuest().getDestination());
+		for (final Chest chest : chestsOf(event.getInventory().getHolder())) {
+			final QuestProgress hunt =
+				questManager.findQuest(player, QuestTags.questIdOf(chest));
+			if (hunt != null && completeFound(player, hunt)) {
+				placedEntityStore.forget(PlacedEntityStore.Kind.CHEST,
+					hunt.getQuest().getDestination());
+				return;
+			}
 		}
+	}
+
+	private static List<Chest> chestsOf(final InventoryHolder holder) {
+		if (holder instanceof DoubleChest both) {
+			return Stream.of(both.getLeftSide(), both.getRightSide())
+				.filter(Chest.class::isInstance).map(Chest.class::cast).toList();
+		}
+		return holder instanceof Chest chest ? List.of(chest) : List.of();
 	}
 
 	private boolean completeFound(final Player player,

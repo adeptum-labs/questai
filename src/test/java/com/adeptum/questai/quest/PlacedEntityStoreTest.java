@@ -29,9 +29,16 @@ import java.util.UUID;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.Chest;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Villager;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -146,6 +153,39 @@ class PlacedEntityStoreTest {
 		final YamlConfiguration saved = YamlConfiguration.loadConfiguration(file);
 		assertTrue(saved.getList("chests").isEmpty());
 		assertTrue(saved.getList("hidden-npcs").isEmpty());
+	}
+
+	/** One placed beside it shares its inventory: that half's loot stays. */
+	@Test
+	void removingAChestClearsOnlyItsOwnHalfOfADoubleChest() {
+		final PlacedEntityStore store = new PlacedEntityStore(plugin);
+		final UUID questId = UUID.randomUUID();
+		final Location loc = new Location(world, 100.5, 64, 200.5);
+		final Inventory own = mock(Inventory.class);
+		final Inventory shared = mock(Inventory.class);
+		final Chest chest = questChest(questId, own, shared);
+		final Block block = mock(Block.class);
+		when(block.getState()).thenReturn(chest);
+		when(world.getBlockAt(loc)).thenReturn(block);
+
+		store.removeChest(loc, questId);
+
+		verify(own).clear();
+		verify(shared, never()).clear();
+		verify(block).setType(Material.AIR);
+	}
+
+	private static Chest questChest(final UUID questId, final Inventory own,
+		final Inventory shared) {
+
+		final PersistentDataContainer data = mock(PersistentDataContainer.class);
+		when(data.get(any(NamespacedKey.class), eq(PersistentDataType.STRING)))
+			.thenReturn(questId.toString());
+		final Chest chest = mock(Chest.class);
+		when(chest.getPersistentDataContainer()).thenReturn(data);
+		when(chest.getBlockInventory()).thenReturn(own);
+		when(chest.getInventory()).thenReturn(shared);
+		return chest;
 	}
 
 	private List<?> savedHiddenNpcs(final PlacedEntityStore store) {

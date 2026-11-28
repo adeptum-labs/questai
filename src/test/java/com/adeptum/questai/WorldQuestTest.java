@@ -45,14 +45,18 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Chest;
+import org.bukkit.block.DoubleChest;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -452,6 +456,35 @@ class WorldQuestTest {
 
 		assertFalse(isActive(player, quest));
 		assertFalse(chestAt(destination).getInventory().isEmpty());
+	}
+
+	@Test
+	void openingTheTreasureAsHalfOfADoubleChestCompletesTheQuest() {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		final Quest quest = takeOn(player, QuestObjective.Type.TREASURE,
+			destination);
+		final Location beside = destination.clone().add(1, 0, 0);
+		beside.getBlock().setType(Material.CHEST);
+
+		openDoubleChest(player, chestAt(beside), chestAt(destination));
+
+		assertFalse(isActive(player, quest));
+	}
+
+	/** The mock server joins no chests: the server's double chest stands in. */
+	private void openDoubleChest(final Player player, final Chest left,
+		final Chest right) {
+
+		final DoubleChest both = mock(DoubleChest.class);
+		when(both.getLeftSide()).thenReturn(left);
+		when(both.getRightSide()).thenReturn(right);
+		final Inventory inventory = mock(Inventory.class);
+		when(inventory.getHolder()).thenReturn(both);
+		final InventoryView view = mock(InventoryView.class);
+		when(view.getTopInventory()).thenReturn(inventory);
+		when(view.getPlayer()).thenReturn(player);
+		server.getPluginManager().callEvent(new InventoryOpenEvent(view));
 	}
 
 	@Test
