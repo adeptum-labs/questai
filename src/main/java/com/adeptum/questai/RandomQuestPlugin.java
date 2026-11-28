@@ -180,6 +180,9 @@ public class RandomQuestPlugin implements SubPlugin {
 		final Logger logger = plugin.getLogger();
 		logger.info("[RandomQuestPlugin] onEnable() start");
 
+		// Before the sweep: the chunks it loads bring entities to admit
+		this.questManager = new QuestManager(plugin);
+		questManager.setQuestCleanup(this::cleanupQuestEntities);
 		this.placedEntityStore = new PlacedEntityStore(plugin);
 		final int swept = placedEntityStore.sweepOrphans();
 		if (swept > 0) {
@@ -187,8 +190,6 @@ public class RandomQuestPlugin implements SubPlugin {
 				+ " orphaned quest block(s)/entity(ies) from previous session.");
 		}
 
-		this.questManager = new QuestManager(plugin);
-		questManager.setQuestCleanup(this::cleanupQuestEntities);
 		conversationManager.setQuestManager(questManager);
 		conversationManager.setQuestAcceptHandler(this::onQuestAccepted);
 
