@@ -96,7 +96,7 @@ public class WanderingPeasantPlugin implements SubPlugin {
 		plugin.getLogger().info("[WanderingPeasantPlugin] Disabled.");
 	}
 	private void trySpawnPeasant(Player player) {
-		if (Math.random() > SPAWN_CHANCE) {
+		if (ThreadLocalRandom.current().nextDouble() > SPAWN_CHANCE) {
 			return;
 		}
 		summonPeasant(player);
@@ -203,7 +203,8 @@ public class WanderingPeasantPlugin implements SubPlugin {
 		final Player player = event.getPlayer();
 		final UUID traderId = clicked.getUniqueId();
 		final String name = peasantNames.getOrDefault(traderId, "Wandering Peasant");
-		final boolean questAvailable = Math.random() <= QUEST_CHANCE;
+		final boolean questAvailable =
+			ThreadLocalRandom.current().nextDouble() <= QUEST_CHANCE;
 
 		conversationManager.startConversation(player, traderId,
 			name, "wandering traveler", questAvailable, false, null);

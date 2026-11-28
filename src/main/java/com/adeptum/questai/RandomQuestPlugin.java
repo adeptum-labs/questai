@@ -523,7 +523,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		final double chance = RelicEffects.questOfferChance(RelicItems.holds(
 			player.getInventory().getContents(), QuestRelic.WHISPERING_LOCKET))
 			* offerScaleFor(villager, player);
-		return Math.random() <= chance;
+		return ThreadLocalRandom.current().nextDouble() <= chance;
 	}
 
 	private double offerScaleFor(final Villager villager, final Player player) {
