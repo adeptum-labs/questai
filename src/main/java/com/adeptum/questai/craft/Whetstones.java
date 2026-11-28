@@ -21,13 +21,13 @@
 package com.adeptum.questai.craft;
 
 import com.adeptum.questai.SubPlugin;
+import com.adeptum.questai.utility.ItemUse;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.block.Action;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -43,11 +43,10 @@ import org.bukkit.inventory.meta.ItemMeta;
  */
 public class Whetstones implements SubPlugin {
 
-	@EventHandler
+	/** Runs after a plugin guarding land has had its say on the click. */
+	@EventHandler(priority = EventPriority.HIGH)
 	public void onPlayerInteract(final PlayerInteractEvent event) {
-		if (event.getAction() != Action.RIGHT_CLICK_AIR
-			&& event.getAction() != Action.RIGHT_CLICK_BLOCK
-			|| event.getHand() != EquipmentSlot.HAND) {
+		if (!ItemUse.ofMainHand(event)) {
 			return;
 		}
 		if (CraftsmansWhetstone.isWhetstone(event.getItem())) {

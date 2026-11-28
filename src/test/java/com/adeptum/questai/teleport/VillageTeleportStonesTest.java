@@ -184,6 +184,21 @@ class VillageTeleportStonesTest {
 		assertEquals(0, player.getLocation().getBlockX(), "ready to use again");
 	}
 
+	/** A plugin guarding the land the player stands on said no. */
+	@Test
+	void aStoneUseAnotherPluginRefusedTakesNoOneAnywhere() {
+		final PlayerMock player = server.addPlayer();
+		player.teleport(at(900, 900));
+		final PlayerInteractEvent refused = new PlayerInteractEvent(player,
+			Action.RIGHT_CLICK_AIR, homeStone(), null, BlockFace.SELF,
+			EquipmentSlot.HAND);
+		refused.setCancelled(true);
+
+		stones.onPlayerInteract(refused);
+
+		assertEquals(900, player.getLocation().getBlockX());
+	}
+
 	@Test
 	void aLoadThatThrowsLeavesTheStoneFreeToTryAgain() {
 		final PlayerMock player = server.addPlayer();

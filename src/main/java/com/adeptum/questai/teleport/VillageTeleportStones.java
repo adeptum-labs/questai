@@ -23,6 +23,7 @@ package com.adeptum.questai.teleport;
 import com.adeptum.questai.SubPlugin;
 import com.adeptum.questai.utility.Cooldowns;
 import com.adeptum.questai.utility.Inventories;
+import com.adeptum.questai.utility.ItemUse;
 import com.adeptum.questai.utility.SpawnGround;
 import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageRegistry;
@@ -41,11 +42,9 @@ import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
-import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -209,11 +208,10 @@ public class VillageTeleportStones implements SubPlugin {
 			Sound.BLOCK_BEACON_ACTIVATE, 1.0f, 1.2f);
 	}
 
-	@EventHandler
+	/** Runs after a plugin guarding land has had its say on the click. */
+	@EventHandler(priority = EventPriority.HIGH)
 	public void onPlayerInteract(final PlayerInteractEvent event) {
-		if (event.getAction() != Action.RIGHT_CLICK_AIR
-			&& event.getAction() != Action.RIGHT_CLICK_BLOCK
-			|| event.getHand() != EquipmentSlot.HAND) {
+		if (!ItemUse.ofMainHand(event)) {
 			return;
 		}
 
