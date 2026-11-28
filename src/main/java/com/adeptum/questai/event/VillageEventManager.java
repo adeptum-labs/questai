@@ -260,11 +260,9 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 
 	private void markVillagerLoss(final Villager villager) {
 		final Location loc = villager.getLocation();
-		final double radius = VillageEvents.EVENT_RADIUS;
 		for (final RaidState raid : raids.values()) {
-			if (raid.getCenter().worldId().equals(villager.getWorld().getUID())
-				&& raid.getCenter().distanceSquaredXz(loc.getX(), loc.getZ())
-					<= radius * radius) {
+			if (raid.getCenter().withinXz(loc.getWorld().getUID(), loc.getX(),
+				loc.getZ(), VillageEvents.EVENT_RADIUS)) {
 				raid.onVillagerLost();
 			}
 		}
