@@ -72,6 +72,11 @@ public final class YamlFile {
 	 * enough that a crash loses no more than that second.
 	 */
 	public static final long FLUSH_DELAY_TICKS = 20L;
+	/**
+	 * A minute: the longest a save that keeps failing, on a full or
+	 * read-only disk, waits before it renders the store and tries again.
+	 */
+	/* default */ static final long MAX_RETRY_DELAY_TICKS = 60 * 20L;
 
 	private final JavaPlugin plugin;
 	private final File file;
@@ -84,6 +89,8 @@ public final class YamlFile {
 	private final AtomicBoolean dirty = new AtomicBoolean();
 	private final AtomicBoolean scheduled = new AtomicBoolean();
 	private final AtomicLong generation = new AtomicLong();
+	/** Ticks a change waits for its write: doubled by each failed save. */
+	private final AtomicLong delay = new AtomicLong(FLUSH_DELAY_TICKS);
 	/** The last snapshot given to an async write. */
 	private final AtomicReference<Snapshot> handedOff = new AtomicReference<>();
 	private final Object writeLock = new Object();
@@ -267,7 +274,7 @@ public final class YamlFile {
 					plugin.getServer().getScheduler()
 						.runTaskAsynchronously(plugin, () -> write(snapshot));
 				}
-			}, FLUSH_DELAY_TICKS);
+			}, delay.get());
 		} catch (final IllegalPluginAccessException e) {
 			// Disabled since the check above, from another thread: the
 			// shutdown flush writes the change unless it already ran
@@ -359,12 +366,27 @@ public final class YamlFile {
 			writeFully(temp, snapshot.text());
 			moveOver(temp, target);
 			written = snapshot.generation();
+			if (delay.getAndSet(FLUSH_DELAY_TICKS) != FLUSH_DELAY_TICKS) {
+				plugin.getLogger().info("Saved " + file.getName() + " again");
+			}
 		} catch (final IOException e) {
-			plugin.getLogger().log(Level.SEVERE,
-				"Could not save " + file.getName(), e);
+			failed(e);
 			// Retried a delay later, or by the shutdown flush once stopping
 			markDirty();
 			deleteQuietly(temp);
+		}
+	}
+
+	/** Traces the first failure of a streak; the rest only lengthen it. */
+	private void failed(final IOException e) {
+		final long failedDelay = delay.getAndUpdate(
+			current -> Math.min(2 * current, MAX_RETRY_DELAY_TICKS));
+		if (failedDelay == FLUSH_DELAY_TICKS) {
+			plugin.getLogger().log(Level.SEVERE, "Could not save "
+				+ file.getName() + "; trying again until it saves", e);
+		} else {
+			plugin.getLogger().fine("Still could not save " + file.getName()
+				+ ": " + e);
 		}
 	}
 

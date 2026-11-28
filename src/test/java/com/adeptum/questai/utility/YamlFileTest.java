@@ -45,6 +45,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import org.bukkit.Server;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -247,8 +249,55 @@ class YamlFileTest {
 		whileReadOnly(this::letTheFlushRun);
 		assertFalse(onDisk().exists());
 
-		letTheFlushRun();
+		scheduler.tick(2 * YamlFile.FLUSH_DELAY_TICKS);
+		scheduler.runBackground();
 		assertEquals(2, reread().getInt("rows.a"));
+	}
+
+	@Test
+	void aSaveThatKeepsFailingBacksOffToAMinuteAndTracesOnce()
+		throws Throwable {
+
+		final List<LogRecord> logged = new ArrayList<>();
+		plugin.getLogger().addHandler(new Handler() {
+			@Override
+			public void publish(final LogRecord record) {
+				logged.add(record);
+			}
+
+			@Override
+			public void flush() {
+			}
+
+			@Override
+			public void close() {
+			}
+		});
+		final YamlFile file = file();
+		rows.put("a", 1);
+		file.markDirty();
+
+		whileReadOnly(() -> {
+			letTheFlushRun();
+			scheduler.tick(2 * YamlFile.FLUSH_DELAY_TICKS - 1);
+			scheduler.runBackground();
+			assertEquals(1, writes.get(), "the first retry waits twice as long");
+			for (int failures = 2; failures <= 8; failures++) {
+				scheduler.tick(YamlFile.MAX_RETRY_DELAY_TICKS);
+				scheduler.runBackground();
+				assertEquals(failures, writes.get());
+			}
+		});
+		assertEquals(1, logged.stream()
+			.filter(record -> record.getThrown() != null).count());
+
+		scheduler.tick(YamlFile.MAX_RETRY_DELAY_TICKS);
+		scheduler.runBackground();
+		assertEquals(1, reread().getInt("rows.a"));
+		rows.put("a", 2);
+		file.markDirty();
+		letTheFlushRun();
+		assertEquals(2, reread().getInt("rows.a"), "saved without the wait");
 	}
 
 	/** Runs the action while nothing can be created in the folder. */
