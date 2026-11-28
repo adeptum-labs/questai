@@ -427,15 +427,19 @@ public final class VillagerProfileStore {
 	}
 
 	/**
-	 * Stores one piece of hearsay, ignoring duplicates of the same deed and
-	 * gossip about the villager's own doings. Does not save; callers batch.
+	 * Stores one piece of hearsay, ignoring duplicates of the same deed,
+	 * gossip about the villager's own doings, and deeds older than the
+	 * retention window, which would only be forgotten again next round.
+	 * Does not save; callers batch.
 	 *
 	 * @return true when the hearsay was stored
 	 */
 	/* default */ synchronized boolean addHearsay(final UUID villagerId,
 		final UUID playerId, final HearsayEvent hearsay) {
 
-		if (hearsay.sourceName().equals(getName(villagerId))) {
+		final long cutoff = System.currentTimeMillis() - PLAYER_MEMORY_TTL_MILLIS;
+		if (hearsay.at() < cutoff
+			|| hearsay.sourceName().equals(getName(villagerId))) {
 			return false;
 		}
 		final PlayerMemory memory = memoryOf(villagerId, playerId);

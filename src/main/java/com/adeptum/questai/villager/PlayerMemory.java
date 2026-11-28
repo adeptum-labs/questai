@@ -38,7 +38,8 @@ public class PlayerMemory {
 
 	/**
 	 * Forgets what is older than the cutoff: everything first-hand once the
-	 * player has not been seen since, and each piece of hearsay heard before.
+	 * player has not been seen since, and each piece of hearsay whose deed
+	 * was done before it.
 	 *
 	 * @return true when anything was forgotten
 	 */

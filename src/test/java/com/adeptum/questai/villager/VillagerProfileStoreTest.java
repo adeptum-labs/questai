@@ -377,6 +377,21 @@ class VillagerProfileStoreTest {
 		assertEquals("Quest 5", stored.get(3).questTitle());
 	}
 
+	/** A deed past the retention window would be forgotten next round. */
+	@Test
+	void hearsayOfADeedAlreadyForgottenIsIgnored() {
+		final UUID villagerId = UUID.randomUUID();
+		final UUID playerId = UUID.randomUUID();
+		final VillagerProfileStore store = new VillagerProfileStore(plugin);
+		store.register(villagerId, persona("Goran Dusk"), "CLERIC");
+
+		assertFalse(store.addHearsay(villagerId, playerId,
+			new HearsayEvent(MemoryEvent.Type.QUEST_COMPLETED, "Old News",
+				"Edric Stone",
+				System.currentTimeMillis() - 40L * 24 * 60 * 60 * 1000)));
+		assertTrue(store.get(villagerId).getPlayers().isEmpty());
+	}
+
 	@Test
 	void duplicateHearsayIsIgnored() {
 		final UUID villagerId = UUID.randomUUID();
