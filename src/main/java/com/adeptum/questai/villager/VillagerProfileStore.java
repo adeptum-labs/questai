@@ -117,6 +117,21 @@ public final class VillagerProfileStore {
 	}
 
 	/**
+	 * Notes what a profiled villager now works as, saving only on a change:
+	 * the persona prompt and delivery lines name it, yet a villager is
+	 * usually named before it takes up its first job.
+	 */
+	public synchronized void updateProfession(final UUID villagerId,
+		final String profession) {
+
+		final VillagerProfile profile = profiles.get(villagerId);
+		if (profile != null && !profession.equals(profile.getProfession())) {
+			profile.setProfession(profession);
+			file.markDirty();
+		}
+	}
+
+	/**
 	 * Forgets a villager that has died, and every other villager's tie to
 	 * it, so no one speaks of a kin or rival that is no longer there.
 	 */

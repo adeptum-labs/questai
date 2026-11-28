@@ -134,6 +134,19 @@ class VillagerProfileStoreTest {
 	}
 
 	@Test
+	void aNewProfessionIsSavedWithTheProfile() {
+		final UUID villagerId = UUID.randomUUID();
+		final VillagerProfileStore store = new VillagerProfileStore(plugin);
+		store.register(villagerId, persona("Edric Stone"), "NONE");
+
+		store.updateProfession(villagerId, "FARMER");
+		store.flush();
+
+		assertEquals("FARMER", new VillagerProfileStore(plugin).get(villagerId)
+			.getProfession());
+	}
+
+	@Test
 	void recordConversationIncrementsCountAndLastSeen() {
 		final UUID villagerId = UUID.randomUUID();
 		final UUID playerId = UUID.randomUUID();

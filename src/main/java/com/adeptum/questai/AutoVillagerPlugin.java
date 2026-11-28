@@ -166,15 +166,17 @@ public class AutoVillagerPlugin implements SubPlugin, VillageScanner {
 			int y = world.getHighestBlockYAt(spawnLoc) + 1;
 			spawnLoc.setY(y);
 
-			Villager villager = (Villager) world.spawnEntity(spawnLoc, EntityType.VILLAGER);
-
 			String mood = EnumUtil.random(MOODS);
 			Villager.Profession prof = EnumUtil.random(PROFESSIONS);
 
-			villager.setPersistent(true);
-			villager.setProfession(prof);
-			villager.customName(Component.text("§a[" + mood + " " + prof.name() + "]"));
-			villager.setCustomNameVisible(true);
+			// Set up before the spawn event, so naming sees the profession
+			world.spawn(spawnLoc, Villager.class, villager -> {
+				villager.setPersistent(true);
+				villager.setProfession(prof);
+				villager.customName(
+					Component.text("§a[" + mood + " " + prof.name() + "]"));
+				villager.setCustomNameVisible(true);
+			});
 		}
 	}
 

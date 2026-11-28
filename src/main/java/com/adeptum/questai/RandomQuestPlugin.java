@@ -82,6 +82,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.event.entity.VillagerCareerChangeEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
@@ -1016,6 +1017,12 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 	}
 
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onVillagerCareerChange(VillagerCareerChangeEvent event) {
+		profileStore.updateProfession(event.getEntity().getUniqueId(),
+			event.getProfession().name());
+	}
+
 	/**
 	 * Names, and sights, the villagers of a chunk: a chunk's entities load
 	 * apart from it, often after its load event, which then sees none.
@@ -1042,8 +1049,11 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 	}
 
+	/** Notes where a profiled villager stands and what it works as. */
 	private void sight(final Villager villager) {
 		profileStore.updateLocation(villager.getUniqueId(),
 			villager.getLocation());
+		profileStore.updateProfession(villager.getUniqueId(),
+			villager.getProfession().name());
 	}
 }

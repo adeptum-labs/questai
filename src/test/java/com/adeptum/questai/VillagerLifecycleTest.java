@@ -45,6 +45,7 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.event.entity.VillagerCareerChangeEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.junit.jupiter.api.AfterEach;
@@ -258,6 +259,31 @@ class VillagerLifecycleTest {
 			villager.getLocation().getChunk(), List.of(villager)));
 
 		assertJustSeen(villager);
+	}
+
+	@Test
+	void aVillagerTakingUpACareerIsRememberedInIt() {
+		final Villager villager = namedVillager(at(0, 0));
+
+		server.getPluginManager().callEvent(new VillagerCareerChangeEvent(
+			villager, Villager.Profession.FARMER,
+			VillagerCareerChangeEvent.ChangeReason.EMPLOYED));
+
+		assertEquals("FARMER",
+			profiles.get(villager.getUniqueId()).getProfession());
+	}
+
+	/** Clicks sight a villager too, before it is spoken to. */
+	@Test
+	void aSightingCatchesUpWithAChangedProfession() {
+		final Villager villager = namedVillager(at(0, 0));
+		villager.setProfession(Villager.Profession.LIBRARIAN);
+
+		server.getPluginManager().callEvent(new EntitiesLoadEvent(
+			villager.getLocation().getChunk(), List.of(villager)));
+
+		assertEquals("LIBRARIAN",
+			profiles.get(villager.getUniqueId()).getProfession());
 	}
 
 	@Test
