@@ -137,10 +137,12 @@ public class RandomQuestPlugin implements SubPlugin {
 	/**
 	 * Villagers asked or waiting to be named. Like the queue and the count,
 	 * server thread only, as every trigger (the enable sweep, spawns and
-	 * entity loads) and every model reply runs there: no lock needed.
+	 * entity loads) and every model reply runs there: no lock needed. Both
+	 * hold ids: a chunk loaded again brings each villager back as a new
+	 * entity, which is looked up when its turn or its name comes.
 	 */
 	private final Set<UUID> naming = new HashSet<>();
-	private final Queue<Villager> waitingForName = new ArrayDeque<>();
+	private final Queue<UUID> waitingForName = new ArrayDeque<>();
 	private int namingRequests;
 
 	public RandomQuestPlugin(JavaPlugin plugin, ConversationManager conversationManager,
@@ -777,24 +779,28 @@ public class RandomQuestPlugin implements SubPlugin {
 		if (namingRequests < MAX_NAMING_REQUESTS) {
 			askForName(villager);
 		} else {
-			waitingForName.add(villager);
+			waitingForName.add(villager.getUniqueId());
 		}
 	}
 
-	/** A failed call names the villager too, so it is not asked again. */
+	/**
+	 * A failed call names the villager too, so it is not asked again. One
+	 * gone by the time its name comes is left to be named when it next
+	 * loads.
+	 */
 	private void askForName(Villager villager) {
 		final UUID villagerId = villager.getUniqueId();
-		final String profession = villager.getProfession().name();
 		namingRequests++;
-		AiChat.askAsync(plugin, chatClient,
-			VillagerPersona.prompt(villagerId, profession), "Villager", reply -> {
+		AiChat.askAsync(plugin, chatClient, VillagerPersona.prompt(villagerId,
+			villager.getProfession().name()), "Villager", reply -> {
 				try {
-					final String uniqueName = profileStore.register(villagerId,
-						VillagerPersona.parse(reply), profession);
-					villager.setCustomName("§a" + uniqueName);
-					villager.setCustomNameVisible(true);
-					if (villager.isValid()) {
-						sight(villager);
+					if (Bukkit.getEntity(villagerId) instanceof Villager named) {
+						final String uniqueName = profileStore.register(villagerId,
+							VillagerPersona.parse(reply),
+							named.getProfession().name());
+						named.setCustomName("§a" + uniqueName);
+						named.setCustomNameVisible(true);
+						sight(named);
 					}
 				} finally {
 					namingRequests--;
@@ -807,11 +813,11 @@ public class RandomQuestPlugin implements SubPlugin {
 	/** One gone meanwhile is left to be named when it next loads. */
 	private void askForNextName() {
 		while (namingRequests < MAX_NAMING_REQUESTS && !waitingForName.isEmpty()) {
-			final Villager next = waitingForName.poll();
-			if (next.isValid()) {
-				askForName(next);
+			final UUID next = waitingForName.poll();
+			if (Bukkit.getEntity(next) instanceof Villager villager) {
+				askForName(villager);
 			} else {
-				naming.remove(next.getUniqueId());
+				naming.remove(next);
 			}
 		}
 	}

@@ -211,6 +211,54 @@ class VillagerLifecycleTest {
 		assertEquals(2, mostAtOnce);
 	}
 
+	/** Unloads the villager and loads it back, as a new entity. */
+	private Villager reloaded(final Villager villager) {
+		villager.remove();
+		final VillagerMock copy =
+			new VillagerMock(server, villager.getUniqueId());
+		copy.setLocation(villager.getLocation());
+		world.addEntity(copy);
+		server.getPluginManager().callEvent(new EntitiesLoadEvent(
+			copy.getLocation().getChunk(), List.of(copy)));
+		return copy;
+	}
+
+	@Test
+	void aVillagerReloadedWhileWaitingForItsNameIsNamed() {
+		world.spawn(at(0, 0), Villager.class);
+		world.spawn(at(2, 0), Villager.class);
+		final Villager waiting = world.spawn(at(4, 0), Villager.class);
+
+		final Villager loadedAgain = reloaded(waiting);
+		tickUntil(() -> profiles.hasProfile(waiting.getUniqueId()));
+
+		assertEquals("§a" + profiles.getName(waiting.getUniqueId()),
+			loadedAgain.getCustomName());
+	}
+
+	@Test
+	void aVillagerReloadedWhileItsNameIsComingTakesIt() {
+		final Villager villager = world.spawn(at(0, 0), Villager.class);
+		tickUntil(() -> asked.get() == 1);
+
+		final Villager loadedAgain = reloaded(villager);
+		tickUntil(() -> profiles.hasProfile(villager.getUniqueId()));
+
+		assertEquals("§aEdric Stone", loadedAgain.getCustomName());
+		assertEquals(1, asked.get());
+	}
+
+	@Test
+	void aVillagerGoneWhileItsNameIsComingIsNotRegistered() {
+		final Villager villager = world.spawn(at(0, 0), Villager.class);
+		tickUntil(() -> asked.get() == 1);
+
+		villager.remove();
+		settle();
+
+		assertFalse(profiles.hasProfile(villager.getUniqueId()));
+	}
+
 	@Test
 	void aVillagerNeverNamedIsNamedWhenItsEntitiesLoad() {
 		HandlerList.unregisterAll(plugin);
