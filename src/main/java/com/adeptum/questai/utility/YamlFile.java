@@ -288,13 +288,20 @@ public final class YamlFile {
 	 * Writes any pending change now, on the calling server thread; for
 	 * shutdown, so nothing is lost on stop. A snapshot already handed off is
 	 * written here too unless it has landed: the scheduler drops async tasks
-	 * that have not started when the plugin is disabled.
+	 * that have not started when the plugin is disabled, and even when the
+	 * writer throws on the pending change.
 	 */
 	public void flush() {
-		final Snapshot latest = snapshot();
-		final Snapshot snapshot = latest != null ? latest : handedOff.get();
-		if (snapshot != null) {
-			write(snapshot);
+		Snapshot snapshot = handedOff.get();
+		try {
+			final Snapshot latest = snapshot();
+			if (latest != null) {
+				snapshot = latest;
+			}
+		} finally {
+			if (snapshot != null) {
+				write(snapshot);
+			}
 		}
 	}
 
