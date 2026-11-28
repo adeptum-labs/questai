@@ -119,11 +119,12 @@ class PlacedEntityStoreTest {
 	}
 
 	@Test
-	void aMalformedEntryIsKeptThroughASave() throws Exception {
+	void aMalformedEntryIsDroppedWithTheStartupSweep() throws Exception {
 		final File file = new File(dataFolder, "placed-entities.yml");
 		Files.writeString(file.toPath(), "chests:\n- world: nonsense\n"
 			+ "  x: 1\n  y: 2\n  z: 3\n");
 		final PlacedEntityStore store = new PlacedEntityStore(plugin);
+		store.sweepOrphans();
 
 		store.record(PlacedEntityStore.Kind.CHEST,
 			new Location(world, 100.5, 64, 200.5));
@@ -131,8 +132,9 @@ class PlacedEntityStoreTest {
 
 		final List<?> chests =
 			YamlConfiguration.loadConfiguration(file).getList("chests");
-		assertEquals(2, chests.size());
-		assertEquals("nonsense", ((Map<?, ?>) chests.get(1)).get("world"));
+		assertEquals(1, chests.size());
+		assertEquals(world.getUID().toString(),
+			((Map<?, ?>) chests.get(0)).get("world"));
 	}
 
 	@Test

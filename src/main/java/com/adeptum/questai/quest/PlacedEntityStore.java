@@ -26,6 +26,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -46,8 +48,10 @@ public final class PlacedEntityStore {
 
 	private static final String CHESTS = "chests";
 	private static final String HIDDEN_NPCS = "hidden-npcs";
+	private static final String FILE_NAME = "placed-entities.yml";
 
 	private final YamlFile file;
+	private final Logger logger;
 	private final List<Entry> entries = new ArrayList<>();
 
 	public enum Kind { CHEST, HIDDEN_NPC }
@@ -60,12 +64,30 @@ public final class PlacedEntityStore {
 		}
 	}
 
+	/**
+	 * An entry too damaged to read cannot be found to be removed, so it is
+	 * dropped rather than carried, and warned about, at every start.
+	 */
 	public PlacedEntityStore(final JavaPlugin plugin) {
-		this.file = new YamlFile(plugin, "placed-entities.yml", this::writeTo);
+		this.file = new YamlFile(plugin, FILE_NAME, this::writeTo);
+		this.logger = plugin.getLogger();
 		final YamlConfiguration cfg = file.load();
-		file.readItems(cfg, CHESTS, item -> entries.add(entry(Kind.CHEST, item)));
-		file.readItems(cfg, HIDDEN_NPCS,
-			item -> entries.add(entry(Kind.HIDDEN_NPC, item)));
+		read(cfg, CHESTS, Kind.CHEST);
+		read(cfg, HIDDEN_NPCS, Kind.HIDDEN_NPC);
+	}
+
+	private void read(final YamlConfiguration cfg, final String path,
+		final Kind kind) {
+
+		for (final Object item : cfg.getList(path, List.of())) {
+			try {
+				entries.add(entry(kind, (Map<?, ?>) item));
+			} catch (final RuntimeException e) {
+				logger.log(Level.WARNING, "Dropping malformed " + path
+					+ " entry " + item + " in " + FILE_NAME, e);
+				file.markDirty();
+			}
+		}
 	}
 
 	/** Writes any change still waiting for its save; for shutdown. */
@@ -101,12 +123,8 @@ public final class PlacedEntityStore {
 	/**
 	 * Removes every persisted chest/hidden NPC from the world. Typically run
 	 * once at onEnable before the player can interact with orphan leftovers.
-	 * An entry too damaged to read cannot be found to be removed, and is
-	 * dropped rather than carried, and warned about, at every start.
 	 */
 	public int sweepOrphans() {
-		file.forget(CHESTS);
-		file.forget(HIDDEN_NPCS);
 		if (entries.isEmpty()) {
 			return 0;
 		}
