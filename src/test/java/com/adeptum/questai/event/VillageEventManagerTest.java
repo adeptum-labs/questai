@@ -20,6 +20,7 @@
 
 package com.adeptum.questai.event;
 
+import com.adeptum.questai.reputation.Reputation;
 import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.villager.StoredLocation;
 import com.adeptum.questai.villager.VillagerProfileStore;
@@ -91,7 +92,18 @@ class VillageEventManagerTest {
 	}
 
 	@Test
-	void aRaiderCarriedOffWithItsChunkEndsTheRaidWithoutBlame() {
+	void aRaiderCarriedOffWithItsChunkLeavesTheRaidToItsDefenders() {
+		raiderGone(EntityRemoveEvent.Cause.UNLOAD);
+
+		assertTrue(raids.isEmpty());
+		verify(standings).change(eq(defender), any(Location.class),
+			eq(Reputation.RAID_DEFENDED));
+	}
+
+	@Test
+	void aRaidEndingWithNoDefenderNearIsCalledOffWithoutBlame() {
+		defender.teleport(new Location(world, 500, 64, 500));
+
 		raiderGone(EntityRemoveEvent.Cause.UNLOAD);
 
 		assertTrue(raids.isEmpty());

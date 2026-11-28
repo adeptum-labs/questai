@@ -42,17 +42,17 @@ class RaidStateTest {
 		final UUID second = UUID.randomUUID();
 		final RaidState raid = raid(Set.of(first, second));
 
-		assertEquals(RaidState.Outcome.ONGOING, raid.check(1000L));
+		assertEquals(RaidState.Outcome.ONGOING, raid.check(1000L, true));
 		assertTrue(raid.onRaiderDeath(first));
 		assertTrue(raid.onRaiderDeath(second));
-		assertEquals(RaidState.Outcome.DEFENDED, raid.check(1000L));
+		assertEquals(RaidState.Outcome.DEFENDED, raid.check(1000L, true));
 	}
 
 	@Test
 	void expiryFailsTheRaid() {
 		final RaidState raid = raid(Set.of(UUID.randomUUID()));
 
-		assertEquals(RaidState.Outcome.FAILED, raid.check(DEADLINE + 1));
+		assertEquals(RaidState.Outcome.FAILED, raid.check(DEADLINE + 1, true));
 	}
 
 	@Test
@@ -61,32 +61,42 @@ class RaidStateTest {
 		final RaidState raid = raid(Set.of(raider));
 
 		raid.onRaiderVanished(raider);
-		assertEquals(RaidState.Outcome.FAILED, raid.check(1000L));
+		assertEquals(RaidState.Outcome.FAILED, raid.check(1000L, true));
 	}
 
-	/** It went with the players who left, so no one saw it fall or flee. */
 	@Test
-	void aRaiderCarriedOffByItsChunkCallsTheRaidOff() {
+	void aRaiderCarriedOffByItsChunkLeavesTheRaidToItsDefenders() {
 		final UUID carried = UUID.randomUUID();
 		final UUID slain = UUID.randomUUID();
 		final RaidState raid = raid(Set.of(carried, slain));
 
 		raid.onRaiderUnloaded(carried);
-		assertEquals(RaidState.Outcome.ONGOING, raid.check(1000L));
+		assertEquals(RaidState.Outcome.ONGOING, raid.check(1000L, true));
 		raid.onRaiderDeath(slain);
 
-		assertEquals(RaidState.Outcome.CALLED_OFF, raid.check(1000L));
+		assertEquals(RaidState.Outcome.DEFENDED, raid.check(1000L, true));
+	}
+
+	/** It went with the players who left, so no one saw it won or lost. */
+	@Test
+	void aRaidEndingWithNoDefenderNearIsCalledOff() {
+		final UUID carried = UUID.randomUUID();
+		final RaidState raid = raid(Set.of(carried));
+
+		raid.onRaiderUnloaded(carried);
+
+		assertEquals(RaidState.Outcome.CALLED_OFF, raid.check(1000L, false));
 	}
 
 	@Test
-	void aVillagerLostStillFailsARaidCalledOff() {
+	void aVillagerLostFailsTheRaidThoughItsRaiderUnloaded() {
 		final UUID raider = UUID.randomUUID();
 		final RaidState raid = raid(Set.of(raider));
 
 		raid.onVillagerLost();
 		raid.onRaiderUnloaded(raider);
 
-		assertEquals(RaidState.Outcome.FAILED, raid.check(1000L));
+		assertEquals(RaidState.Outcome.FAILED, raid.check(1000L, true));
 	}
 
 	@Test
@@ -96,7 +106,7 @@ class RaidStateTest {
 
 		raid.onVillagerLost();
 		raid.onRaiderDeath(raider);
-		assertEquals(RaidState.Outcome.FAILED, raid.check(1000L));
+		assertEquals(RaidState.Outcome.FAILED, raid.check(1000L, true));
 	}
 
 	@Test
@@ -104,7 +114,7 @@ class RaidStateTest {
 		final RaidState raid = raid(Set.of(UUID.randomUUID()));
 
 		assertFalse(raid.onRaiderDeath(UUID.randomUUID()));
-		assertEquals(RaidState.Outcome.ONGOING, raid.check(1000L));
+		assertEquals(RaidState.Outcome.ONGOING, raid.check(1000L, true));
 	}
 
 	@Test
@@ -116,6 +126,6 @@ class RaidStateTest {
 		raid.onRaiderDeath(raider);
 
 		assertEquals(2, raid.getVillagersLost());
-		assertEquals(RaidState.Outcome.FAILED, raid.check(1000L));
+		assertEquals(RaidState.Outcome.FAILED, raid.check(1000L, true));
 	}
 }

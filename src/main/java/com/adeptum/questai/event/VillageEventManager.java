@@ -247,7 +247,8 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 
 	/**
 	 * A raider is never saved, so one in a chunk that unloads is gone for
-	 * good; it neither fell nor fled, and costs the village no defence.
+	 * good; it neither fell nor fled, and leaves the raid to whoever is
+	 * still near when the rest are dealt with.
 	 */
 	@EventHandler(priority = EventPriority.MONITOR)
 	public void onEntityRemove(final EntityRemoveEvent event) {
@@ -270,7 +271,8 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 	}
 
 	private void resolveIfFinished(final RaidState raid) {
-		final RaidState.Outcome outcome = raid.check(System.currentTimeMillis());
+		final RaidState.Outcome outcome = raid.check(System.currentTimeMillis(),
+			defendersNear(raid));
 		if (outcome == RaidState.Outcome.ONGOING) {
 			return;
 		}
@@ -285,7 +287,7 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 			final RaidState raid = iterator.next();
 			sweepVanishedRaiders(raid);
 
-			final RaidState.Outcome outcome = raid.check(now);
+			final RaidState.Outcome outcome = raid.check(now, defendersNear(raid));
 			if (outcome != RaidState.Outcome.ONGOING) {
 				iterator.remove();
 				finish(raid, outcome);
@@ -340,6 +342,11 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 				player.sendMessage("\u00a77The festival winds down.");
 			}
 		}
+	}
+
+	private static boolean defendersNear(final RaidState raid) {
+		return Bukkit.getWorld(raid.getCenter().worldId()) != null
+			&& !playersNear(raid.getCenter().toLocation()).isEmpty();
 	}
 
 	private void sweepVanishedRaiders(final RaidState raid) {
