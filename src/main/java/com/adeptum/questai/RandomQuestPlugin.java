@@ -49,6 +49,7 @@ import com.adeptum.questai.star.StarFragment;
 import com.adeptum.questai.star.Starfall;
 import com.adeptum.questai.utility.AiChat;
 import com.adeptum.questai.utility.ChatClient;
+import com.adeptum.questai.utility.Cooldowns;
 import com.adeptum.questai.utility.EnumUtil;
 import com.adeptum.questai.utility.Inventories;
 import com.adeptum.questai.utility.SkillXp;
@@ -62,10 +63,8 @@ import com.adeptum.questai.villager.VillagerProfileStore;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
@@ -155,8 +154,8 @@ public class RandomQuestPlugin implements SubPlugin {
 	private final Set<UUID> naming = new HashSet<>();
 	private final Queue<UUID> waitingForName = new ArrayDeque<>();
 	private int namingRequests;
-	/** The tick each villager the model could not name may be asked again. */
-	private final Map<UUID, Integer> namingRetryAt = new HashMap<>();
+	/** Villagers the model could not name, by server tick. */
+	private final Cooldowns<UUID> namingRetry = new Cooldowns<>();
 
 	public RandomQuestPlugin(JavaPlugin plugin, ConversationManager conversationManager,
 		ChatClient chatClient,
@@ -825,8 +824,7 @@ public class RandomQuestPlugin implements SubPlugin {
 	 * meanwhile, and only a few at a time: the rest wait their turn.
 	 */
 	private void generateUniqueNameForVillager(Villager villager) {
-		final Integer retryAt = namingRetryAt.get(villager.getUniqueId());
-		if (retryAt != null && Bukkit.getCurrentTick() < retryAt
+		if (!namingRetry.isReady(villager.getUniqueId(), Bukkit.getCurrentTick())
 			|| !naming.add(villager.getUniqueId())) {
 			return;
 		}
@@ -848,12 +846,11 @@ public class RandomQuestPlugin implements SubPlugin {
 		namingRequests++;
 		AiChat.askAsync(plugin, chatClient, "a villager's name", prompt,
 			reply -> afterNaming(villagerId, () -> name(villagerId, reply)),
-			() -> afterNaming(villagerId, () -> namingRetryAt.put(villagerId,
-				Bukkit.getCurrentTick() + NAMING_RETRY_TICKS)));
+			() -> afterNaming(villagerId, () -> namingRetry.start(villagerId,
+				Bukkit.getCurrentTick(), NAMING_RETRY_TICKS)));
 	}
 
 	private void name(final UUID villagerId, final String reply) {
-		namingRetryAt.remove(villagerId);
 		if (Bukkit.getEntity(villagerId) instanceof Villager named) {
 			final String uniqueName = profileStore.register(villagerId,
 				VillagerPersona.parse(reply), named.getProfession().name());
