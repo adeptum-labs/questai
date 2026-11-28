@@ -41,6 +41,12 @@ public final class VillageWorksStore {
 		return states.get(rowId);
 	}
 
+	/** How far up its ladder the village has built; nothing for one untouched. */
+	public int tierOf(final String rowId) {
+		final WorkState state = states.get(rowId);
+		return state == null ? 0 : state.getTier();
+	}
+
 	/** Every known village's state, for the build scheduler to walk. */
 	public Map<String, WorkState> all() {
 		return Map.copyOf(states);

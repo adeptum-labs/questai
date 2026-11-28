@@ -112,6 +112,7 @@ class ConversationManagerStoneTest {
 		final WorkState works = new WorkState();
 		works.setTier(tier);
 		when(worksStore.get(ROW_ID)).thenReturn(works);
+		when(worksStore.tierOf(ROW_ID)).thenReturn(tier);
 	}
 
 	@Test

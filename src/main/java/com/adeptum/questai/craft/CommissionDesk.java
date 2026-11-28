@@ -22,7 +22,6 @@ package com.adeptum.questai.craft;
 
 import com.adeptum.questai.fortify.MaterialTally;
 import com.adeptum.questai.fortify.VillageWorksStore;
-import com.adeptum.questai.fortify.WorkState;
 import com.adeptum.questai.reputation.Standings;
 import java.util.UUID;
 import org.bukkit.inventory.ItemStack;
@@ -90,11 +89,7 @@ public class CommissionDesk {
 	 * plainest work.
 	 */
 	private int tierAt(final String rowId) {
-		if (worksStore == null) {
-			return 0;
-		}
-		final WorkState works = worksStore.get(rowId);
-		return works == null ? 0 : works.getTier();
+		return worksStore == null ? 0 : worksStore.tierOf(rowId);
 	}
 
 	/** How the village feels; a village with no ledger feels nothing. */

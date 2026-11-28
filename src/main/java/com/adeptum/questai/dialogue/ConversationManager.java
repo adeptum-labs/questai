@@ -409,9 +409,8 @@ public class ConversationManager {
 		if (!tradesWith(player, state.getVillageRowId())) {
 			return false;
 		}
-		final WorkState works = worksStore.get(state.getVillageRowId());
-		final int tier = works == null ? 0 : works.getTier();
-		final VillageWork work = VillageWork.byTier(tier);
+		final VillageWork work =
+			VillageWork.byTier(worksStore.tierOf(state.getVillageRowId()));
 		return work != null && work.hasPlans();
 	}
 
@@ -425,7 +424,7 @@ public class ConversationManager {
 
 		final WorkState works = worksStore.get(state.getVillageRowId());
 		final VillageWork work =
-			VillageWork.byTier(works == null ? 0 : works.getTier());
+			VillageWork.byTier(worksStore.tierOf(state.getVillageRowId()));
 		if (work == null || !work.hasPlans()) {
 			return;
 		}
@@ -470,8 +469,7 @@ public class ConversationManager {
 			|| !tradesWith(player, state.getVillageRowId())) {
 			return false;
 		}
-		final WorkState works = worksStore.get(state.getVillageRowId());
-		return works != null && works.getTier() >= VillageWork.count()
+		return worksStore.tierOf(state.getVillageRowId()) >= VillageWork.count()
 			&& !stoneIssuedCheck.test(state.getVillageRowId());
 	}
 

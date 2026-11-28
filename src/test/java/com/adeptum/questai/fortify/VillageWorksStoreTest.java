@@ -50,6 +50,16 @@ class VillageWorksStoreTest {
 	}
 
 	@Test
+	void aVillageIsAtTheTierItHasBuiltUpTo(@TempDir final Path folder) {
+		final VillageWorksStore store = new VillageWorksStore(pluginIn(folder));
+		store.donate(ROW, "logs", 1);
+		store.completeTier(ROW);
+
+		assertEquals(1, store.tierOf(ROW));
+		assertEquals(0, store.tierOf("nowhere"));
+	}
+
+	@Test
 	void unknownVillageHasNoState(@TempDir final Path folder) {
 		assertNull(new VillageWorksStore(pluginIn(folder)).get("nowhere"));
 	}

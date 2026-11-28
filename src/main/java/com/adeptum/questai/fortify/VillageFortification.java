@@ -218,8 +218,7 @@ public class VillageFortification implements SubPlugin {
 			return;
 		}
 		final WorkState state = worksStore.get(rowId);
-		final VillageWork work =
-			VillageWork.byTier(state == null ? 0 : state.getTier());
+		final VillageWork work = VillageWork.byTier(worksStore.tierOf(rowId));
 		if (!acceptingDonations(work, state)) {
 			return;
 		}
