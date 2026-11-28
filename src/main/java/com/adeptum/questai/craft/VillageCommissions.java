@@ -87,7 +87,12 @@ public class VillageCommissions implements SubPlugin {
 		final UUID craftsman, final String name) {
 
 		final Commission commission = Commission.byName(name);
-		if (commission == null || store.get(rowId, player.getUniqueId()) != null) {
+		if (commission == null) {
+			return;
+		}
+		if (store.get(rowId, player.getUniqueId()) != null) {
+			player.sendMessage(
+				"\u00a77The bench is still busy with your last order.");
 			return;
 		}
 		if (!canPay(player, commission)) {

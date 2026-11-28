@@ -119,6 +119,19 @@ class VillageCommissionsTest {
 	}
 
 	@Test
+	void aSecondOrderIsRefusedOutLoud() {
+		final PlayerMock player = server.addPlayer();
+		payFor(player);
+		orderArrows(player);
+		player.nextMessage();
+
+		orderArrows(player);
+
+		assertEquals("\u00a77The bench is still busy with your last order.",
+			player.nextMessage());
+	}
+
+	@Test
 	void anUnfinishedPieceIsNotHandedOver() {
 		final PlayerMock player = server.addPlayer();
 		payFor(player);
