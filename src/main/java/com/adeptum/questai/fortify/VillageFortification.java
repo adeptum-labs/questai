@@ -14,6 +14,7 @@ import com.adeptum.questai.villager.VillagerProfileStore;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -865,10 +866,22 @@ public class VillageFortification implements SubPlugin {
 		final PalisadeRing.RingModule slot = ring.get(index);
 		final PalisadeRing.RingCell cell =
 			PalisadeRing.terminus(slot, forwards);
+		standPost(world, cell, slot.rotation(),
+			() -> ringBase(ground, world, cell));
+	}
+
+	/**
+	 * Stands an end post in the cell, on the base read once the survey
+	 * stakes are out of it, or nowhere when that reads none.
+	 */
+	private void standPost(final org.bukkit.World world,
+		final PalisadeRing.RingCell cell, final int rotation,
+		final Supplier<Integer> base) {
+
 		final PalisadeRing.RingModule post = new PalisadeRing.RingModule(
-			cell.x(), cell.z(), slot.rotation(), PalisadeRing.Kind.CORNER);
+			cell.x(), cell.z(), rotation, PalisadeRing.Kind.CORNER);
 		pullStakes(world, post);
-		final Integer baseY = ringBase(ground, world, cell);
+		final Integer baseY = base.get();
 		if (baseY != null) {
 			placePiece(world, PIECE_END, post, baseY);
 		}
@@ -1070,23 +1083,13 @@ public class VillageFortification implements SubPlugin {
 		final PalisadeRing.RingModule slot = ring.get(index);
 		final int size = ring.size();
 		if (state.getRingGaps().contains(Math.floorMod(index - 1, size))) {
-			placeEndPost(world, slot, -1, baseY);
+			standPost(world, PalisadeRing.cell(slot, -1), slot.rotation(),
+				() -> baseY);
 		}
 		if (state.getRingGaps().contains(Math.floorMod(index + 1, size))) {
-			placeEndPost(world, slot, PalisadeRing.length(slot.kind()), baseY);
+			standPost(world, PalisadeRing.cell(slot,
+				PalisadeRing.length(slot.kind())), slot.rotation(), () -> baseY);
 		}
-	}
-
-	/** Stands an end post on the wall line, {@code offset} steps along it. */
-	private void placeEndPost(final org.bukkit.World world,
-		final PalisadeRing.RingModule slot, final int offset,
-		final int baseY) {
-
-		final PalisadeRing.RingCell cell = PalisadeRing.cell(slot, offset);
-		final PalisadeRing.RingModule post = new PalisadeRing.RingModule(
-			cell.x(), cell.z(), slot.rotation(), PalisadeRing.Kind.CORNER);
-		pullStakes(world, post);
-		placePiece(world, PIECE_END, post, baseY);
 	}
 
 	/** Anchors a piece by its first wall cell — local {@code (0, z=1)}. */
@@ -1179,12 +1182,9 @@ public class VillageFortification implements SubPlugin {
 		final int baseY) {
 
 		for (final int side : new int[] {-5, 5}) {
-			final PalisadeRing.RingModule post = new PalisadeRing.RingModule(
+			standPost(world, new PalisadeRing.RingCell(
 				slot.x() + (2 + side) * along[0],
-				slot.z() + (2 + side) * along[1],
-				slot.rotation(), PalisadeRing.Kind.CORNER);
-			pullStakes(world, post);
-			placePiece(world, PIECE_END, post, baseY);
+				slot.z() + (2 + side) * along[1]), slot.rotation(), () -> baseY);
 		}
 	}
 
