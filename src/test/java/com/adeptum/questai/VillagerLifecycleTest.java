@@ -22,7 +22,6 @@ package com.adeptum.questai;
 
 import com.adeptum.questai.dialogue.ConversationManager;
 import com.adeptum.questai.event.VillageEventManager;
-import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.villager.StoredLocation;
@@ -91,17 +90,13 @@ class VillagerLifecycleTest {
 	/** Loads the profiles and hooks the quest side up, as on enable. */
 	private void start() {
 		profiles = new VillagerProfileStore(plugin);
-		final VillageEventManager events =
-			new VillageEventManager(plugin, profiles, mock(Standings.class));
 		quests = new RandomQuestPlugin(plugin,
 			mock(ConversationManager.class), mock(QuestGenerationService.class),
 			prompt -> {
 				asked.incrementAndGet();
 				return model.ask(prompt);
-			}, profiles, events, null);
-		// In the order the plugin registers them
+			}, profiles, mock(VillageEventManager.class), null);
 		server.getPluginManager().registerEvents(quests, plugin);
-		server.getPluginManager().registerEvents(events, plugin);
 	}
 
 	private void restart() {
