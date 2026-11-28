@@ -27,6 +27,7 @@ import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.quest.QuestTags;
 import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.service.QuestGenerationService;
+import com.adeptum.questai.star.StarFragment;
 import com.adeptum.questai.utility.GuiItems;
 import com.adeptum.questai.utility.TickedServerMock;
 import com.adeptum.questai.villager.VillagerPersona;
@@ -48,6 +49,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -76,6 +78,7 @@ class WorldQuestTest {
 	private VillagerProfileStore profiles;
 	private BiConsumer<Player, Quest> accepted;
 	private MockedStatic<ExperienceAPI> xp;
+	private ConversationManager conversations;
 
 	@BeforeEach
 	void setUp() {
@@ -83,7 +86,7 @@ class WorldQuestTest {
 		plugin = MockBukkit.createMockPlugin();
 		world = server.addSimpleWorld("quest");
 		xp = mockStatic(ExperienceAPI.class);
-		final ConversationManager conversations = mock(ConversationManager.class);
+		conversations = mock(ConversationManager.class);
 		quests = new RandomQuestPlugin(plugin, conversations,
 			mock(QuestGenerationService.class), prompt -> "Edric Stone",
 			profiles = new VillagerProfileStore(plugin),
@@ -202,6 +205,21 @@ class WorldQuestTest {
 	/** Gives any naming call the ticks to come back. */
 	private void settle() {
 		server.getScheduler().performTicks(20);
+	}
+
+	@Test
+	void theOffHandOfAClickNeitherSellsAFragmentNorTalks() {
+		final Player player = server.addPlayer();
+		final Villager villager =
+			villagerNamed("Edric Stone", new Location(world, 0, 64, 0));
+		player.getInventory().setItemInMainHand(StarFragment.create());
+
+		server.getPluginManager().callEvent(new PlayerInteractEntityEvent(
+			player, villager, EquipmentSlot.OFF_HAND));
+
+		assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
+		verify(conversations, never()).startConversation(any(), any(), any(),
+			any(), anyBoolean(), anyBoolean(), any());
 	}
 
 	private void entitiesLoad(final Villager villager) {

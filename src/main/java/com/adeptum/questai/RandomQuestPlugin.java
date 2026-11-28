@@ -98,6 +98,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.MapMeta;
@@ -402,10 +403,15 @@ public class RandomQuestPlugin implements SubPlugin {
 		questManager.abandonAllQuests(event.getPlayer());
 	}
 
+	/**
+	 * A sleeping villager, or one trading with someone else, is clicked
+	 * with both hands: only the main hand's click counts.
+	 */
 	@EventHandler
 	public void onVillagerClick(PlayerInteractEntityEvent event) {
 		final Entity clicked = event.getRightClicked();
-		if (!(clicked instanceof Villager villager)) {
+		if (event.getHand() != EquipmentSlot.HAND
+			|| !(clicked instanceof Villager villager)) {
 			return;
 		}
 		final UUID questId = QuestTags.questIdOf(villager);
