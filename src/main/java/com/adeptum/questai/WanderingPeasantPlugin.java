@@ -40,6 +40,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.VillagerAcquireTradeEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -186,6 +187,7 @@ public class WanderingPeasantPlugin implements SubPlugin {
 		peasantIds.remove(traderId);
 		peasantNames.remove(traderId);
 	}
+	/** Both hands click: only the main one talks, the other is cancelled. */
 	@EventHandler(priority = EventPriority.HIGH)
 	public void onTraderInteract(PlayerInteractEntityEvent event) {
 		final Entity clicked = event.getRightClicked();
@@ -194,6 +196,9 @@ public class WanderingPeasantPlugin implements SubPlugin {
 		}
 
 		event.setCancelled(true);
+		if (event.getHand() != EquipmentSlot.HAND) {
+			return;
+		}
 
 		final Player player = event.getPlayer();
 		final UUID traderId = clicked.getUniqueId();
