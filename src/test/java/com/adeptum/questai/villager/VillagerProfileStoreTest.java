@@ -457,18 +457,26 @@ class VillagerProfileStoreTest {
 	}
 
 	@Test
-	void staleHearsayIsPrunedOnLoad() {
+	void staleHearsayIsPrunedOnLoad() throws Exception {
 		final UUID villagerId = UUID.randomUUID();
 		final UUID playerId = UUID.randomUUID();
-		final VillagerProfileStore store = new VillagerProfileStore(plugin);
-		store.register(villagerId, persona("Goran Dusk"), "CLERIC");
-		store.addHearsay(villagerId, playerId,
-			new HearsayEvent(MemoryEvent.Type.QUEST_COMPLETED, "Old News",
-				"Edric Stone",
+		Files.writeString(new File(dataFolder, "villager-profiles.yml").toPath(), """
+			villagers:
+			  %s:
+			    name: Goran Dusk
+			    seen: %d
+			    players:
+			      %s:
+			        hearsay:
+			        - type: QUEST_COMPLETED
+			          title: Old News
+			          at: %d
+			          source: Edric Stone
+			""".formatted(villagerId, System.currentTimeMillis(), playerId,
 				System.currentTimeMillis() - FORTY_DAYS_MILLIS));
-		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
+		assertNotNull(reloaded.get(villagerId));
 		assertNull(reloaded.get(villagerId).getPlayers().get(playerId));
 	}
 
