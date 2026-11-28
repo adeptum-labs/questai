@@ -20,10 +20,11 @@
 
 package com.adeptum.questai;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,9 +34,10 @@ import org.junit.jupiter.api.Test;
 class PluginShutdownTest {
 
 	@Test
-	void everyStoreIsFlushedThoughASubPluginOrAnotherFlushThrows() {
+	void everySubPluginStopsAndEveryStoreIsFlushedThoughOneOfEachThrows() {
 		final SubPlugin stuck = mock(SubPlugin.class);
 		doThrow(new IllegalStateException("stuck")).when(stuck).onDisable();
+		final SubPlugin next = mock(SubPlugin.class);
 		final List<String> flushed = new ArrayList<>();
 		final List<Runnable> flushes = List.of(
 			() -> {
@@ -45,11 +47,10 @@ class PluginShutdownTest {
 		final Logger quiet = Logger.getAnonymousLogger();
 		quiet.setUseParentHandlers(false);
 
-		final IllegalStateException thrown = assertThrows(
-			IllegalStateException.class,
-			() -> Plugin.shutDown(List.of(stuck), flushes, quiet));
+		assertDoesNotThrow(
+			() -> Plugin.shutDown(List.of(stuck, next), flushes, quiet));
 
-		assertEquals("stuck", thrown.getMessage());
+		verify(next).onDisable();
 		assertEquals(List.of("second"), flushed);
 	}
 }

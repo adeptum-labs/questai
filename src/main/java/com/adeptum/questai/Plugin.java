@@ -266,22 +266,28 @@ public class Plugin extends JavaPlugin implements Listener {
 
 	/**
 	 * Disables every sub-plugin, then saves every store: last, so whatever a
-	 * sub-plugin changed while stopping is written too, yet even when a
-	 * disable threw, and each on its own, so one failed save costs no other.
+	 * sub-plugin changed while stopping is written too. Each disable and each
+	 * save runs on its own, so one that throws costs no other.
 	 */
 	static void shutDown(final List<SubPlugin> plugins,
 		final List<Runnable> flushes, final Logger logger) {
 
+		for (final SubPlugin plugin : plugins) {
+			runLogged(plugin::onDisable, logger,
+				"Could not stop " + plugin.getClass().getSimpleName());
+		}
+		for (final Runnable flush : flushes) {
+			runLogged(flush, logger, "Could not save a store on stop");
+		}
+	}
+
+	private static void runLogged(final Runnable step, final Logger logger,
+		final String failure) {
+
 		try {
-			plugins.forEach(SubPlugin::onDisable);
-		} finally {
-			for (final Runnable flush : flushes) {
-				try {
-					flush.run();
-				} catch (final RuntimeException e) {
-					logger.log(Level.SEVERE, "Could not save a store on stop", e);
-				}
-			}
+			step.run();
+		} catch (final RuntimeException e) {
+			logger.log(Level.SEVERE, failure, e);
 		}
 	}
 }
