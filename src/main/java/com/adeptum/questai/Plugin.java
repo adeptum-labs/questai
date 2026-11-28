@@ -71,6 +71,8 @@ public class Plugin extends JavaPlugin implements Listener {
 	private static final String OLD_KEY_PLACEHOLDER = "YOUR_OPENAI_API_KEY_HERE";
 
 	private final List<SubPlugin> plugins = new ArrayList<>();
+	/** The stores this class owns, each saving a moment after a change. */
+	private final List<Runnable> storeFlushes = new ArrayList<>();
 	private ResourcePackManager resourcePackManager;
 
 	@Override
@@ -106,6 +108,7 @@ public class Plugin extends JavaPlugin implements Listener {
 			config.getDouble("villages.nameplate.radius", 64.0));
 		final VillageReputationStore reputationStore =
 			new VillageReputationStore(this);
+		storeFlushes.add(reputationStore::flush);
 		final Standings standings = new Standings(registry, reputationStore);
 		final VillageEventManager eventManager =
 			new VillageEventManager(this, profileStore, standings);
@@ -246,6 +249,8 @@ public class Plugin extends JavaPlugin implements Listener {
 	public void onDisable() {
 		HandlerList.unregisterAll((Listener) this);
 		plugins.forEach(SubPlugin::onDisable);
+		// Last, so whatever a sub-plugin changed while stopping is written too
+		storeFlushes.forEach(Runnable::run);
 		if (resourcePackManager != null) {
 			resourcePackManager.shutdown();
 		}

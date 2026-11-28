@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 import java.util.logging.Logger;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -43,6 +44,7 @@ class VillageReputationStoreTest {
 			new VillageReputationStore(pluginIn(folder));
 		store.adjustAt(ROW, PLAYER, 5, NOON);
 		store.adjustAt(ROW, PLAYER, 10, NOON);
+		store.flush();
 
 		final VillageReputationStore reloaded =
 			new VillageReputationStore(pluginIn(folder));
@@ -100,6 +102,7 @@ class VillageReputationStoreTest {
 		final VillageReputationStore store =
 			new VillageReputationStore(pluginIn(folder));
 		store.adjustAt(ROW, PLAYER, 7, NOON);
+		store.flush();
 
 		final File file = new File(folder.toFile(), "village-reputation.yml");
 		final String text = Files.readString(file.toPath());
@@ -111,6 +114,28 @@ class VillageReputationStoreTest {
 			new VillageReputationStore(pluginIn(folder));
 		assertEquals(7, reloaded.getAt(ROW, PLAYER, NOON));
 		assertEquals(0, reloaded.getAt("broken", PLAYER, NOON));
+	}
+
+	@Test
+	void aMalformedRowIsKeptThroughASave(@TempDir final Path folder)
+		throws Exception {
+
+		final Path file = folder.resolve("village-reputation.yml");
+		final String broken = UUID.randomUUID().toString();
+		Files.writeString(file, "reputation:\n  broken:\n    " + broken
+			+ ":\n      value: not-a-number\n      at: 1\n");
+
+		final VillageReputationStore store =
+			new VillageReputationStore(pluginIn(folder));
+		store.adjustAt(ROW, PLAYER, 4, NOON);
+		store.flush();
+
+		final YamlConfiguration saved =
+			YamlConfiguration.loadConfiguration(file.toFile());
+		assertEquals("not-a-number",
+			saved.getString("reputation.broken." + broken + ".value"));
+		assertEquals(4,
+			saved.getInt("reputation." + ROW + "." + PLAYER + ".value"));
 	}
 
 	@Test
@@ -146,6 +171,7 @@ class VillageReputationStoreTest {
 		store.adjustAt("hawthorn", PLAYER, 7, NOON);
 
 		store.mergeAt("hawthorn", "woldmere", NOON);
+		store.flush();
 
 		final VillageReputationStore reloaded =
 			new VillageReputationStore(pluginIn(folder));

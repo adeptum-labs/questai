@@ -1,11 +1,9 @@
 package com.adeptum.questai.reputation;
 
-import java.io.File;
-import java.io.IOException;
+import com.adeptum.questai.utility.YamlFile;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.logging.Level;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -23,14 +21,17 @@ public final class VillageReputationStore {
 
 	private static final String ROOT = "reputation";
 
-	private final JavaPlugin plugin;
-	private final File file;
+	private final YamlFile file;
 	private final Map<String, Map<UUID, Entry>> villages = new HashMap<>();
 
 	public VillageReputationStore(final JavaPlugin plugin) {
-		this.plugin = plugin;
-		this.file = new File(plugin.getDataFolder(), "village-reputation.yml");
-		load();
+		this.file = new YamlFile(plugin, "village-reputation.yml", this::writeTo);
+		file.readRows(file.load(), ROOT, this::loadRow);
+	}
+
+	/** Writes any change still waiting for its save; for shutdown. */
+	public void flush() {
+		file.flush();
 	}
 
 	/** The mended standing, without writing; zero for strangers. */
@@ -39,7 +40,7 @@ public final class VillageReputationStore {
 	}
 
 	/**
-	 * Applies a change on top of the mended standing and writes through.
+	 * Applies a change on top of the mended standing and saves it.
 	 *
 	 * @return the new standing
 	 */
@@ -67,7 +68,7 @@ public final class VillageReputationStore {
 			Reputation.clamp(getAt(rowId, playerId, now) + delta);
 		villages.computeIfAbsent(rowId, key -> new HashMap<>())
 			.put(playerId, new Entry(value, now));
-		save();
+		file.markDirty();
 		return value;
 	}
 
@@ -98,7 +99,7 @@ public final class VillageReputationStore {
 			return;
 		}
 		foldInto(from, intoId, now);
-		save();
+		file.markDirty();
 	}
 
 	/**
@@ -119,89 +120,25 @@ public final class VillageReputationStore {
 		}
 	}
 
-	private void load() {
-		if (!file.exists()) {
-			return;
-		}
-		final YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
-		final ConfigurationSection root = cfg.getConfigurationSection(ROOT);
-		if (root == null) {
-			return;
-		}
-		for (final String rowId : root.getKeys(false)) {
-			try {
-				loadRow(rowId, root.getConfigurationSection(rowId));
-			} catch (final RuntimeException e) {
-				plugin.getLogger().log(Level.WARNING,
-					"[VillageReputationStore] Skipping malformed standing row "
-						+ rowId, e);
-			}
-		}
-	}
-
 	private void loadRow(final String rowId, final ConfigurationSection row) {
-		if (row == null) {
-			return;
-		}
 		final Map<UUID, Entry> players = new HashMap<>();
 		for (final String playerId : row.getKeys(false)) {
 			final ConfigurationSection entry =
 				row.getConfigurationSection(playerId);
 			players.put(UUID.fromString(playerId), new Entry(
-				Reputation.clamp(readInt(entry, "value")),
-				readLong(entry, "at")));
+				Reputation.clamp(YamlFile.readInt(entry, "value")),
+				YamlFile.readLong(entry, "at")));
 		}
 		villages.put(rowId, players);
 	}
 
-	/**
-	 * Reads an integer, refusing a non-numeric value rather than silently
-	 * defaulting it to zero, so a corrupt row is skipped as malformed.
-	 */
-	private static int readInt(final ConfigurationSection section,
-		final String path) {
-
-		final Object raw = section.get(path);
-		if (raw == null) {
-			return 0;
-		}
-		if (!(raw instanceof Number number)) {
-			throw new IllegalArgumentException(path + " is not a number");
-		}
-		return number.intValue();
-	}
-
-	/** As {@link #readInt}, for the mending timestamp. */
-	private static long readLong(final ConfigurationSection section,
-		final String path) {
-
-		final Object raw = section.get(path);
-		if (raw == null) {
-			return 0L;
-		}
-		if (!(raw instanceof Number number)) {
-			throw new IllegalArgumentException(path + " is not a number");
-		}
-		return number.longValue();
-	}
-
-	private void save() {
-		final YamlConfiguration cfg = new YamlConfiguration();
+	private void writeTo(final YamlConfiguration cfg) {
 		villages.forEach((rowId, players) -> players.forEach(
 			(playerId, entry) -> {
 				final String base = ROOT + "." + rowId + "." + playerId;
 				cfg.set(base + ".value", entry.value());
 				cfg.set(base + ".at", entry.at());
 			}));
-
-		try {
-			file.getParentFile().mkdirs();
-			cfg.save(file);
-		} catch (final IOException e) {
-			plugin.getLogger().log(Level.SEVERE,
-				"[VillageReputationStore] Could not save village-reputation.yml",
-				e);
-		}
 	}
 
 	/** One player's stored standing and when it was last touched. */
