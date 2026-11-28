@@ -44,7 +44,6 @@ import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Logger;
-import net.kyori.adventure.text.Component;
 
 /**
  * Enhanced AutoVillagerPlugin that spawns villagers only within actual villages.
@@ -59,10 +58,6 @@ public class AutoVillagerPlugin implements SubPlugin, VillageScanner {
 	private static final int SPAWN_RADIUS = 5;
 	private static final int MAX_DEPTH_BELOW_SURFACE = 10;
 	private static final long RECHECK_INTERVAL = 6000;
-	private static final String[] MOODS = {
-		"Kindly", "Surly", "Mysterious", "Eccentric",
-		"Royal", "Shy", "Brash", "Chatty", "Stoic", "Bookish"
-	};
 	private static final Villager.Profession[] PROFESSIONS = {
 		Villager.Profession.NITWIT, Villager.Profession.ARMORER, Villager.Profession.BUTCHER,
 		Villager.Profession.CARTOGRAPHER, Villager.Profession.CLERIC, Villager.Profession.FARMER,
@@ -153,7 +148,7 @@ public class AutoVillagerPlugin implements SubPlugin, VillageScanner {
 	}
 
 	/**
-	 * Spawns the given number of villagers around location, randomizing mood and profession.
+	 * Spawns the given number of villagers around location, randomizing profession.
 	 */
 	private void spawnVillagers(World world, Location center, int amount) {
 		for (int i = 0; i < amount; i++) {
@@ -166,16 +161,12 @@ public class AutoVillagerPlugin implements SubPlugin, VillageScanner {
 			int y = world.getHighestBlockYAt(spawnLoc) + 1;
 			spawnLoc.setY(y);
 
-			String mood = EnumUtil.random(MOODS);
 			Villager.Profession prof = EnumUtil.random(PROFESSIONS);
 
 			// Set up before the spawn event, so naming sees the profession
 			world.spawn(spawnLoc, Villager.class, villager -> {
 				villager.setPersistent(true);
 				villager.setProfession(prof);
-				villager.customName(
-					Component.text("§a[" + mood + " " + prof.name() + "]"));
-				villager.setCustomNameVisible(true);
 			});
 		}
 	}
