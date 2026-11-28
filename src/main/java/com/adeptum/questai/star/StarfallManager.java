@@ -41,7 +41,6 @@ import org.bukkit.entity.Spider;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.util.Vector;
 
 /**
  * Schedules the rare starfall: a visible streak across the night sky, a
@@ -110,11 +109,9 @@ public class StarfallManager implements SubPlugin {
 	}
 
 	private Player pickAnchor() {
-		final List<? extends Player> players =
-			List.copyOf(Bukkit.getOnlinePlayers()).stream()
-				.filter(p -> p.getWorld().getEnvironment()
-					== World.Environment.NORMAL)
-				.toList();
+		final List<? extends Player> players = Bukkit.getOnlinePlayers().stream()
+			.filter(p -> p.getWorld().getEnvironment() == World.Environment.NORMAL)
+			.toList();
 		return players.isEmpty() ? null
 			: players.get(ThreadLocalRandom.current().nextInt(players.size()));
 	}
@@ -275,8 +272,8 @@ public class StarfallManager implements SubPlugin {
 			}
 
 			// Play the boom from the impact's direction so it carries
-			final Vector toward = new Vector(dx, 0, dz).normalize().multiply(12);
-			final Location soundLoc = player.getEyeLocation().add(toward);
+			final Location soundLoc =
+				player.getEyeLocation().add(Starfall.boomOffset(dx, dz));
 			player.playSound(soundLoc,
 				Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.5f, 0.7f);
 			player.playSound(soundLoc,

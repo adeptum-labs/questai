@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import org.bukkit.Material;
+import org.bukkit.util.Vector;
 
 /**
  * The tunables and pure geometry behind the starfall event. Impacts only
@@ -55,6 +56,7 @@ public final class Starfall {
 	private static final double RIM_RADIUS = 5.0;
 	private static final double ARC_HEIGHT = 40.0;
 	private static final int GUARD_COUNT = 3;
+	private static final double BOOM_DISTANCE = 12.0;
 
 	private static final Map<String, String> DIRECTION_WORDS = Map.of(
 		"N", "north", "NE", "north-east", "E", "east", "SE", "south-east",
@@ -148,6 +150,17 @@ public final class Starfall {
 				sy + (iy - sy) * t + lift, sz + (iz - sz) * t));
 		}
 		return points;
+	}
+
+	/**
+	 * Where from a player the impact's boom is played, so it carries from
+	 * the impact's way: some blocks toward it, or on the player when the
+	 * impact lies straight under them and has no way to come from.
+	 */
+	public static Vector boomOffset(final double dx, final double dz) {
+		final Vector toward = new Vector(dx, 0, dz);
+		return toward.lengthSquared() == 0 ? toward
+			: toward.normalize().multiply(BOOM_DISTANCE);
 	}
 
 	/** The compass direction of the impact as a spoken word. */

@@ -23,6 +23,7 @@ package com.adeptum.questai.star;
 import java.util.List;
 import java.util.Random;
 import org.bukkit.Material;
+import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -38,6 +39,22 @@ class StarfallTest {
 		assertFalse(Starfall.canFall(15_000, 0.0, 99, 100));
 		assertFalse(Starfall.canFall(15_000,
 			Starfall.STARFALL_CHANCE, 100, 100));
+	}
+
+	@Test
+	void theBoomComesFromTheImpactsWay() {
+		final Vector toward = Starfall.boomOffset(30, -40);
+
+		assertEquals(12, toward.length(), 1e-9);
+		assertEquals(0.6, toward.getX() / 12, 1e-9);
+		assertEquals(-0.8, toward.getZ() / 12, 1e-9);
+	}
+
+	@Test
+	void theBoomOfAnImpactRightUnderfootIsPlayedOnThePlayer() {
+		final Vector toward = Starfall.boomOffset(0, 0);
+
+		assertEquals(new Vector(0, 0, 0), toward);
 	}
 
 	@Test
