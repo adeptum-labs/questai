@@ -404,7 +404,7 @@ public class ConversationManager {
 		}
 		final VillageWork work =
 			VillageWork.byTier(worksStore.tierOf(state.getVillageRowId()));
-		return work != null && work.hasPlans();
+		return work != null;
 	}
 
 	private boolean tradesWith(final Player player, final String villageRowId) {
@@ -418,7 +418,7 @@ public class ConversationManager {
 		final WorkState works = worksStore.get(state.getVillageRowId());
 		final VillageWork work =
 			VillageWork.byTier(worksStore.tierOf(state.getVillageRowId()));
-		if (work == null || !work.hasPlans()) {
+		if (work == null) {
 			return;
 		}
 

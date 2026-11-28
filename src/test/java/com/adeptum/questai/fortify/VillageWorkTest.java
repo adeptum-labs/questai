@@ -69,15 +69,4 @@ class VillageWorkTest {
 	void unknownRoleAcceptsNothing() {
 		assertTrue(VillageWork.WATCHTOWER.accepted("diamonds").isEmpty());
 	}
-
-	@Test
-	void aTierWithDrawingsAlwaysHasPlans() {
-		assertTrue(VillageWork.WATCHTOWER.hasPlans());
-		for (final VillageWork work : VillageWork.values()) {
-			if (work.getSchematicResource() != null) {
-				assertTrue(work.hasPlans(),
-					work + " has drawings but no plans");
-			}
-		}
-	}
 }

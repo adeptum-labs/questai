@@ -4,7 +4,6 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
-import lombok.AccessLevel;
 import lombok.Getter;
 import org.bukkit.Material;
 
@@ -15,21 +14,17 @@ import org.bukkit.Material;
  * player carrying spruce is never turned away by a requirement naming oak. The
  * quantities are tuned for player effort and are deliberately far below the
  * block count each structure places; the village supplies the remainder.
- *
- * <p>A tier is only offered once the village holds drawings for it —
- * {@link #hasPlans()} — so the ladder pauses rather than promising a project
- * nobody knows how to raise.
  */
 @Getter
 public enum VillageWork {
 
-	WATCHTOWER("a watchtower", 900, 0.05, true, "structures/watchtower.txt",
+	WATCHTOWER("a watchtower", 900, 0.05, "structures/watchtower.txt",
 		requirements("rough_stone", 64, "logs", 32)),
-	PALISADE("a palisade", 1400, 0.08, true, null,
+	PALISADE("a palisade", 1400, 0.08, null,
 		requirements("logs", 192, "rough_stone", 64)),
-	GATE("a gate", 2200, 0.18, true, "structures/gate.txt",
+	GATE("a gate", 2200, 0.18, "structures/gate.txt",
 		requirements("dressed_stone", 128, "iron", 24, "torches", 16)),
-	BELL_TOWER("a bell tower", 3200, 0.30, true, "structures/bell-tower.txt",
+	BELL_TOWER("a bell tower", 3200, 0.30, "structures/bell-tower.txt",
 		requirements("dressed_stone", 256, "iron", 48, "gold", 8));
 
 	private static final Map<String, Set<Material>> ACCEPTED = acceptedRoles();
@@ -37,27 +32,19 @@ public enum VillageWork {
 	private final String displayName;
 	private final int xpReward;
 	private final double gearChance;
-	@Getter(AccessLevel.NONE)
-	private final boolean plans;
 	/** Point-structure grid resource; null for the palisade's module ring. */
 	private final String schematicResource;
 	private final Map<String, Integer> requirements;
 
 	VillageWork(final String displayName, final int xpReward,
-		final double gearChance, final boolean plans,
-		final String schematicResource, final Map<String, Integer> requirements) {
+		final double gearChance, final String schematicResource,
+		final Map<String, Integer> requirements) {
 
 		this.displayName = displayName;
 		this.xpReward = xpReward;
 		this.gearChance = gearChance;
-		this.plans = plans;
 		this.schematicResource = schematicResource;
 		this.requirements = requirements;
-	}
-
-	/** Whether the village can raise this yet; false pauses the ladder here. */
-	public boolean hasPlans() {
-		return plans;
 	}
 
 	/** The project at this rung, or null when the ladder is finished. */

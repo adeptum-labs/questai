@@ -281,7 +281,7 @@ public class VillageFortification implements SubPlugin {
 	private boolean acceptingDonations(final VillageWork work,
 		final WorkState state) {
 
-		return work != null && work.hasPlans() && buildable.contains(work)
+		return work != null && buildable.contains(work)
 			&& (state == null || state.getSite() == null);
 	}
 
