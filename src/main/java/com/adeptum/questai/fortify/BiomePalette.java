@@ -30,19 +30,22 @@ public final class BiomePalette {
 		}
 		if (containsAny(name, "taiga", "snowy", "grove")) {
 			return new BiomePalette(wood(Material.SPRUCE_LOG,
-				Material.SPRUCE_PLANKS, Material.SPRUCE_STAIRS,
-				Material.SPRUCE_SLAB, Material.SPRUCE_FENCE,
-				Material.SPRUCE_TRAPDOOR, Material.SPRUCE_DOOR));
+				Material.STRIPPED_SPRUCE_LOG, Material.SPRUCE_PLANKS,
+				Material.SPRUCE_STAIRS, Material.SPRUCE_SLAB,
+				Material.SPRUCE_FENCE, Material.SPRUCE_TRAPDOOR,
+				Material.SPRUCE_DOOR));
 		}
 		if (containsAny(name, "savanna")) {
 			return new BiomePalette(wood(Material.ACACIA_LOG,
-				Material.ACACIA_PLANKS, Material.ACACIA_STAIRS,
-				Material.ACACIA_SLAB, Material.ACACIA_FENCE,
-				Material.ACACIA_TRAPDOOR, Material.ACACIA_DOOR));
+				Material.STRIPPED_ACACIA_LOG, Material.ACACIA_PLANKS,
+				Material.ACACIA_STAIRS, Material.ACACIA_SLAB,
+				Material.ACACIA_FENCE, Material.ACACIA_TRAPDOOR,
+				Material.ACACIA_DOOR));
 		}
-		return new BiomePalette(wood(Material.OAK_LOG, Material.OAK_PLANKS,
-			Material.OAK_STAIRS, Material.OAK_SLAB, Material.OAK_FENCE,
-			Material.OAK_TRAPDOOR, Material.OAK_DOOR));
+		return new BiomePalette(wood(Material.OAK_LOG,
+			Material.STRIPPED_OAK_LOG, Material.OAK_PLANKS, Material.OAK_STAIRS,
+			Material.OAK_SLAB, Material.OAK_FENCE, Material.OAK_TRAPDOOR,
+			Material.OAK_DOOR));
 	}
 
 	/** Whether the biome key contains any of the given keywords. */
@@ -71,14 +74,14 @@ public final class BiomePalette {
 	}
 
 	private static Map<PaletteRole, Material> wood(final Material log,
-		final Material planks, final Material stairs, final Material slab,
+		final Material stripped, final Material planks, final Material stairs, final Material slab,
 		final Material fence, final Material trapdoor, final Material door) {
 
 		final Map<PaletteRole, Material> map =
 			new EnumMap<>(PaletteRole.class);
 		map.put(PaletteRole.LOG_Y, log);
 		map.put(PaletteRole.LOG_X, log);
-		map.put(PaletteRole.STRIPPED_LOG, Material.STRIPPED_SPRUCE_LOG);
+		map.put(PaletteRole.STRIPPED_LOG, stripped);
 		map.put(PaletteRole.PLANKS, planks);
 		map.put(PaletteRole.WOOD_STAIRS, stairs);
 		map.put(PaletteRole.WOOD_SLAB, slab);
@@ -100,8 +103,8 @@ public final class BiomePalette {
 
 	private static Map<PaletteRole, Material> desert() {
 		final Map<PaletteRole, Material> map = wood(Material.JUNGLE_LOG,
-			Material.JUNGLE_PLANKS, Material.JUNGLE_STAIRS,
-			Material.JUNGLE_SLAB, Material.JUNGLE_FENCE,
+			Material.STRIPPED_JUNGLE_LOG, Material.JUNGLE_PLANKS,
+			Material.JUNGLE_STAIRS, Material.JUNGLE_SLAB, Material.JUNGLE_FENCE,
 			Material.JUNGLE_TRAPDOOR, Material.JUNGLE_DOOR);
 		map.put(PaletteRole.ROUGH_STONE, Material.SANDSTONE);
 		map.put(PaletteRole.MOSSY_STONE, Material.SMOOTH_SANDSTONE);
