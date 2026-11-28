@@ -170,6 +170,7 @@ public final class VillageWorksStore {
 		if (fromId == null || intoId == null || fromId.equals(intoId)) {
 			return;
 		}
+		file.forget(ROOT + "." + fromId);
 		final WorkState from = states.remove(fromId);
 		if (from == null) {
 			return;

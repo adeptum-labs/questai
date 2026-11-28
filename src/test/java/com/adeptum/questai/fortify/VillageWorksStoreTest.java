@@ -1,6 +1,7 @@
 package com.adeptum.questai.fortify;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -154,6 +155,22 @@ class VillageWorksStoreTest {
 		assertNotNull(reloaded);
 		assertEquals(7, reloaded.getTally().get("logs"));
 		assertNull(reloaded.getSite());
+	}
+
+	@Test
+	void anUnreadableRowGoesWithTheVillageMergedAway(@TempDir final Path folder)
+		throws Exception {
+
+		final File file = new File(folder.toFile(), "village-works.yml");
+		java.nio.file.Files.writeString(file.toPath(),
+			"works:\n  hawthorn:\n    tier: not-a-number\n");
+		final VillageWorksStore store = new VillageWorksStore(pluginIn(folder));
+
+		store.merge("hawthorn", ROW);
+		store.flush();
+
+		assertFalse(YamlConfiguration.loadConfiguration(file)
+			.contains("works.hawthorn"));
 	}
 
 	@Test
