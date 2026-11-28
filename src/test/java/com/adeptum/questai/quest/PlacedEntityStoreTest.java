@@ -134,4 +134,19 @@ class PlacedEntityStoreTest {
 		assertEquals(2, chests.size());
 		assertEquals("nonsense", ((Map<?, ?>) chests.get(1)).get("world"));
 	}
+
+	@Test
+	void aSweepAlsoDropsTheEntriesItCouldNotRead() throws Exception {
+		final File file = new File(dataFolder, "placed-entities.yml");
+		Files.writeString(file.toPath(), "chests:\n- world: nonsense\n"
+			+ "  x: 1\n  y: 2\n  z: 3\nhidden-npcs:\n- loose\n");
+		final PlacedEntityStore store = new PlacedEntityStore(plugin);
+
+		store.sweepOrphans();
+		store.flush();
+
+		final YamlConfiguration saved = YamlConfiguration.loadConfiguration(file);
+		assertTrue(saved.getList("chests").isEmpty());
+		assertTrue(saved.getList("hidden-npcs").isEmpty());
+	}
 }

@@ -101,8 +101,12 @@ public final class PlacedEntityStore {
 	/**
 	 * Removes every persisted chest/hidden NPC from the world. Typically run
 	 * once at onEnable before the player can interact with orphan leftovers.
+	 * An entry too damaged to read cannot be found to be removed, and is
+	 * dropped rather than carried, and warned about, at every start.
 	 */
 	public int sweepOrphans() {
+		file.forget(CHESTS);
+		file.forget(HIDDEN_NPCS);
 		if (entries.isEmpty()) {
 			return 0;
 		}
