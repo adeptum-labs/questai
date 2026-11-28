@@ -23,6 +23,7 @@ package com.adeptum.questai.star;
 import com.adeptum.questai.SubPlugin;
 import com.adeptum.questai.mob.MobForge;
 import com.adeptum.questai.mob.MobVariant;
+import com.adeptum.questai.utility.GroundSearch;
 import com.adeptum.questai.utility.SpawnGround;
 import java.util.List;
 import java.util.Random;
@@ -57,6 +58,8 @@ public class StarfallManager implements SubPlugin {
 	private final MobForge mobForge;
 
 	private long cooldownUntil;
+	/** True while the ground of a fall is still being looked for. */
+	private boolean seeking;
 	private BukkitTask pollTask;
 	private BukkitTask smokeTask;
 	private Chunk ticketedChunk;
@@ -83,18 +86,25 @@ public class StarfallManager implements SubPlugin {
 
 	private void poll() {
 		final Player anchor = pickAnchor();
-		if (anchor == null || !Starfall.canFall(anchor.getWorld().getTime(),
-			ThreadLocalRandom.current().nextDouble(),
-			System.currentTimeMillis(), cooldownUntil)) {
+		if (seeking || anchor == null
+			|| !Starfall.canFall(anchor.getWorld().getTime(),
+				ThreadLocalRandom.current().nextDouble(),
+				System.currentTimeMillis(), cooldownUntil)) {
 			return;
 		}
 
-		final Location impact = findImpact(anchor);
-		if (impact != null) {
-			cooldownUntil = System.currentTimeMillis()
-				+ Starfall.COOLDOWN_MILLIS;
-			beginStreak(anchor, impact);
-		}
+		seeking = true;
+		final Location from = anchor.getLocation();
+		GroundSearch.find(() -> impactCandidate(from), Starfall.MAX_IMPACT_TRIES,
+			StarfallManager::impactAt, impact -> {
+				seeking = false;
+				if (plugin.isEnabled() && anchor.isOnline()
+					&& anchor.getWorld() == impact.getWorld()) {
+					cooldownUntil = System.currentTimeMillis()
+						+ Starfall.COOLDOWN_MILLIS;
+					beginStreak(anchor, impact);
+				}
+			}, () -> seeking = false);
 	}
 
 	private Player pickAnchor() {
@@ -108,25 +118,25 @@ public class StarfallManager implements SubPlugin {
 	}
 
 	/**
-	 * Rolls up to eight candidate points and keeps the first whose surface
-	 * is ordinary natural terrain; a starless night otherwise.
+	 * Somewhere 200 to 500 blocks from the anchor, often past what any
+	 * player keeps loaded: up to eight are tried, each loaded off the
+	 * server thread, and a starless night when none will take a star.
 	 */
-	private Location findImpact(final Player anchor) {
-		final World world = anchor.getWorld();
-		for (int i = 0; i < Starfall.MAX_IMPACT_TRIES; i++) {
-			final Starfall.Offset offset =
-				Starfall.impactOffset(ThreadLocalRandom.current());
-			final int x = anchor.getLocation().getBlockX() + offset.x();
-			final int z = anchor.getLocation().getBlockZ() + offset.z();
-			world.getChunkAt(x >> 4, z >> 4).load(true);
+	private static Location impactCandidate(final Location from) {
+		final Starfall.Offset offset =
+			Starfall.impactOffset(ThreadLocalRandom.current());
+		return from.clone().add(offset.x(), 0, offset.z());
+	}
 
-			final int y = world.getHighestBlockYAt(x, z);
-			if (y > world.getMinHeight() && Starfall.isNaturalSurface(
-				world.getBlockAt(x, y, z).getType())) {
-				return new Location(world, x + 0.5, y, z + 0.5);
-			}
-		}
-		return null;
+	/** The impact at a loaded candidate, on ordinary natural terrain only. */
+	private static Location impactAt(final Location candidate) {
+		final World world = candidate.getWorld();
+		final int x = candidate.getBlockX();
+		final int z = candidate.getBlockZ();
+		final int y = world.getHighestBlockYAt(x, z);
+		return y > world.getMinHeight() && Starfall.isNaturalSurface(
+			world.getBlockAt(x, y, z).getType())
+			? new Location(world, x + 0.5, y, z + 0.5) : null;
 	}
 
 	private void beginStreak(final Player anchor, final Location impact) {
