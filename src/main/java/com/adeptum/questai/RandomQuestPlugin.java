@@ -537,18 +537,10 @@ public class RandomQuestPlugin implements SubPlugin {
 			recipient.getProfession(), describeGiver(quest),
 			MemorySummarizer.context(recipient, player.getUniqueId()));
 
-		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-			String reaction = "A parcel for me? Thank you kindly, traveler.";
-			try {
-				reaction = AiChat.ask(chatClient, prompt, reaction);
-			} catch (Exception e) {
-				plugin.getLogger().log(Level.WARNING,
-					"[sendRecipientReaction] Reaction call failed.", e);
-			}
-			final String line = "§a" + recipientName + "§7: §f" + reaction;
-			Bukkit.getScheduler().runTask(plugin,
-				() -> player.sendMessage(line));
-		});
+		AiChat.askAsync(plugin, chatClient, prompt,
+			"A parcel for me? Thank you kindly, traveler.",
+			reaction -> player.sendMessage(
+				"§a" + recipientName + "§7: §f" + reaction));
 	}
 	@EventHandler
 	public void onInventoryClick(InventoryClickEvent event) {
@@ -709,7 +701,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
 			try {
 				final VillagerPersona persona = VillagerPersona.parse(
-					AiChat.ask(chatClient,
+					AiChat.ask(logger, chatClient,
 						VillagerPersona.prompt(villager.getUniqueId(), profession),
 						"Villager"));
 				final String uniqueName = profileStore.register(

@@ -27,7 +27,6 @@ import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.EnumUtil;
 import com.adeptum.questai.utility.SkillXp;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -35,9 +34,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.Consumer;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import static com.adeptum.questai.model.world.quest.QuestObjective.Type.COLLECT;
 import static com.adeptum.questai.model.world.quest.QuestObjective.Type.DELIVERY;
@@ -56,6 +52,8 @@ public class QuestGenerationService {
 		QuestObjective.Type.TREASURE, QuestObjective.Type.FIND_NPC,
 		QuestObjective.Type.KILL, QuestObjective.Type.COLLECT
 	};
+	private static final String MYSTERIOUS_DESCRIPTION =
+		"A mysterious quest awaits...";
 
 	private final JavaPlugin plugin;
 	private final ChatClient chatClient;
@@ -160,31 +158,21 @@ public class QuestGenerationService {
 		return quest;
 	}
 
-	public void generateQuestDescription(final Quest quest, final Runnable onComplete,
-		final Consumer<Exception> onError) {
+	/**
+	 * Titles the quest from the model, or as a mysterious quest when it
+	 * cannot, then runs {@code onComplete} on the server thread.
+	 */
+	public void generateQuestDescription(final Quest quest,
+		final Runnable onComplete) {
 
-		final Logger logger = plugin.getLogger();
-
-		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-			try {
-				final String response = AiChat.ask(chatClient, quest.prompt(),
-					"Quest Title\nA mysterious quest awaits...");
-
+		AiChat.askAsync(plugin, chatClient, quest.prompt(),
+			"Mysterious Quest\n" + MYSTERIOUS_DESCRIPTION, response -> {
 				final String[] parts = response.split("\n", 2);
-				final String shortTitle = parts.length > 0 ? parts[0].trim() : "Quest";
-				final String description = parts.length > 1
-					? parts[1].trim() : "A mysterious quest awaits...";
-
-				quest.setShortTitle(shortTitle);
-				quest.setTitle(description);
-
-				Bukkit.getScheduler().runTask(plugin, onComplete);
-			} catch (Exception e) {
-				logger.log(Level.SEVERE,
-					"[QuestGenerationService] Failed to generate quest description.", e);
-				Bukkit.getScheduler().runTask(plugin, () -> onError.accept(e));
-			}
-		});
+				quest.setShortTitle(parts[0].trim());
+				quest.setTitle(parts.length > 1
+					? parts[1].trim() : MYSTERIOUS_DESCRIPTION);
+				onComplete.run();
+			});
 	}
 
 	public Location getLogarithmicLocation(final World world) {

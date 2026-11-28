@@ -622,19 +622,6 @@ public class ConversationManager {
 					});
 				}
 			});
-		}, error -> {
-			plugin.getLogger().log(Level.SEVERE,
-				"Quest description generation failed", error);
-			Bukkit.getScheduler().runTask(plugin, () -> {
-				state.setPhase(ConversationPhase.QUEST_OFFER);
-				quest.setShortTitle("Mysterious Quest");
-				quest.setTitle("A mysterious quest awaits...");
-				state.setLastAiResponse("I have a task for you, traveler.");
-				state.setPendingQuest(quest);
-				openGuiSync(player,
-					DialogueGui.createQuestOffer(npcName,
-						state.getLastAiResponse()));
-			});
 		});
 	}
 
@@ -680,7 +667,7 @@ public class ConversationManager {
 	}
 
 	private String callAi(final String prompt) {
-		return AiChat.ask(chatClient, prompt, "...");
+		return AiChat.ask(plugin.getLogger(), chatClient, prompt, "...");
 	}
 
 	/**

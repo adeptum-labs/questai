@@ -29,7 +29,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -170,28 +169,16 @@ public class WanderingPeasantPlugin implements SubPlugin {
 	private void generatePeasantName(WanderingTrader trader) {
 		final UUID traderId = trader.getUniqueId();
 
-		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-			String generated = "Wandering Peasant";
-			try {
-				final String prompt = "Provide a unique name for a wandering peasant"
-					+ " traveler in Minecraft."
-					+ " *Output only first name and surname*";
-				generated = AiChat.ask(chatClient, prompt, generated);
-			} catch (Exception e) {
-				plugin.getLogger().log(Level.SEVERE,
-					"[WanderingPeasantPlugin] Failed to generate peasant name.", e);
-			}
-
-			final String name = generated;
+		final String prompt = "Provide a unique name for a wandering peasant"
+			+ " traveler in Minecraft."
+			+ " *Output only first name and surname*";
+		AiChat.askAsync(plugin, chatClient, prompt, "Wandering Peasant", name -> {
 			peasantNames.put(traderId, name);
-
-			Bukkit.getScheduler().runTask(plugin, () -> {
-				final Entity entity = Bukkit.getEntity(traderId);
-				if (entity instanceof WanderingTrader wt) {
-					wt.setCustomName("§d" + name);
-					wt.setCustomNameVisible(true);
-				}
-			});
+			final Entity entity = Bukkit.getEntity(traderId);
+			if (entity instanceof WanderingTrader wt) {
+				wt.setCustomName("§d" + name);
+				wt.setCustomNameVisible(true);
+			}
 		});
 	}
 

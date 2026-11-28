@@ -20,21 +20,68 @@
 
 package com.adeptum.questai.utility;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Logger;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.plugin.PluginMock;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class AiChatTest {
 
+	private static Logger quiet() {
+		final Logger logger = Logger.getAnonymousLogger();
+		logger.setUseParentHandlers(false);
+		return logger;
+	}
+
+	@AfterEach
+	void tearDown() {
+		if (MockBukkit.isMocked()) {
+			MockBukkit.unmock();
+		}
+	}
+
 	@Test
 	void askReturnsTrimmedResponse() {
 		assertEquals("Edric Stone",
-			AiChat.ask(prompt -> "  Edric Stone  ", "prompt", "fallback"));
+			AiChat.ask(quiet(), prompt -> "  Edric Stone  ", "prompt", "fallback"));
 	}
 
 	@Test
 	void askReturnsFallbackOnBlankResponse() {
 		assertEquals("fallback",
-			AiChat.ask(prompt -> "   ", "prompt", "fallback"));
+			AiChat.ask(quiet(), prompt -> "   ", "prompt", "fallback"));
+	}
+
+	@Test
+	void askReturnsFallbackWhenTheCallFails() {
+		assertEquals("fallback", AiChat.ask(quiet(), prompt -> {
+			throw new IllegalStateException("timed out");
+		}, "prompt", "fallback"));
+	}
+
+	@Test
+	void askAsyncHandsTheReplyBackOnTheServerThread() {
+		final ServerMock server = MockBukkit.mock();
+		final PluginMock plugin = MockBukkit.createMockPlugin();
+		final List<String> replies = new ArrayList<>();
+		final List<Boolean> onServerThread = new ArrayList<>();
+
+		AiChat.askAsync(plugin, prompt -> "Edric Stone", "prompt", "fallback",
+			reply -> {
+				replies.add(reply);
+				onServerThread.add(server.isPrimaryThread());
+			});
+		server.getScheduler().waitAsyncTasksFinished();
+		assertTrue(replies.isEmpty(), "not before the server thread runs it");
+		server.getScheduler().performOneTick();
+
+		assertEquals(List.of("Edric Stone"), replies);
+		assertEquals(List.of(true), onServerThread);
 	}
 }

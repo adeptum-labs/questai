@@ -20,6 +20,12 @@
 
 package com.adeptum.questai.utility;
 
+import java.util.function.Consumer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import org.bukkit.Bukkit;
+import org.bukkit.plugin.java.JavaPlugin;
+
 /**
  * Utility for single-prompt chat model calls.
  */
@@ -29,13 +35,38 @@ public final class AiChat {
 	}
 
 	/**
-	 * Sends a single user prompt to the chat client and returns the trimmed
-	 * response text, or the fallback when the response is blank.
+	 * Sends a single user prompt off the server thread, where the call
+	 * blocks, and hands the reply back on the server thread.
+	 *
+	 * @param fallback what is handed back when the model answers with
+	 *                 nothing or the call fails
 	 */
-	public static String ask(final ChatClient chatClient, final String prompt,
-		final String fallback) {
+	public static void askAsync(final JavaPlugin plugin,
+		final ChatClient chatClient, final String prompt, final String fallback,
+		final Consumer<String> onMainThread) {
 
-		final String text = chatClient.ask(prompt);
-		return text.isBlank() ? fallback : text.trim();
+		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+			final String reply =
+				ask(plugin.getLogger(), chatClient, prompt, fallback);
+			Bukkit.getScheduler().runTask(plugin,
+				() -> onMainThread.accept(reply));
+		});
+	}
+
+	/**
+	 * The trimmed reply text, or the fallback when the reply is blank or the
+	 * call fails.
+	 */
+	public static String ask(final Logger logger, final ChatClient chatClient,
+		final String prompt, final String fallback) {
+
+		try {
+			final String text = chatClient.ask(prompt);
+			return text.isBlank() ? fallback : text.trim();
+		} catch (final RuntimeException e) {
+			logger.log(Level.WARNING,
+				"The chat model did not answer; using a fallback reply", e);
+			return fallback;
+		}
 	}
 }

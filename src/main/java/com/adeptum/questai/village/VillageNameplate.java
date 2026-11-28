@@ -36,7 +36,6 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.logging.Level;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.title.Title;
@@ -341,19 +340,11 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 		final String prompt = VillageNames.prompt(biomeOf(location),
 			info.doorCount(), info.villagerCount());
 
-		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-			String name = null;
-			try {
-				name = VillageNames.sanitise(AiChat.ask(chatClient, prompt, ""));
-			} catch (Exception e) {
-				plugin.getLogger().log(Level.WARNING,
-					"[VillageNameplate] Could not name a village; using a fallback.", e);
-			}
-			final String chosen = name == null ? VillageNames.fallbackName(key) : name;
-			Bukkit.getScheduler().runTask(plugin, () -> {
-				claimSurveyed(key, centre, chosen);
-				naming.remove(key);
-			});
+		AiChat.askAsync(plugin, chatClient, prompt, "", reply -> {
+			final String name = VillageNames.sanitise(reply);
+			claimSurveyed(key, centre,
+				name == null ? VillageNames.fallbackName(key) : name);
+			naming.remove(key);
 		});
 	}
 
