@@ -51,7 +51,6 @@ public class QuestManager {
 
 	private final Map<UUID, List<QuestProgress>> playerQuests = new ConcurrentHashMap<>();
 	private final Map<UUID, Long> questsGivenAt = new ConcurrentHashMap<>();
-	private final Map<UUID, UUID> villagerIndicators = new ConcurrentHashMap<>();
 	private final Map<UUID, BukkitTask> questTasks = new ConcurrentHashMap<>();
 
 	private final JavaPlugin plugin;
@@ -407,17 +406,6 @@ public class QuestManager {
 		return false;
 	}
 
-	public UUID getIndicator(final UUID villagerId) {
-		return villagerIndicators.get(villagerId);
-	}
-
-	public void setIndicator(final UUID villagerId, final UUID armorStandId) {
-		villagerIndicators.put(villagerId, armorStandId);
-	}
-
-	public void removeIndicator(final UUID villagerId) {
-		villagerIndicators.remove(villagerId);
-	}
 	/**
 	 * Cleans up all active quests, BossBars, and scheduled tasks for all
 	 * players. Called on plugin disable. Fires the questCleanup callback
@@ -440,13 +428,5 @@ public class QuestManager {
 		playerQuests.clear();
 		questTasks.clear();
 		questsGivenAt.clear();
-
-		for (final UUID standId : villagerIndicators.values()) {
-			final var entity = Bukkit.getEntity(standId);
-			if (entity != null) {
-				entity.remove();
-			}
-		}
-		villagerIndicators.clear();
 	}
 }

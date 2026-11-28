@@ -335,33 +335,15 @@ class QuestManagerTest {
 	}
 
 	@Test
-	void indicatorSetAndRemove() {
-		final UUID villagerId = UUID.randomUUID();
-		final UUID armorStandId = UUID.randomUUID();
-
-		questManager.setIndicator(villagerId, armorStandId);
-		assertEquals(armorStandId, questManager.getIndicator(villagerId));
-
-		questManager.removeIndicator(villagerId);
-		assertNull(questManager.getIndicator(villagerId));
-	}
-	@Test
 	void cleanupAllQuestsClearsAllState() {
 		questManager.assignQuest(player, createKillQuest(5, "ZOMBIE"));
 
-		final UUID villagerId = UUID.randomUUID();
-		final UUID armorStandId = UUID.randomUUID();
-		questManager.setIndicator(villagerId, armorStandId);
-
 		bukkitMock.when(() -> Bukkit.getPlayer(player.getUniqueId()))
 			.thenReturn(player);
-		bukkitMock.when(() -> Bukkit.getEntity(armorStandId))
-			.thenReturn(null);
 
 		questManager.cleanupAllQuests();
 
 		assertFalse(questManager.hasActiveQuest(player));
-		assertNull(questManager.getIndicator(villagerId));
 		verify(bossBar1).removePlayer(player);
 		verify(bossBar2).removePlayer(player);
 	}

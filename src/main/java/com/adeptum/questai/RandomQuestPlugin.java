@@ -75,7 +75,6 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Chest;
-import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -95,7 +94,6 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerPickupItemEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -257,7 +255,7 @@ public class RandomQuestPlugin implements SubPlugin {
 
 	/**
 	 * Runs the shared quest-completion sequence: boss bars, quest removal,
-	 * villager data, indicator, completion message and reward.
+	 * villager data, completion message and reward.
 	 *
 	 * @return true if the quest was still active and is now completed
 	 */
@@ -271,7 +269,6 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 		QuestTags.removeFrom(player.getInventory(), quest);
 		questManager.forgetQuestGiven(quest.getVillagerUuid());
-		removeQuestIndicator(quest.getVillagerUuid());
 
 		String completionMessage = message;
 		final int standingBefore = readStandingBefore(player, quest);
@@ -717,14 +714,13 @@ public class RandomQuestPlugin implements SubPlugin {
 
 		QuestTags.removeFrom(player.getInventory(), quest);
 
-		// Clear the giver's given quest, indicator and any broken chain
+		// Clear the giver's given quest and any broken chain
 		if (quest.getVillagerUuid() != null) {
 			if (quest.getChainStep() > 0) {
 				profileStore.clearChain(quest.getVillagerUuid(),
 					player.getUniqueId());
 			}
 			questManager.forgetQuestGiven(quest.getVillagerUuid());
-			removeQuestIndicator(quest.getVillagerUuid());
 		}
 	}
 
@@ -869,16 +865,6 @@ public class RandomQuestPlugin implements SubPlugin {
 		player.sendMessage("§aYou earned " + xp + " MCMMO XP in " + skill + "!"
 			+ (quill ? " §6(Elder's Quill +25%)" : "")
 			+ (festival ? " §6(Festival +50%)" : ""));
-	}
-	private void removeQuestIndicator(UUID villagerId) {
-		final UUID standId = questManager.getIndicator(villagerId);
-		if (standId != null) {
-			final Entity e = Bukkit.getEntity(standId);
-			if (e instanceof ArmorStand) {
-				e.remove();
-			}
-		}
-		questManager.removeIndicator(villagerId);
 	}
 	private void spawnTreasureChest(final Quest quest, final Player player) {
 		final Location loc = quest.getDestination();
@@ -1074,19 +1060,6 @@ public class RandomQuestPlugin implements SubPlugin {
 				+ "/" + obj.getAmount() + " " + target + "(s) " + verb + ".");
 		}
 	}
-	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-	public void onChunkLoad(ChunkLoadEvent event) {
-		for (Entity entity : event.getChunk().getEntities()) {
-			if (entity instanceof ArmorStand armorStand) {
-				final String customName = armorStand.getCustomName();
-				if (customName != null && customName.contains("Quest")) {
-					armorStand.setPersistent(false);
-					armorStand.remove();
-				}
-			}
-		}
-	}
-
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onVillagerCareerChange(VillagerCareerChangeEvent event) {
 		profileStore.updateProfession(event.getEntity().getUniqueId(),
