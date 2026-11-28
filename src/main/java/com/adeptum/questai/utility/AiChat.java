@@ -30,13 +30,12 @@ public final class AiChat {
 
 	/**
 	 * Sends a single user prompt to the chat client and returns the trimmed
-	 * response text, or the fallback when the response is empty or carries
-	 * no text at all.
+	 * response text, or the fallback when the response is blank.
 	 */
 	public static String ask(final ChatClient chatClient, final String prompt,
 		final String fallback) {
 
 		final String text = chatClient.ask(prompt);
-		return text == null || text.isBlank() ? fallback : text.trim();
+		return text.isBlank() ? fallback : text.trim();
 	}
 }

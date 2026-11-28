@@ -25,6 +25,7 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import java.time.Duration;
+import java.util.Objects;
 
 /**
  * {@link ChatClient} backed by the OpenAI chat completions API.
@@ -53,6 +54,7 @@ public final class OpenAiChatClient implements ChatClient {
 		final ChatRequest request = ChatRequest.builder()
 			.messages(UserMessage.from(prompt))
 			.build();
-		return model.chat(request).aiMessage().text();
+		return Objects.requireNonNullElse(
+			model.chat(request).aiMessage().text(), "");
 	}
 }

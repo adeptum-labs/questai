@@ -26,6 +26,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
@@ -56,5 +57,12 @@ class OpenAiChatClientTest {
 		verify(model).chat(request.capture());
 		assertEquals(List.of(UserMessage.from("Greet the player")),
 			request.getValue().messages());
+	}
+
+	@Test
+	void replyWithoutTextComesBackEmpty() {
+		reply(AiMessage.from(ToolExecutionRequest.builder().name("look").build()));
+
+		assertEquals("", client.ask("Greet the player"));
 	}
 }

@@ -27,7 +27,7 @@ package com.adeptum.questai.utility;
 public interface ChatClient {
 
 	/**
-	 * Sends one user prompt and blocks for the reply text, which is null
+	 * Sends one user prompt and blocks for the reply text, which is empty
 	 * when the reply carries none.
 	 */
 	String ask(String prompt);
