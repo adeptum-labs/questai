@@ -73,6 +73,8 @@ public class VillageFortification implements SubPlugin {
 	private final Map<String, Integer> mendCursors = new java.util.HashMap<>();
 	/** Each village's ring line as its mend pass last drew it, by row. */
 	private final Map<String, DrawnRing> mendRings = new java.util.HashMap<>();
+	/** Rows whose watchtower hatch has been looked at since the start. */
+	private final Set<String> hatchesSettled = new java.util.HashSet<>();
 	private BukkitTask task;
 
 	public VillageFortification(final JavaPlugin plugin,
@@ -100,9 +102,6 @@ public class VillageFortification implements SubPlugin {
 			return;
 		}
 		buildable.addAll(writableWorks());
-		// Once worlds are settled, mend any watchtower left capped by the
-		// old hatch placement before the build loop starts pulsing.
-		Bukkit.getScheduler().runTask(plugin, this::healWatchtowerHatches);
 		this.task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick,
 			TICK_INTERVAL, TICK_INTERVAL);
 	}
@@ -132,26 +131,35 @@ public class VillageFortification implements SubPlugin {
 
 	/**
 	 * Earlier watchtowers rose with their roof hatch a cell off the ladder,
-	 * leaving the shaft capped and no honest way out. Walk every finished
-	 * watchtower and, where that exact untouched cap still stands, sink the
-	 * hatch onto the ladder and floor the cell it was stranded in.
+	 * leaving the shaft capped and no honest way out. A finished watchtower
+	 * is looked at once a run, the first time the works tick finds it loaded,
+	 * and never loads a chunk to get there: where that exact untouched cap
+	 * still stands, the hatch sinks onto the ladder and the cell it was
+	 * stranded in is floored.
 	 */
-	private void healWatchtowerHatches() {
+	private void settleHatch(final String rowId, final WorkState state) {
+		final WorkState.BuiltSite site = state.getBuiltSites()
+			.get(VillageWork.WATCHTOWER.ordinal());
+		final Location origin = site == null || hatchesSettled.contains(rowId)
+			? null : site.origin().toLocation();
 		final WorkSchematic tower = WorkSchematics.of(VillageWork.WATCHTOWER);
-		if (tower == null) {
+		if (origin == null || tower == null || !chunkLoaded(origin)) {
 			return;
 		}
-		int healed = 0;
-		for (final WorkState state : worksStore.all().values()) {
-			final WorkState.BuiltSite site = state.getBuiltSites()
-				.get(VillageWork.WATCHTOWER.ordinal());
-			if (site != null && healHatch(tower, site)) {
-				healed++;
-			}
+		final SchematicEntry hatch = rotatedCell(tower, site.rotation(),
+			WatchtowerHatch.target(tower), PaletteRole.TRAPDOOR,
+			"facing=south,open=true");
+		final Location hatchAt = offset(origin, hatch);
+		final Location floorAt = offset(origin, rotatedCell(tower,
+			site.rotation(), WatchtowerHatch.stranded(tower), PaletteRole.PLANKS,
+			null));
+		if (!chunkLoaded(hatchAt) || !chunkLoaded(floorAt)) {
+			return;
 		}
-		if (healed > 0) {
-			plugin.getLogger().info("[VillageFortification] Reopened "
-				+ healed + " watchtower hatch(es).");
+		hatchesSettled.add(rowId);
+		if (healHatch(origin, hatch, hatchAt.getBlock(), floorAt.getBlock())) {
+			plugin.getLogger().info("[VillageFortification] Reopened the "
+				+ "watchtower hatch of works row " + rowId + ".");
 		}
 	}
 
@@ -161,21 +169,9 @@ public class VillageFortification implements SubPlugin {
 	 * beside it. A tower already mended, or one a player has altered, fails
 	 * that check and is left alone. Returns whether it changed anything.
 	 */
-	private boolean healHatch(final WorkSchematic tower,
-		final WorkState.BuiltSite site) {
-
-		final Location origin = site.origin().toLocation();
-		if (origin == null) {
-			return false;
-		}
-		final org.bukkit.World world = origin.getWorld();
-		final SchematicEntry hatch = rotatedCell(tower, site.rotation(),
-			WatchtowerHatch.target(tower), PaletteRole.TRAPDOOR,
-			"facing=south,open=true");
-		final SchematicEntry floor = rotatedCell(tower, site.rotation(),
-			WatchtowerHatch.stranded(tower), PaletteRole.PLANKS, null);
-		final org.bukkit.block.Block hatchBlock = blockAt(world, origin, hatch);
-		final org.bukkit.block.Block floorBlock = blockAt(world, origin, floor);
+	private static boolean healHatch(final Location origin,
+		final SchematicEntry hatch, final org.bukkit.block.Block hatchBlock,
+		final org.bukkit.block.Block floorBlock) {
 
 		final BiomePalette palette =
 			BiomePalette.forBiome(origin.getBlock().getBiome());
@@ -191,6 +187,11 @@ public class VillageFortification implements SubPlugin {
 		return true;
 	}
 
+	private static boolean chunkLoaded(final Location location) {
+		return location.getWorld().isChunkLoaded(location.getBlockX() >> 4,
+			location.getBlockZ() >> 4);
+	}
+
 	/** Turns one local grid cell into an entry rotated to how it was built. */
 	private static SchematicEntry rotatedCell(final WorkSchematic tower,
 		final int rotation, final WatchtowerHatch.Cell cell,
@@ -201,11 +202,11 @@ public class VillageFortification implements SubPlugin {
 			tower.getWidth(), tower.getDepth());
 	}
 
-	/** The world block a rotated entry lands on, measured from the origin. */
-	private static org.bukkit.block.Block blockAt(final org.bukkit.World world,
-		final Location origin, final SchematicEntry entry) {
+	/** Where a rotated entry lands, measured from the origin. */
+	private static Location offset(final Location origin,
+		final SchematicEntry entry) {
 
-		return world.getBlockAt(origin.getBlockX() + entry.x(),
+		return new Location(origin.getWorld(), origin.getBlockX() + entry.x(),
 			origin.getBlockY() + entry.y(), origin.getBlockZ() + entry.z());
 	}
 
@@ -544,6 +545,7 @@ public class VillageFortification implements SubPlugin {
 		final long now) {
 
 		try {
+			settleHatch(rowId, state);
 			tickOne(rowId, state, now);
 		} catch (final RuntimeException e) {
 			plugin.getLogger().log(Level.WARNING,
