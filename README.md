@@ -106,7 +106,8 @@ flowchart TD
 	ConvMgr --> QGS[service.QuestGenerationService]
 	ConvMgr --> DialogueGui[dialogue.DialogueGui]
 	ConvMgr --> DialoguePrompts[dialogue.DialoguePrompts]
-	ConvMgr --> OpenAI[OpenAiChatModel]
+	ConvMgr --> Chat[utility.ChatClient]
+	Chat --> OpenAI[utility.OpenAiChatClient]
 
 	ProfileStore[villager.VillagerProfileStore] --> Gossip[villager.GossipSpreader]
 	ProfileStore --> Former[villager.RelationshipFormer]
@@ -149,7 +150,7 @@ flowchart TD
 | Wandering peasants | `WanderingPeasantPlugin` | Spawns roaming quest NPCs using Wandering Trader entities. |
 | Map rendering | `DestinationMarkerRenderer` | Draws destination markers on quest maps for destination-based quests. |
 | Placed entity safety | `PlacedEntityStore` | Persists quest-placed chests and hidden NPCs so orphans are swept after a crash. |
-| Utility | `EnumUtil`, `AiChat`, `GuiItems` | Random picks, one-shot chat model calls, and GUI ItemStack building. |
+| Utility | `EnumUtil`, `ChatClient`, `OpenAiChatClient`, `AiChat`, `GuiItems` | Random picks, the chat model behind its own interface and its OpenAI implementation, one-shot chat model calls, and GUI ItemStack building. |
 
 ## Quest Flow
 
@@ -364,7 +365,7 @@ The plugin builds against Minecraft 26.3 (Paper API `26.3.build.200-stable`, plu
 version, so raising the API also means moving to the matching `mockbukkit-v*` artifact.
 
 The jar holds only the plugin's own classes. Paper downloads the OpenAI client library (`langchain4j-open-ai`, listed
-under `libraries:` in `plugin.yml`) and its dependencies from Maven Central on first start.
+under `libraries:` in `plugin.yml`) and its dependencies from a Maven Central mirror on first start.
 
 Useful commands:
 
