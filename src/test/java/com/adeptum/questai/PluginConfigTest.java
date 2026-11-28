@@ -20,8 +20,10 @@
 
 package com.adeptum.questai;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.StringReader;
@@ -123,11 +125,35 @@ class PluginConfigTest {
 		final YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
 			new File("src/main/config/config.yml"));
 
-		assertEquals("${questai.openai.api-key}",
-			defaults.getString("openai.api-key"));
-		assertEquals("gpt-5.4-nano", defaults.getString("openai.model"));
-		assertEquals(10, defaults.getLong("openai.timeout-seconds"));
-		assertEquals(1, defaults.getInt("openai.max-retries"));
-		assertEquals(64.0, defaults.getDouble("villages.nameplate.radius"));
+		assertAll(
+			() -> assertEquals("${questai.openai.api-key}",
+				defaults.getString("openai.api-key")),
+			() -> assertEquals("gpt-5.4-nano", defaults.getString("openai.model")),
+			() -> assertEquals(10L, defaults.getLong("openai.timeout-seconds")),
+			() -> assertEquals(1, defaults.getInt("openai.max-retries")),
+			() -> assertTrue(defaults.getBoolean("resourcepack.enabled", false)),
+			() -> assertEquals(8163, defaults.getInt("resourcepack.port")),
+			() -> assertEquals("", defaults.getString("resourcepack.hostname")),
+			() -> assertTrue(defaults.getBoolean("rats.enabled", false)),
+			() -> assertTrue(
+				defaults.getBoolean("villages.nameplate.enabled", false)),
+			() -> assertEquals(64.0,
+				defaults.getDouble("villages.nameplate.radius")),
+			() -> assertTrue(
+				defaults.getBoolean("villages.fortify.enabled", false)),
+			() -> assertEquals(300L,
+				defaults.getLong("villages.fortify.stage-interval-seconds")),
+			() -> assertEquals(60L,
+				defaults.getLong("villages.fortify.pulse-interval-seconds")),
+			() -> assertEquals(96.0,
+				defaults.getDouble("villages.fortify.witness-radius")),
+			() -> assertTrue(
+				defaults.getBoolean("villages.teleport.enabled", false)),
+			() -> assertEquals(120,
+				defaults.getInt("villages.teleport.cooldown-seconds")),
+			() -> assertTrue(
+				defaults.getBoolean("villages.commissions.enabled", false)),
+			() -> assertEquals(1.0,
+				defaults.getDouble("villages.commissions.speed")));
 	}
 }
