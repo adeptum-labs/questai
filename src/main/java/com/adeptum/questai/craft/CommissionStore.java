@@ -20,12 +20,10 @@
 
 package com.adeptum.questai.craft;
 
-import java.io.File;
-import java.io.IOException;
+import com.adeptum.questai.utility.YamlFile;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.logging.Level;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -48,15 +46,19 @@ public final class CommissionStore {
 
 	private static final String ROOT = "commissions";
 
-	private final JavaPlugin plugin;
-	private final File file;
+	private final YamlFile file;
 	private final Map<String, Map<UUID, CommissionOrder>> villages =
 		new HashMap<>();
 
 	public CommissionStore(final JavaPlugin plugin) {
-		this.plugin = plugin;
-		this.file = new File(plugin.getDataFolder(), "village-commissions.yml");
-		load();
+		this.file =
+			new YamlFile(plugin, "village-commissions.yml", this::writeTo);
+		file.readRows(file.load(), ROOT, this::loadRow);
+	}
+
+	/** Writes any change still waiting for its save; for shutdown. */
+	public void flush() {
+		file.flush();
 	}
 
 	/** The work this village has in hand for the player, or null. */
@@ -73,7 +75,7 @@ public final class CommissionStore {
 
 		villages.computeIfAbsent(rowId, key -> new HashMap<>())
 			.put(playerId, order);
-		save();
+		file.markDirty();
 	}
 
 	/** How many orders this village has on its shelf. */
@@ -91,7 +93,7 @@ public final class CommissionStore {
 		if (players.isEmpty()) {
 			villages.remove(rowId);
 		}
-		save();
+		file.markDirty();
 	}
 
 	/**
@@ -112,33 +114,10 @@ public final class CommissionStore {
 		from.forEach((playerId, order) -> into.merge(playerId, order,
 			(kept, incoming) ->
 				kept.placedAt() <= incoming.placedAt() ? kept : incoming));
-		save();
-	}
-
-	private void load() {
-		if (!file.exists()) {
-			return;
-		}
-		final YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
-		final ConfigurationSection root = cfg.getConfigurationSection(ROOT);
-		if (root == null) {
-			return;
-		}
-		for (final String rowId : root.getKeys(false)) {
-			try {
-				loadRow(rowId, root.getConfigurationSection(rowId));
-			} catch (final RuntimeException e) {
-				plugin.getLogger().log(Level.WARNING,
-					"[CommissionStore] Skipping malformed commission row "
-						+ rowId, e);
-			}
-		}
+		file.markDirty();
 	}
 
 	private void loadRow(final String rowId, final ConfigurationSection row) {
-		if (row == null) {
-			return;
-		}
 		final Map<UUID, CommissionOrder> players = new HashMap<>();
 		for (final String playerId : row.getKeys(false)) {
 			players.put(UUID.fromString(playerId),
@@ -161,28 +140,14 @@ public final class CommissionStore {
 				commission + " is not a piece we make");
 		}
 		return new CommissionOrder(commission,
-			readUuid(entry, "craftsman"), readLong(entry, "placedAt"),
-			readLong(entry, "readyAt"));
+			readUuid(entry, "craftsman"), YamlFile.readLong(entry, "placedAt"),
+			YamlFile.readLong(entry, "readyAt"));
 	}
 
 	/**
-	 * Reads a timestamp, refusing a non-numeric value rather than silently
-	 * defaulting it, so a corrupt row is skipped as malformed.
+	 * Reads a value that must be present and textual, refusing anything
+	 * else so a corrupt row is skipped as malformed.
 	 */
-	private static long readLong(final ConfigurationSection section,
-		final String path) {
-
-		final Object raw = section.get(path);
-		if (raw == null) {
-			return 0L;
-		}
-		if (!(raw instanceof Number number)) {
-			throw new IllegalArgumentException(path + " is not a number");
-		}
-		return number.longValue();
-	}
-
-	/** As {@link #readLong}, for a value that must be present and textual. */
 	private static String readString(final ConfigurationSection section,
 		final String path) {
 
@@ -200,8 +165,7 @@ public final class CommissionStore {
 		return UUID.fromString(readString(section, path));
 	}
 
-	private void save() {
-		final YamlConfiguration cfg = new YamlConfiguration();
+	private void writeTo(final YamlConfiguration cfg) {
 		villages.forEach((rowId, players) -> players.forEach(
 			(playerId, order) -> {
 				final String base = ROOT + "." + rowId + "." + playerId;
@@ -210,13 +174,5 @@ public final class CommissionStore {
 				cfg.set(base + ".placedAt", order.placedAt());
 				cfg.set(base + ".readyAt", order.readyAt());
 			}));
-
-		try {
-			file.getParentFile().mkdirs();
-			cfg.save(file);
-		} catch (final IOException e) {
-			plugin.getLogger().log(Level.SEVERE,
-				"[CommissionStore] Could not save village-commissions.yml", e);
-		}
 	}
 }

@@ -20,12 +20,10 @@
 
 package com.adeptum.questai.teleport;
 
-import java.io.File;
-import java.io.IOException;
+import com.adeptum.questai.utility.YamlFile;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.logging.Level;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -52,15 +50,18 @@ public final class TeleportStoneStore {
 
 	private static final String ROOT = "stones";
 
-	private final JavaPlugin plugin;
-	private final File file;
+	private final YamlFile file;
 	/** Village row id to who it was issued to, and when. */
 	private final Map<String, Entry> issued = new HashMap<>();
 
 	public TeleportStoneStore(final JavaPlugin plugin) {
-		this.plugin = plugin;
-		this.file = new File(plugin.getDataFolder(), "teleport-stones.yml");
-		load();
+		this.file = new YamlFile(plugin, "teleport-stones.yml", this::writeTo);
+		file.readRows(file.load(), ROOT, this::loadRow);
+	}
+
+	/** Writes any change still waiting for its save; for shutdown. */
+	public void flush() {
+		file.flush();
 	}
 
 	/** Whether this village's stone is already out in the world. */
@@ -91,7 +92,7 @@ public final class TeleportStoneStore {
 			return;
 		}
 		issued.put(rowId, new Entry(holder, at));
-		save();
+		file.markDirty();
 	}
 
 	/**
@@ -110,7 +111,7 @@ public final class TeleportStoneStore {
 	/** Gives up a village's stone, freeing it to issue another. */
 	public synchronized void release(final String rowId) {
 		if (rowId != null && issued.remove(rowId) != null) {
-			save();
+			file.markDirty();
 		}
 	}
 
@@ -129,27 +130,7 @@ public final class TeleportStoneStore {
 		}
 		issued.merge(intoId, from,
 			(into, incoming) -> into.at() <= incoming.at() ? into : incoming);
-		save();
-	}
-
-	private void load() {
-		if (!file.exists()) {
-			return;
-		}
-		final YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
-		final ConfigurationSection root = cfg.getConfigurationSection(ROOT);
-		if (root == null) {
-			return;
-		}
-		for (final String rowId : root.getKeys(false)) {
-			try {
-				loadRow(rowId, root.getConfigurationSection(rowId));
-			} catch (final RuntimeException e) {
-				plugin.getLogger().log(Level.WARNING,
-					"[TeleportStoneStore] Skipping malformed stone row "
-						+ rowId, e);
-			}
-		}
+		file.markDirty();
 	}
 
 	/**
@@ -158,9 +139,6 @@ public final class TeleportStoneStore {
 	 * issue a second one.
 	 */
 	private void loadRow(final String rowId, final ConfigurationSection row) {
-		if (row == null) {
-			return;
-		}
 		issued.put(rowId, new Entry(readHolder(row.getString("holder")),
 			row.getLong("at")));
 	}
@@ -176,19 +154,12 @@ public final class TeleportStoneStore {
 		}
 	}
 
-	private void save() {
-		final YamlConfiguration cfg = new YamlConfiguration();
+	private void writeTo(final YamlConfiguration cfg) {
 		for (final Map.Entry<String, Entry> row : issued.entrySet()) {
 			final String path = ROOT + "." + row.getKey();
 			final UUID holder = row.getValue().holder();
 			cfg.set(path + ".holder", holder == null ? null : holder.toString());
 			cfg.set(path + ".at", row.getValue().at());
-		}
-		try {
-			cfg.save(file);
-		} catch (final IOException e) {
-			plugin.getLogger().log(Level.SEVERE,
-				"[TeleportStoneStore] Could not save teleport-stones.yml", e);
 		}
 	}
 

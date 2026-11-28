@@ -123,6 +123,7 @@ public class Plugin extends JavaPlugin implements Listener {
 		}
 		conversationManager.setStandings(standings);
 		final TeleportStoneStore teleportStoneStore = new TeleportStoneStore(this);
+		storeFlushes.add(teleportStoneStore::flush);
 		final VillageTeleportStones teleportStones = new VillageTeleportStones(
 			this, registry, teleportStoneStore);
 		// A disabled teleport feature keeps its claim entry out of the GUI
@@ -132,6 +133,7 @@ public class Plugin extends JavaPlugin implements Listener {
 			conversationManager.setStoneIssuedCheck(teleportStones::stoneIssued);
 		}
 		final CommissionStore commissionStore = new CommissionStore(this);
+		storeFlushes.add(commissionStore::flush);
 		final CommissionDesk commissionDesk =
 			new CommissionDesk(commissionStore, worksStore, standings);
 		final VillageCommissions commissions = new VillageCommissions(this,

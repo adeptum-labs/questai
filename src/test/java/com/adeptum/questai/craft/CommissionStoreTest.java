@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 import java.util.logging.Logger;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -47,8 +48,9 @@ class CommissionStoreTest {
 
 	@Test
 	void anOrderSurvivesAReload(@TempDir final Path folder) {
-		new CommissionStore(pluginIn(folder))
-			.place(ROW, PLAYER, order(Commission.KEEN_BLADE));
+		final CommissionStore store = new CommissionStore(pluginIn(folder));
+		store.place(ROW, PLAYER, order(Commission.KEEN_BLADE));
+		store.flush();
 
 		final CommissionOrder reloaded =
 			new CommissionStore(pluginIn(folder)).get(ROW, PLAYER);
@@ -74,6 +76,7 @@ class CommissionStoreTest {
 		final CommissionStore store = new CommissionStore(pluginIn(folder));
 		store.place(ROW, PLAYER, order(Commission.KEEN_BLADE));
 		store.clear(ROW, PLAYER);
+		store.flush();
 
 		assertNull(store.get(ROW, PLAYER));
 		assertNull(new CommissionStore(pluginIn(folder)).get(ROW, PLAYER));
@@ -138,6 +141,30 @@ class CommissionStoreTest {
 			"one bad row should not poison the ledger");
 	}
 
+	@Test
+	void aCorruptOrderIsKeptOnDiskThroughASave(@TempDir final Path folder)
+		throws Exception {
+
+		writeRows(folder, "  " + ROW + ":\n"
+			+ "    " + PLAYER + ":\n"
+			+ "      commission: KEEN_BLADE\n"
+			+ "      craftsman: " + SMITH + "\n"
+			+ "      placedAt: " + NOON + "\n"
+			+ "      readyAt: soon\n");
+
+		final CommissionStore store = new CommissionStore(pluginIn(folder));
+		store.place(OTHER_ROW, PLAYER, order(Commission.PLATED_HELM));
+		store.flush();
+
+		final YamlConfiguration saved = YamlConfiguration.loadConfiguration(
+			new File(folder.toFile(), "village-commissions.yml"));
+		final String paid = "commissions." + ROW + "." + PLAYER;
+		assertEquals("KEEN_BLADE", saved.getString(paid + ".commission"));
+		assertEquals("soon", saved.getString(paid + ".readyAt"));
+		assertEquals(Commission.PLATED_HELM.name(), saved.getString(
+			"commissions." + OTHER_ROW + "." + PLAYER + ".commission"));
+	}
+
 	private static void writeRows(final Path folder, final String rows)
 		throws Exception {
 
@@ -199,6 +226,7 @@ class CommissionStoreTest {
 		store.place("hawthorn", OTHER_PLAYER, order(Commission.QUIVER_OF_ARROWS));
 
 		store.merge("hawthorn", "woldmere");
+		store.flush();
 
 		final CommissionStore reloaded = new CommissionStore(pluginIn(folder));
 		assertEquals(Commission.QUIVER_OF_ARROWS.name(),

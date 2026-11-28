@@ -60,6 +60,7 @@ class TeleportStoneStoreTest {
 	void anIssuedStoneSurvivesAReload(@TempDir final Path folder) {
 		final TeleportStoneStore store = store(folder);
 		store.issue(ROW, FIRST_HOLDER);
+		store.flush();
 
 		final TeleportStoneStore reloaded = store(folder);
 		assertTrue(reloaded.issued(ROW));
@@ -120,6 +121,7 @@ class TeleportStoneStoreTest {
 		store.issue("hawthorn", SECOND_HOLDER);
 
 		store.merge("hawthorn", "woldmere");
+		store.flush();
 
 		final TeleportStoneStore reloaded = store(folder);
 		assertEquals(SECOND_HOLDER, reloaded.holderOf("woldmere"));
