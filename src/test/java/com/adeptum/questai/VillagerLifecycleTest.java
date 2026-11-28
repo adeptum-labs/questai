@@ -318,7 +318,7 @@ class VillagerLifecycleTest {
 			profiles.get(villager.getUniqueId()).getProfession());
 	}
 
-	/** Clicks sight a villager too, before it is spoken to. */
+	/** A villager loaded again is sighted, its work with it. */
 	@Test
 	void aSightingCatchesUpWithAChangedProfession() {
 		final Villager villager = namedVillager(at(0, 0));

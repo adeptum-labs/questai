@@ -122,22 +122,15 @@ class PlacedEntityStoreTest {
 	}
 
 	@Test
-	void aMalformedEntryIsDroppedWithTheStartupSweep() throws Exception {
+	void aMalformedEntryIsDroppedOnLoad() throws Exception {
 		final File file = new File(dataFolder, "placed-entities.yml");
 		Files.writeString(file.toPath(), "chests:\n- world: nonsense\n"
 			+ "  x: 1\n  y: 2\n  z: 3\n");
-		final PlacedEntityStore store = new PlacedEntityStore(plugin);
-		store.sweepOrphans();
 
-		store.recordChest(new Location(world, 100.5, 64, 200.5),
-			UUID.randomUUID());
-		store.flush();
+		new PlacedEntityStore(plugin).flush();
 
-		final List<?> chests =
-			YamlConfiguration.loadConfiguration(file).getList("chests");
-		assertEquals(1, chests.size());
-		assertEquals(world.getUID().toString(),
-			((Map<?, ?>) chests.get(0)).get("world"));
+		assertTrue(YamlConfiguration.loadConfiguration(file).getList("chests")
+			.isEmpty());
 	}
 
 	@Test
