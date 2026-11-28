@@ -431,7 +431,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		if (tryDeliveryHandover(player, villager)) {
 			return;
 		}
-		if (trySellFragment(player, villager)) {
+		if (trySellFragment(player, villager, uniqueName)) {
 			return;
 		}
 
@@ -584,7 +584,9 @@ public class RandomQuestPlugin implements SubPlugin {
 	 *
 	 * @return true when the click was a fragment offered
 	 */
-	private boolean trySellFragment(Player player, Villager villager) {
+	private boolean trySellFragment(final Player player, final Villager villager,
+		final String name) {
+
 		if (!StarFragment.isFragment(player.getInventory().getItemInMainHand())) {
 			return false;
 		}
@@ -604,9 +606,8 @@ public class RandomQuestPlugin implements SubPlugin {
 			hand.setAmount(hand.getAmount() - 1);
 		}
 
-		player.sendMessage("§b" + profileStore.getName(villager.getUniqueId())
-			+ " turns the fragment over in wonder — §a" + Starfall.SELL_XP
-			+ " MCMMO XP in " + skill + "!");
+		player.sendMessage("§b" + name + " turns the fragment over in wonder"
+			+ " — §a" + Starfall.SELL_XP + " MCMMO XP in " + skill + "!");
 		player.playSound(player.getLocation(),
 			org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.2f);
 		player.playSound(player.getLocation(),

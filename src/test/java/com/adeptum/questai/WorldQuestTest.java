@@ -578,6 +578,19 @@ class WorldQuestTest {
 	}
 
 	@Test
+	void aVillagerNotYetNamedBuysAFragmentUnderItsStandInName() {
+		final PlayerMock player = server.addPlayer();
+		final Villager buyer =
+			world.spawn(new Location(world, 0, 64, 0), Villager.class);
+		player.getInventory().setItemInMainHand(StarFragment.create());
+
+		click(player, buyer);
+
+		assertTrue(messages(player).stream().anyMatch(message ->
+			message.startsWith("§bVillager turns the fragment over")));
+	}
+
+	@Test
 	void anotherPlayerFindingTheVillagerCompletesNothing() {
 		final Player seeker = server.addPlayer();
 		final Location destination = new Location(world, 900, 64, 900);
