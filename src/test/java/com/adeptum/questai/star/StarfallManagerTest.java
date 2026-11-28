@@ -24,14 +24,17 @@ import com.adeptum.questai.mob.MobForge;
 import com.adeptum.questai.utility.AsyncChunkWorldMock;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.entity.Item;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.ItemEntityMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.plugin.PluginMock;
 
@@ -50,12 +53,34 @@ class StarfallManagerTest {
 	private StarfallManager stars;
 	private PlayerMock anchor;
 
-	/** A world that keeps the chunk tickets handed to it. */
+	/**
+	 * A world that keeps the chunk tickets handed to it, and drops items
+	 * that may be told to last, which MockBukkit's own do not implement.
+	 */
 	private static final class TicketedWorld extends AsyncChunkWorldMock {
 		private final Set<String> tickets = new HashSet<>();
 
 		TicketedWorld() {
 			super("stars");
+		}
+
+		@Override
+		public Item dropItem(final Location location, final ItemStack stack) {
+			final ItemEntityMock item = new ItemEntityMock(MockBukkit.getMock(),
+				UUID.randomUUID(), stack) {
+				@Override
+				public void setUnlimitedLifetime(final boolean unlimited) {
+					/* Every item here lasts */
+				}
+
+				@Override
+				public void setWillAge(final boolean willAge) {
+					/* Every item here lasts */
+				}
+			};
+			item.setLocation(location);
+			MockBukkit.getMock().registerEntity(item);
+			return item;
 		}
 
 		@Override
