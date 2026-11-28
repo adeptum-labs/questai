@@ -91,7 +91,6 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
-import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerPickupItemEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
@@ -229,28 +228,6 @@ public class RandomQuestPlugin implements SubPlugin {
 
 	public QuestManager getQuestManager() {
 		return questManager;
-	}
-
-	@EventHandler
-	public void onPlayerJoin(final PlayerJoinEvent event) {
-		final Player player = event.getPlayer();
-		final List<QuestProgress> quests = questManager.getActiveQuests(player);
-		if (quests.isEmpty()) {
-			return;
-		}
-
-		final List<QuestProgress> completed = quests.stream()
-			.filter(p -> {
-				final QuestObjective obj = p.getQuest().getObjective();
-				return obj.getType().isCountable()
-					&& p.getCurrent() >= obj.getAmount();
-			})
-			.toList();
-
-		for (final QuestProgress progress : completed) {
-			completeAndReward(player, progress, "\u00a7aCompleted quest: "
-				+ progress.getQuest().getShortTitle());
-		}
 	}
 
 	/**
