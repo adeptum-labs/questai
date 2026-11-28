@@ -48,20 +48,28 @@ class AiChatTest {
 	@Test
 	void askReturnsTrimmedResponse() {
 		assertEquals("Edric Stone",
-			AiChat.ask(quiet(), prompt -> "  Edric Stone  ", "prompt", "fallback"));
+			AiChat.ask(quiet(), prompt -> "  Edric Stone  ", "a name", "prompt")
+				.orElseThrow());
 	}
 
 	@Test
-	void askReturnsFallbackOnBlankResponse() {
-		assertEquals("fallback",
-			AiChat.ask(quiet(), prompt -> "   ", "prompt", "fallback"));
+	void askAnswersNothingOnBlankResponse() {
+		assertTrue(AiChat.ask(quiet(), prompt -> "   ", "a name", "prompt")
+			.isEmpty());
 	}
 
 	@Test
-	void askReturnsFallbackWhenTheCallFails() {
-		assertEquals("fallback", AiChat.ask(quiet(), prompt -> {
+	void askAnswersNothingWhenTheCallFails() {
+		assertTrue(AiChat.ask(quiet(), prompt -> {
 			throw new IllegalStateException("timed out");
-		}, "prompt", "fallback"));
+		}, "a name", "prompt").isEmpty());
+	}
+
+	@Test
+	void askAnswersNothingWhenTheCallFailsWithAnError() {
+		assertTrue(AiChat.ask(quiet(), prompt -> {
+			throw new NoClassDefFoundError("dev/langchain4j/Missing");
+		}, "a name", "prompt").isEmpty());
 	}
 
 	@Test
@@ -71,7 +79,8 @@ class AiChatTest {
 		final List<String> replies = new ArrayList<>();
 		final List<Boolean> onServerThread = new ArrayList<>();
 
-		AiChat.askAsync(plugin, prompt -> "Edric Stone", "prompt", "fallback",
+		AiChat.askAsync(plugin, prompt -> "Edric Stone", "a name", "prompt",
+			"fallback",
 			reply -> {
 				replies.add(reply);
 				onServerThread.add(server.isPrimaryThread());
@@ -82,5 +91,49 @@ class AiChatTest {
 
 		assertEquals(List.of("Edric Stone"), replies);
 		assertEquals(List.of(true), onServerThread);
+	}
+
+	@Test
+	void askAsyncHandsTheFallbackBackWhenTheCallFails() {
+		final TickedServerMock server = MockBukkit.mock(new TickedServerMock());
+		final PluginMock plugin = MockBukkit.createMockPlugin();
+		plugin.getLogger().setUseParentHandlers(false);
+		final List<String> replies = new ArrayList<>();
+
+		AiChat.askAsync(plugin, prompt -> {
+			throw new OutOfMemoryError("model client");
+		}, "a name", "prompt", "fallback", replies::add);
+		server.getScheduler().performTicks(2);
+
+		assertEquals(List.of("fallback"), replies);
+	}
+
+	@Test
+	void askAsyncTellsWhenThereIsNoAnswer() {
+		final TickedServerMock server = MockBukkit.mock(new TickedServerMock());
+		final PluginMock plugin = MockBukkit.createMockPlugin();
+		final List<String> answers = new ArrayList<>();
+		final List<String> unanswered = new ArrayList<>();
+
+		AiChat.askAsync(plugin, prompt -> " ", "a name", "prompt", answers::add,
+			() -> unanswered.add("none"));
+		server.getScheduler().performTicks(2);
+
+		assertTrue(answers.isEmpty());
+		assertEquals(List.of("none"), unanswered);
+	}
+
+	@Test
+	void askAsyncHandsNothingBackOnceThePluginIsDisabled() {
+		final TickedServerMock server = MockBukkit.mock(new TickedServerMock());
+		final PluginMock plugin = MockBukkit.createMockPlugin();
+		final List<String> replies = new ArrayList<>();
+
+		AiChat.askAsync(plugin, prompt -> "Edric Stone", "a name", "prompt",
+			"fallback", replies::add);
+		server.getPluginManager().disablePlugin(plugin);
+		assertDoesNotThrow(() -> server.getScheduler().performTicks(2));
+
+		assertTrue(replies.isEmpty());
 	}
 }

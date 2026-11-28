@@ -165,7 +165,7 @@ public class QuestGenerationService {
 	public void generateQuestDescription(final Quest quest,
 		final Runnable onComplete) {
 
-		AiChat.askAsync(plugin, chatClient, quest.prompt(),
+		AiChat.askAsync(plugin, chatClient, "a quest description", quest.prompt(),
 			"Mysterious Quest\n" + MYSTERIOUS_DESCRIPTION, response -> {
 				final String[] parts = response.split("\n", 2);
 				quest.setShortTitle(parts[0].trim());

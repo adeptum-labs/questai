@@ -340,12 +340,16 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 		final String prompt = VillageNames.prompt(biomeOf(location),
 			info.doorCount(), info.villagerCount());
 
-		AiChat.askAsync(plugin, chatClient, prompt, "", reply -> {
-			final String name = VillageNames.sanitise(reply);
-			claimSurveyed(key, centre,
-				name == null ? VillageNames.fallbackName(key) : name);
-			naming.remove(key);
-		});
+		AiChat.askAsync(plugin, chatClient, "a village's name", prompt, "",
+			reply -> {
+				try {
+					final String name = VillageNames.sanitise(reply);
+					claimSurveyed(key, centre,
+						name == null ? VillageNames.fallbackName(key) : name);
+				} finally {
+					naming.remove(key);
+				}
+			});
 	}
 
 	/**

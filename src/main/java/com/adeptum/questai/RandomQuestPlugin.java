@@ -622,7 +622,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			recipient.getProfession(), describeGiver(quest),
 			MemorySummarizer.context(recipient, player.getUniqueId()));
 
-		AiChat.askAsync(plugin, chatClient, prompt,
+		AiChat.askAsync(plugin, chatClient, "a delivery reaction", prompt,
 			"A parcel for me? Thank you kindly, traveler.",
 			reaction -> player.sendMessage(
 				"§a" + recipientName + "§7: §f" + reaction));
@@ -790,9 +790,11 @@ public class RandomQuestPlugin implements SubPlugin {
 	 */
 	private void askForName(Villager villager) {
 		final UUID villagerId = villager.getUniqueId();
+		final String prompt = VillagerPersona.prompt(villagerId,
+			villager.getProfession().name());
 		namingRequests++;
-		AiChat.askAsync(plugin, chatClient, VillagerPersona.prompt(villagerId,
-			villager.getProfession().name()), "Villager", reply -> {
+		AiChat.askAsync(plugin, chatClient, "a villager's name", prompt,
+			"Villager", reply -> {
 				try {
 					if (Bukkit.getEntity(villagerId) instanceof Villager named) {
 						final String uniqueName = profileStore.register(villagerId,

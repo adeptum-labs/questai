@@ -172,7 +172,8 @@ public class WanderingPeasantPlugin implements SubPlugin {
 		final String prompt = "Provide a unique name for a wandering peasant"
 			+ " traveler in Minecraft."
 			+ " *Output only first name and surname*";
-		AiChat.askAsync(plugin, chatClient, prompt, "Wandering Peasant", name -> {
+		AiChat.askAsync(plugin, chatClient, "a peasant's name", prompt,
+			"Wandering Peasant", name -> {
 			peasantNames.put(traderId, name);
 			final Entity entity = Bukkit.getEntity(traderId);
 			if (entity instanceof WanderingTrader wt) {

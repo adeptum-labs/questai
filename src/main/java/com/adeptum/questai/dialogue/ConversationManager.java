@@ -74,6 +74,12 @@ public class ConversationManager {
 	 * read a line, so only clicking through without reading meets it.
 	 */
 	/* default */ static final long REPLY_COOLDOWN_MILLIS = 2_000L;
+	/**
+	 * How long a reply still coming keeps the player waiting at most: far
+	 * longer than a call takes, retries included, so only a reply lost on
+	 * the way, never one that is slow, ever reaches it.
+	 */
+	private static final long REPLY_WAIT_LIMIT_MILLIS = 120_000L;
 	private static final String PLAIN_GREETING = "Hello there, traveler.";
 
 	private final JavaPlugin plugin;
@@ -662,13 +668,15 @@ public class ConversationManager {
 		final Function<String, Inventory> screen) {
 
 		final UUID playerId = player.getUniqueId();
-		quietUntil.put(playerId, Long.MAX_VALUE);
-		AiChat.askAsync(plugin, chatClient, prompt, fallback, reply -> {
-			quietUntil.put(playerId, clock.getAsLong() + REPLY_COOLDOWN_MILLIS);
-			if (isLive(player, state)) {
-				show(player, state, reply, phase, screen);
-			}
-		});
+		quietUntil.put(playerId, clock.getAsLong() + REPLY_WAIT_LIMIT_MILLIS);
+		AiChat.askAsync(plugin, chatClient, "a villager's line", prompt,
+			fallback, reply -> {
+				quietUntil.put(playerId,
+					clock.getAsLong() + REPLY_COOLDOWN_MILLIS);
+				if (isLive(player, state)) {
+					show(player, state, reply, phase, screen);
+				}
+			});
 	}
 
 	private static void show(final Player player, final ConversationState state,
