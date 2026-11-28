@@ -22,6 +22,8 @@ package com.adeptum.questai;
 
 import com.adeptum.questai.dialogue.ConversationManager;
 import com.adeptum.questai.event.VillageEventManager;
+import com.adeptum.questai.model.world.quest.Quest;
+import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.villager.StoredLocation;
@@ -317,6 +319,38 @@ class VillagerLifecycleTest {
 		quests.onDisable();
 
 		assertJustSeen(villager);
+	}
+
+	@Test
+	void everyLoadedVillagerIsSeenAtStopThoughTheQuestCleanupThrows() {
+		final Villager villager = namedVillager(at(0, 0));
+		quests.onEnable();
+		final QuestObjective objective = new QuestObjective();
+		objective.setType(QuestObjective.Type.KILL);
+		objective.setTarget("ZOMBIE");
+		objective.setAmount(3);
+		final Quest broken = new Quest();
+		broken.setObjective(objective);
+		quests.getQuestManager().assignQuest(server.addPlayer(), broken);
+		broken.setObjective(null);
+		lastSeenLongAgo(villager);
+
+		assertThrows(NullPointerException.class, quests::onDisable);
+
+		assertJustSeen(villager);
+	}
+
+	/** So a crash, which runs no stop, loses at most one round of them. */
+	@Test
+	void everyLoadedVillagerIsSeenOnTheGossipRound() {
+		final Villager villager = namedVillager(at(0, 0));
+		quests.onEnable();
+		lastSeenLongAgo(villager);
+
+		server.getScheduler().performTicks(12_000L);
+
+		assertJustSeen(villager);
+		quests.onDisable();
 	}
 
 	/**

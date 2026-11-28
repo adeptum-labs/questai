@@ -180,8 +180,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		this.ambientGreetingTask = Bukkit.getScheduler().runTaskTimer(plugin,
 			new AmbientGreetingTask(profileStore, conversationManager), 100L, 100L);
 		this.gossipTask = Bukkit.getScheduler().runTaskTimer(plugin,
-			profileStore::spreadGossip, GOSSIP_INTERVAL_TICKS,
-			GOSSIP_INTERVAL_TICKS);
+			this::gossipRound, GOSSIP_INTERVAL_TICKS, GOSSIP_INTERVAL_TICKS);
 		logger.info("[RandomQuestPlugin] onEnable() end -> plugin fully enabled.");
 	}
 
@@ -191,12 +190,25 @@ public class RandomQuestPlugin implements SubPlugin {
 			gossipTask.cancel();
 			ambientGreetingTask.cancel();
 			questManager.cleanupAllQuests();
-			sightLoadedVillagers();
 		} finally {
-			// After the cleanup, which forgets every chest and NPC it removes,
-			// and even when it threw, so what is still placed is on record
-			placedEntityStore.flush();
+			try {
+				sightLoadedVillagers();
+			} finally {
+				// After the cleanup, which forgets every chest and NPC it
+				// removes, and even when it threw, so what is still placed
+				// is on record
+				placedEntityStore.flush();
+			}
 		}
+	}
+
+	/**
+	 * Sights the loaded villagers as well, so a crash, which runs no stop,
+	 * costs at most one round of sightings.
+	 */
+	private void gossipRound() {
+		sightLoadedVillagers();
+		profileStore.spreadGossip();
 	}
 
 	public QuestManager getQuestManager() {
@@ -677,8 +689,8 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
-	 * Sights every loaded villager at stop: one whose chunk stayed loaded
-	 * since it was last sighted would look long vanished to the next start.
+	 * Sights every loaded villager: one whose chunk stayed loaded since it
+	 * was last sighted would look long vanished to the next start.
 	 */
 	private void sightLoadedVillagers() {
 		for (World world : Bukkit.getWorlds()) {
