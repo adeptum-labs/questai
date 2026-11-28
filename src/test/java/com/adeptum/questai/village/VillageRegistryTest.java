@@ -247,12 +247,21 @@ class VillageRegistryTest {
 		final NamedVillage claimed = registry.claim(
 			VillageKey.from(WORLD_ID, 100, 100), at(100, 100), "Ravenhollow");
 
-		final String id = VillageRegistry.rowIdFor(claimed);
-		final NamedVillage moved = new NamedVillage(claimed.id(), claimed.key(),
-			new StoredLocation(WORLD_ID, 300, 64, 300), claimed.name(),
-			claimed.discoveredAt());
+		final NamedVillage moved = registry.recentre(claimed,
+			new StoredLocation(WORLD_ID, 160, 64, 160));
 
-		assertEquals(id, VillageRegistry.rowIdFor(moved));
+		assertEquals(claimed.id(), moved.id());
+		assertEquals(claimed.id(),
+			registry.rowIdAt(at(moved.centre().x(), moved.centre().z())));
+	}
+
+	@Test
+	void noVillageHasARowIdOutsideEveryVillage() {
+		final VillageRegistry registry = registry();
+		registry.claim(VillageKey.from(WORLD_ID, 100, 100), at(100, 100),
+			"Ravenhollow");
+
+		assertNull(registry.rowIdAt(at(5000, 5000)));
 	}
 
 	@Test

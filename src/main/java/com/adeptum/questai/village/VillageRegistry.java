@@ -185,13 +185,12 @@ public class VillageRegistry {
 	}
 
 	/**
-	 * The persistence key for a village, shared with any store that hangs
-	 * state off a village rather than off a cell. Fixed at discovery: a
-	 * village that is re-surveyed onto a truer centre must not thereby
-	 * become a stranger to its own reputation and works.
+	 * The row id every store files the village covering this location
+	 * under, or null when none does.
 	 */
-	public static String rowIdFor(final NamedVillage village) {
-		return village.id();
+	public String rowIdAt(final Location location) {
+		final NamedVillage village = find(location);
+		return village == null ? null : village.id();
 	}
 
 	/**

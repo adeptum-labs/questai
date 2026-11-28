@@ -189,18 +189,9 @@ public class VillageFortification implements SubPlugin {
 		return enabled;
 	}
 
-	/** The works key for the village at this location, or null when none. */
-	public String rowIdAt(final Location location) {
-		if (!enabled) {
-			return null;
-		}
-		final NamedVillage village = registry.find(location);
-		return village == null ? null : VillageRegistry.rowIdFor(village);
-	}
-
 	/** True inside a village whose ladder has raised its bell tower. */
 	public boolean bellBoostApplies(final Location location) {
-		final String rowId = rowIdAt(location);
+		final String rowId = enabled ? registry.rowIdAt(location) : null;
 		final WorkState state = rowId == null ? null : worksStore.get(rowId);
 		return state != null && state.getBuiltSites()
 			.containsKey(VillageWork.BELL_TOWER.ordinal());

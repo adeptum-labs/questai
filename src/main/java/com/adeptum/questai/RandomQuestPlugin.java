@@ -484,15 +484,10 @@ public class RandomQuestPlugin implements SubPlugin {
 		return true;
 	}
 
-	/**
-	 * The dialogue's village key. Standing owns this lookup so the fortify
-	 * feature switch cannot silently gate the standing clause too; only
-	 * when standing itself is unwired does fortify's own lookup stand in.
-	 */
+	/** The dialogue's village key; none while standing is unwired. */
 	private String villageRowId(final Villager villager) {
-		final Location where = villager.getLocation();
-		return standings != null ? standings.rowIdAt(where)
-			: fortification.rowIdAt(where);
+		return standings == null ? null
+			: standings.rowIdAt(villager.getLocation());
 	}
 
 	private boolean isQuestAvailable(final Villager villager, final Player player) {

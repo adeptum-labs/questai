@@ -147,7 +147,7 @@ class VillageNameplateTest {
 			"Frostmere");
 		final PlayerMock player = server.addPlayer();
 		reputationStore.adjust(
-			VillageRegistry.rowIdFor(registry.find(at(0, 0))),
+			registry.rowIdAt(at(0, 0)),
 			player.getUniqueId(), 30);
 
 		final int home =

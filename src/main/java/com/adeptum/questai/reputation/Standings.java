@@ -25,10 +25,7 @@ public final class Standings {
 
 	/** Standing with the village at this location; zero outside any. */
 	public int at(final Location location, final UUID playerId) {
-		final NamedVillage village =
-			location == null ? null : registry.find(location);
-		return village == null ? 0
-			: store.get(VillageRegistry.rowIdFor(village), playerId);
+		return of(registry.rowIdAt(location), playerId);
 	}
 
 	/** Standing keyed directly by row id, for callers that carry one. */
@@ -36,10 +33,9 @@ public final class Standings {
 		return rowId == null ? 0 : store.get(rowId, playerId);
 	}
 
-	/** The works key for the village at this location, or null when none. */
+	/** The row id of the village at this location, or null when none. */
 	public String rowIdAt(final Location location) {
-		final NamedVillage village = registry.find(location);
-		return village == null ? null : VillageRegistry.rowIdFor(village);
+		return registry.rowIdAt(location);
 	}
 
 	/**
@@ -64,7 +60,7 @@ public final class Standings {
 		if (village == null || delta == 0) {
 			return;
 		}
-		final String rowId = VillageRegistry.rowIdFor(village);
+		final String rowId = village.id();
 		final int before = store.get(rowId, player.getUniqueId());
 		final int after = store.adjust(rowId, player.getUniqueId(), delta);
 		if (Reputation.standing(before) != Reputation.standing(after)) {

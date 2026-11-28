@@ -242,7 +242,7 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 		final UUID playerId) {
 
 		return standings == null ? 0
-			: standings.of(VillageRegistry.rowIdFor(village), playerId);
+			: standings.of(village.id(), playerId);
 	}
 
 	/** The line under the name: how the village feels, and by how much. */
