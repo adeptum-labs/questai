@@ -100,7 +100,7 @@ public class StarfallManager implements SubPlugin {
 
 		seeking = true;
 		final Location from = anchor.getLocation();
-		GroundSearch.find(() -> impactCandidate(from), Starfall.MAX_IMPACT_TRIES,
+		GroundSearch.find(plugin, () -> impactCandidate(from), Starfall.MAX_IMPACT_TRIES,
 			StarfallManager::impactAt, impact -> {
 				seeking = false;
 				land(anchor, impact);

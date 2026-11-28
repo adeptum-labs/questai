@@ -709,7 +709,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		final QuestObjective.Type type = quest.getObjective().getType();
 
 		if (type == TREASURE || type == FIND_NPC) {
-			QuestDestinations.settle(quest.getDestination(),
+			QuestDestinations.settle(plugin, quest.getDestination(),
 				spot -> placeFind(player, quest, spot),
 				() -> loseTrail(player, quest));
 		} else if (type == DELIVERY) {

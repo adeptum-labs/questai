@@ -30,6 +30,7 @@ import java.util.stream.Stream;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
+import org.bukkit.plugin.Plugin;
 
 /**
  * Where a quest leads. A destination is chosen when the quest is offered,
@@ -111,7 +112,7 @@ public final class QuestDestinations {
 	 * in its chunk, or else at a few places near it, or else at a few
 	 * chosen afresh. Runs {@code lost} when none of them has any.
 	 */
-	public static void settle(final Location destination,
+	public static void settle(final Plugin plugin, final Location destination,
 		final Consumer<Location> found, final Runnable lost) {
 
 		final World world = destination.getWorld();
@@ -119,7 +120,7 @@ public final class QuestDestinations {
 			Stream.generate(() -> near(destination)).limit(NEAR_PLACES),
 			Stream.generate(() -> choose(world)).limit(FRESH_PLACES))
 			.flatMap(Function.identity()).iterator();
-		GroundSearch.find(places::next, 1 + NEAR_PLACES + FRESH_PLACES,
+		GroundSearch.find(plugin, places::next, 1 + NEAR_PLACES + FRESH_PLACES,
 			QuestDestinations::groundIn, found, lost);
 	}
 

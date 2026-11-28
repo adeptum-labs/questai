@@ -24,8 +24,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.logging.Level;
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.plugin.Plugin;
 
 /**
  * Looks for a spot somewhere no player may be without holding up the
@@ -40,38 +40,68 @@ public final class GroundSearch {
 
 	/**
 	 * Tries candidates one after another until a spot is found or the
-	 * tries run out.
+	 * tries run out. A search stops, saying nothing, once the plugin is
+	 * disabled.
 	 *
 	 * @param candidates the next place to try, x and z being what counts
 	 * @param spotAt     the spot at a loaded candidate, or null for none
 	 * @param found      handed the spot found
-	 * @param none       run once every try came to nothing
+	 * @param none       run once every try came to nothing, or looking failed
 	 */
-	public static void find(final Supplier<Location> candidates,
-		final int tries, final UnaryOperator<Location> spotAt,
-		final Consumer<Location> found, final Runnable none) {
+	public static void find(final Plugin plugin,
+		final Supplier<Location> candidates, final int tries,
+		final UnaryOperator<Location> spotAt, final Consumer<Location> found,
+		final Runnable none) {
 
-		if (tries <= 0) {
-			none.run();
-			return;
-		}
-		final Location candidate = candidates.get();
-		candidate.getWorld().getChunkAtAsync(candidate.getBlockX() >> 4,
-			candidate.getBlockZ() >> 4, true).whenComplete((chunk, failure) -> {
-				try {
-					final Location spot = failure == null
-						? spotAt.apply(candidate) : null;
-					if (spot == null) {
-						find(candidates, tries - 1, spotAt, found, none);
-					} else {
-						found.accept(spot);
+		new Search(plugin, candidates, spotAt, found, none).next(tries);
+	}
+
+	private record Search(Plugin plugin, Supplier<Location> candidates,
+		UnaryOperator<Location> spotAt, Consumer<Location> found,
+		Runnable none) {
+
+		void next(final int tries) {
+			if (tries <= 0) {
+				none.run();
+				return;
+			}
+			final Location candidate = candidates.get();
+			candidate.getWorld().getChunkAtAsync(candidate.getBlockX() >> 4,
+				candidate.getBlockZ() >> 4, true).whenComplete((chunk, failure) -> {
+					if (plugin.isEnabled()) {
+						lookAt(candidate, failure == null && chunk != null, tries);
 					}
-				} catch (final RuntimeException e) {
-					// The future would swallow it, and leave the caller waiting
-					Bukkit.getLogger().log(Level.SEVERE,
-						"Could not look for ground at " + candidate, e);
-					none.run();
+				});
+		}
+
+		/**
+		 * Looks at a candidate whose chunk loaded, one cancelled being a
+		 * miss, and hands a spot found over. The future would swallow what
+		 * is thrown: it is logged here, and a failure taking the spot is
+		 * not one finding it.
+		 */
+		private void lookAt(final Location candidate, final boolean loaded,
+			final int tries) {
+
+			final Location spot;
+			try {
+				spot = loaded ? spotAt.apply(candidate) : null;
+				if (spot == null) {
+					next(tries - 1);
+					return;
 				}
-			});
+			} catch (final Throwable e) {
+				plugin.getLogger().log(Level.SEVERE,
+					"Could not look for ground at " + candidate, e);
+				none.run();
+				return;
+			}
+			try {
+				found.accept(spot);
+			} catch (final Throwable e) {
+				plugin.getLogger().log(Level.SEVERE,
+					"Could not take the ground found at " + spot, e);
+			}
+		}
 	}
 }
