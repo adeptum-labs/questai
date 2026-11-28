@@ -55,10 +55,12 @@ class StarfallManagerTest {
 
 	/**
 	 * A world that keeps the chunk tickets handed to it, and drops items
-	 * that may be told to last, which MockBukkit's own do not implement.
+	 * that may be told to last, which MockBukkit's own do not implement,
+	 * or fails each drop once it has made the item.
 	 */
 	private static final class TicketedWorld extends AsyncChunkWorldMock {
 		private final Set<String> tickets = new HashSet<>();
+		private boolean failDrops;
 
 		TicketedWorld() {
 			super("stars");
@@ -80,6 +82,9 @@ class StarfallManagerTest {
 			};
 			item.setLocation(location);
 			MockBukkit.getMock().registerEntity(item);
+			if (failDrops) {
+				throw new IllegalStateException("The drop went wrong");
+			}
 			return item;
 		}
 
@@ -158,6 +163,16 @@ class StarfallManagerTest {
 		tickUntilLanded();
 
 		server.getScheduler().performTicks(Starfall.SMOKE_TICKS + 40L);
+
+		assertTrue(world.tickets.isEmpty());
+	}
+
+	@Test
+	void nothingIsHeldOnceAStarFailsToComeDown() {
+		world.failDrops = true;
+		stars.land(anchor, impact());
+
+		assertThrows(IllegalStateException.class, this::tickUntilLanded);
 
 		assertTrue(world.tickets.isEmpty());
 	}

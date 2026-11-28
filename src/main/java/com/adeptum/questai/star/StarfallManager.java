@@ -220,14 +220,23 @@ public class StarfallManager implements SubPlugin {
 
 	private void impact(final Location center) {
 		final ThreadLocalRandom rng = ThreadLocalRandom.current();
-		carveCrater(center, rng);
-		dropFragment(center);
-		spawnGuards(center, rng);
-		announce(center);
-		beginSmoke(center);
-		// Only the smoke, and the fragment and guards about it, stay held
-		List.copyOf(held).stream().filter(chunk -> !isUnder(center, chunk)
-			&& isNear(center, chunk)).forEach(this::release);
+		boolean smoking = false;
+		try {
+			carveCrater(center, rng);
+			dropFragment(center);
+			spawnGuards(center, rng);
+			announce(center);
+			beginSmoke(center);
+			smoking = true;
+		} finally {
+			// Only the smoke, and the fragment and guards about it, stay held
+			releaseRound(center, smoking);
+		}
+	}
+
+	private void releaseRound(final Location center, final boolean keepCenter) {
+		List.copyOf(held).stream().filter(chunk -> isNear(center, chunk)
+			&& !(keepCenter && isUnder(center, chunk))).forEach(this::release);
 	}
 
 	private static boolean isNear(final Location where, final Chunk chunk) {
