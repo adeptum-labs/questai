@@ -35,6 +35,7 @@ import java.util.UUID;
 import java.util.logging.Level;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -252,7 +253,7 @@ public class VillageTeleportStones implements SubPlugin {
 			centre.getWorld().getChunkAtAsync(centre.getBlockX() >> 4,
 				centre.getBlockZ() >> 4, true).whenComplete((chunk, failure) -> {
 					travelling.remove(player.getUniqueId());
-					arrive(player, centre, now, failure);
+					arrive(player, centre, chunk, now, failure);
 				});
 		} catch (final RuntimeException e) {
 			travelling.remove(player.getUniqueId());
@@ -260,12 +261,19 @@ public class VillageTeleportStones implements SubPlugin {
 		}
 	}
 
-	/** The future would swallow a failure, so it is logged here. */
+	/**
+	 * The future would swallow a failure, so it is logged here. A load
+	 * cancelled, as on a world unloading, comes back with no chunk, and
+	 * the journey fails rather than loading it on the server thread.
+	 */
 	private void arrive(final Player player, final Location centre,
-		final long now, final Throwable failure) {
+		final Chunk chunk, final long now, final Throwable failure) {
 
-		if (failure != null) {
+		if (failure != null || chunk == null) {
 			failedJourney(centre, failure);
+			return;
+		}
+		if (!plugin.isEnabled()) {
 			return;
 		}
 		try {

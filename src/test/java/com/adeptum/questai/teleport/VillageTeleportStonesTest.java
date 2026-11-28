@@ -73,8 +73,11 @@ class VillageTeleportStonesTest {
 	private VillageRegistry registry;
 	private TeleportStoneStore store;
 	private VillageTeleportStones stones;
+	private JavaPlugin plugin;
 	/** Whether loading a chunk throws at once, as a broken server may. */
 	private boolean refusingLoads;
+	/** Whether a chunk load comes back empty, as a cancelled one does. */
+	private boolean cancellingLoads;
 
 	/** The row that kept its name, and the one it took in. */
 	private NamedVillage survivor;
@@ -91,12 +94,17 @@ class VillageTeleportStonesTest {
 				if (refusingLoads) {
 					throw new IllegalStateException("the chunk system is down");
 				}
+				if (cancellingLoads) {
+					return CompletableFuture.completedFuture(null);
+				}
 				return super.getChunkAtAsync(x, z, generate, urgent);
 			}
 		};
 		server.addWorld(world);
 
-		final JavaPlugin plugin = mock(JavaPlugin.class);
+		plugin = mock(JavaPlugin.class);
+		when(plugin.isEnabled()).thenReturn(true);
+		when(plugin.getServer()).thenReturn(server);
 		when(plugin.getDataFolder()).thenReturn(tempDir.toFile());
 		final Logger quiet = Logger.getAnonymousLogger();
 		quiet.setUseParentHandlers(false);
@@ -160,6 +168,33 @@ class VillageTeleportStonesTest {
 		use(player, homeStone());
 
 		assertEquals(0, player.getLocation().getBlockX(), "ready to use again");
+	}
+
+	@Test
+	void aStoneWhoseVillageGroundIsNotLoadedTakesNoOneAnywhere() {
+		final PlayerMock player = server.addPlayer();
+		player.teleport(at(900, 900));
+		cancellingLoads = true;
+		use(player, homeStone());
+
+		cancellingLoads = false;
+		assertEquals(900, player.getLocation().getBlockX(), "nowhere to land");
+		use(player, homeStone());
+
+		assertEquals(0, player.getLocation().getBlockX(), "ready to use again");
+	}
+
+	@Test
+	void aStoneTakesNoOneAnywhereOnceStoppedWhileItsVillageLoads() {
+		final PlayerMock player = server.addPlayer();
+		player.teleport(at(900, 900));
+		world.holdChunkLoads();
+		use(player, homeStone());
+
+		when(plugin.isEnabled()).thenReturn(false);
+		world.finishChunkLoads();
+
+		assertEquals(900, player.getLocation().getBlockX());
 	}
 
 	@Test
