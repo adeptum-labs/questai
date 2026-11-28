@@ -683,6 +683,9 @@ public class RandomQuestPlugin implements SubPlugin {
 		} else if (type == DELIVERY) {
 			player.getInventory().addItem(
 				createMapItem(quest, "Delivery"), DeliveryPackage.create(quest));
+		} else if (type == COLLECT) {
+			questManager.findQuest(player, quest.getId()).setHeldOnAccept(
+				held(player, Material.matchMaterial(quest.getObjective().getTarget())));
 		}
 	}
 
@@ -1079,18 +1082,24 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
-	 * A collect quest counts what the player holds: an item dropped and
-	 * picked up again counts once, and only what fit is counted.
+	 * A collect quest counts what the player holds beyond what they held on
+	 * taking it on: an item dropped and picked up again counts once, and
+	 * only what fit is counted.
 	 */
 	private void countCollected(final Player player, final Material material) {
 		final QuestProgress progress =
 			questManager.findQuest(player, COLLECT, material.name());
 		if (progress != null) {
-			progress.setCurrent(Arrays.stream(player.getInventory().getContents())
-				.filter(item -> item != null && item.getType() == material)
-				.mapToInt(ItemStack::getAmount).sum());
+			progress.setCurrent(Math.max(0,
+				held(player, material) - progress.getHeldOnAccept()));
 			reportProgress(player, progress, "collected");
 		}
+	}
+
+	private static int held(final Player player, final Material material) {
+		return Arrays.stream(player.getInventory().getContents())
+			.filter(item -> item != null && item.getType() == material)
+			.mapToInt(ItemStack::getAmount).sum();
 	}
 
 	private void handleKill(final Player killer, final String target) {

@@ -325,6 +325,29 @@ class WorldQuestTest {
 	}
 
 	@Test
+	void whatThePlayerHeldOnAcceptingDoesNotCount() {
+		final Player player = server.addPlayer();
+		player.getInventory().addItem(new ItemStack(Material.OAK_LOG, 4));
+		final Quest quest = collecting(player, Material.OAK_LOG, 5);
+
+		pickUp(player, Material.OAK_LOG, 3, 3);
+
+		assertEquals(3, collected(player, quest));
+	}
+
+	@Test
+	void holdingLessThanOnAcceptingCountsNothing() {
+		final Player player = server.addPlayer();
+		player.getInventory().addItem(new ItemStack(Material.OAK_LOG, 4));
+		final Quest quest = collecting(player, Material.OAK_LOG, 5);
+		player.getInventory().remove(Material.OAK_LOG);
+
+		pickUp(player, Material.OAK_LOG, 2, 2);
+
+		assertEquals(0, collected(player, quest));
+	}
+
+	@Test
 	void aPickupOnlyPartlyTakenCountsWhatWasTaken() {
 		final Player player = server.addPlayer();
 		final Quest quest = collecting(player, Material.OAK_LOG, 5);
