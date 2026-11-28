@@ -230,6 +230,23 @@ class YamlFileTest {
 	}
 
 	@Test
+	void aChangeIsStillPendingAfterItsWriterThrew() {
+		final AtomicInteger calls = new AtomicInteger();
+		final YamlFile file = new YamlFile(plugin, NAME, config -> {
+			if (calls.incrementAndGet() == 1) {
+				throw new IllegalStateException("half-built row");
+			}
+			config.set("rows.a", 1);
+		});
+		file.markDirty();
+
+		assertThrows(IllegalStateException.class, file::flush);
+		file.flush();
+
+		assertEquals(1, reread().getInt("rows.a"));
+	}
+
+	@Test
 	void aMalformedRowIsKeptAndWrittenBack() throws IOException {
 		seed("""
 			rows:

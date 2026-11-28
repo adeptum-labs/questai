@@ -206,6 +206,18 @@ public final class YamlFile {
 		if (!dirty.getAndSet(false)) {
 			return null;
 		}
+		try {
+			final String text = render();
+			return new Snapshot(generation.incrementAndGet(), text);
+		} catch (final RuntimeException e) {
+			// Still dirty, or a writer that failed once would drop the change
+			// and the shutdown flush would find nothing to write
+			dirty.set(true);
+			throw e;
+		}
+	}
+
+	private String render() {
 		final YamlConfiguration config = new YamlConfiguration();
 		writer.accept(config);
 		// A live row filed under a kept row's key has replaced it for good:
@@ -218,7 +230,7 @@ public final class YamlFile {
 			list.addAll(items);
 			config.set(path, list);
 		});
-		return new Snapshot(generation.incrementAndGet(), config.saveToString());
+		return config.saveToString();
 	}
 
 	private static void restore(final YamlConfiguration config,
