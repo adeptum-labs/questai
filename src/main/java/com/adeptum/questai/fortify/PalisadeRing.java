@@ -1,5 +1,6 @@
 package com.adeptum.questai.fortify;
 
+import com.adeptum.questai.utility.ChunkArea;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -95,6 +96,19 @@ public final class PalisadeRing {
 		final boolean forwards) {
 
 		return cell(slot, forwards ? 0 : length(slot.kind()) - 1);
+	}
+
+	/**
+	 * The chunks a slot's work touches: its piece, the end posts either side
+	 * of it and the brackets inside and outside the wall line.
+	 */
+	public static ChunkArea reach(final RingModule slot) {
+		final RingCell before = cell(slot, -1);
+		final RingCell after = cell(slot, length(slot.kind()));
+		return ChunkArea.spanning(Math.min(before.x(), after.x()) - 1,
+			Math.min(before.z(), after.z()) - 1,
+			Math.max(before.x(), after.x()) + 1,
+			Math.max(before.z(), after.z()) + 1);
 	}
 
 	/** True once every slot of the ring has been built or skipped. */

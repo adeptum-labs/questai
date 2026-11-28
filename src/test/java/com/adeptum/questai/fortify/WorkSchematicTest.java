@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.adeptum.questai.utility.ChunkArea;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -126,5 +127,15 @@ class WorkSchematicTest {
 		assertTrue(roles.contains(PaletteRole.DOOR));
 		assertTrue(roles.contains(PaletteRole.LADDER));
 		assertTrue(roles.contains(PaletteRole.CAMPFIRE));
+	}
+
+	@Test
+	void aSiteReachesAsFarAsItsTurnedFootprint() {
+		final WorkSchematic gate = WorkSchematic.load("structures/gate.txt");
+
+		assertEquals(new ChunkArea(0, 0, 1, 0), gate.reach(10, 0, 0));
+		assertEquals(new ChunkArea(0, 0, 1, 0), gate.reach(10, 0, 1));
+		assertEquals(new ChunkArea(0, 0, 0, 1), gate.reach(0, 10, 0));
+		assertEquals(new ChunkArea(0, 0, 0, 1), gate.reach(0, 10, 1));
 	}
 }

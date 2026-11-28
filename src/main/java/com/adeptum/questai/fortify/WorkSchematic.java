@@ -1,5 +1,6 @@
 package com.adeptum.questai.fortify;
 
+import com.adeptum.questai.utility.ChunkArea;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -39,6 +40,13 @@ public final class WorkSchematic {
 		this.depth = depth;
 		this.height = height;
 		this.byStage = byStage;
+	}
+
+	/** The chunks the plan covers laid from this origin, turned so. */
+	public ChunkArea reach(final int x, final int z, final int quarterTurns) {
+		final boolean turned = Math.floorMod(quarterTurns, 2) != 0;
+		return ChunkArea.spanning(x, z, x + (turned ? depth : width) - 1,
+			z + (turned ? width : depth) - 1);
 	}
 
 	/** Everything this stage places, in no particular order. */

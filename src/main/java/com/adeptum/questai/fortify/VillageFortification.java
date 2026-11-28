@@ -576,7 +576,9 @@ public class VillageFortification implements SubPlugin {
 		final VillageWork work = VillageWork.byTier(state.getTier());
 		final WorkSchematic schematic = WorkSchematics.of(work);
 		final Location site = siteLocation(state);
-		if (schematic == null || site == null || !witnessed(site)) {
+		if (schematic == null || site == null || !witnessed(site)
+			|| !schematic.reach(site.getBlockX(), site.getBlockZ(),
+				state.getRotation()).loadedIn(site.getWorld())) {
 			return;
 		}
 		if (state.getStage() >= BuildStage.values().length) {
@@ -978,21 +980,16 @@ public class VillageFortification implements SubPlugin {
 	}
 
 	/**
-	 * True when every cell of a slot lies in a chunk somebody has loaded. A
-	 * module is four cells long and can straddle a border; reading the far
-	 * side unloaded would write the slot off for a reason that has nothing
-	 * to do with the ground.
+	 * True when all a slot's work, its end posts too, lies in chunks
+	 * somebody has loaded. A module is four cells long and can straddle a
+	 * border; reading the far side unloaded would write the slot off for a
+	 * reason that has nothing to do with the ground, and the server would
+	 * load it to be read.
 	 */
 	private static boolean slotLoaded(final org.bukkit.World world,
 		final PalisadeRing.RingModule slot) {
 
-		for (int i = 0; i < PalisadeRing.length(slot.kind()); i++) {
-			final PalisadeRing.RingCell cell = PalisadeRing.cell(slot, i);
-			if (!world.isChunkLoaded(cell.x() >> 4, cell.z() >> 4)) {
-				return false;
-			}
-		}
-		return true;
+		return PalisadeRing.reach(slot).loadedIn(world);
 	}
 
 	/**
@@ -1295,9 +1292,7 @@ public class VillageFortification implements SubPlugin {
 
 		for (final int index : gaps) {
 			final PalisadeRing.RingModule slot = slotAt(ring, index);
-			if (slot != null
-				&& world.isChunkLoaded(slot.x() >> 4, slot.z() >> 4)) {
-
+			if (slot != null && slotLoaded(world, slot)) {
 				pullStakes(world, slot);
 			}
 		}

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.adeptum.questai.utility.ChunkArea;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -159,5 +160,17 @@ class PalisadeRingTest {
 			backward++;
 		}
 		assertEquals(size, built.size(), "the fronts missed or repeated");
+	}
+
+	/** The end post past a module's last cell lies in the chunk beside it. */
+	@Test
+	void aSlotReachesAsFarAsItsEndPostsAndBrackets() {
+		final PalisadeRing.RingModule module = new PalisadeRing.RingModule(
+			12, 5, 0, PalisadeRing.Kind.MODULE_A);
+		final PalisadeRing.RingModule onTheEdge = new PalisadeRing.RingModule(
+			4, 15, 0, PalisadeRing.Kind.FILLER);
+
+		assertEquals(new ChunkArea(0, 0, 1, 0), PalisadeRing.reach(module));
+		assertEquals(new ChunkArea(0, 0, 0, 1), PalisadeRing.reach(onTheEdge));
 	}
 }
