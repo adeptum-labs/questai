@@ -87,6 +87,8 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerPickupItemEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.MapMeta;
@@ -172,6 +174,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			gossipTask.cancel();
 			ambientGreetingTask.cancel();
 			questManager.cleanupAllQuests();
+			sightLoadedVillagers();
 		} finally {
 			// After the cleanup, which forgets every chest and NPC it removes,
 			// and even when it threw, so what is still placed is on record
@@ -363,7 +366,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		if (uniqueName == null) {
 			return;
 		}
-		profileStore.updateLocation(villager.getUniqueId(), villager.getLocation());
+		sight(villager);
 
 		event.setCancelled(true);
 		final Player player = event.getPlayer();
@@ -665,6 +668,16 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
+	 * Sights every loaded villager at stop: one whose chunk stayed loaded
+	 * since it was last sighted would look long vanished to the next start.
+	 */
+	private void sightLoadedVillagers() {
+		for (World world : Bukkit.getWorlds()) {
+			world.getEntitiesByClass(Villager.class).forEach(this::sight);
+		}
+	}
+
+	/**
 	 * Applies the stored unique name to a villager, or generates one if the
 	 * villager has not been named yet.
 	 */
@@ -675,8 +688,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		} else {
 			villager.setCustomName("§a" + name);
 			villager.setCustomNameVisible(true);
-			profileStore.updateLocation(villager.getUniqueId(),
-				villager.getLocation());
+			sight(villager);
 		}
 	}
 
@@ -707,8 +719,7 @@ public class RandomQuestPlugin implements SubPlugin {
 					villager.setCustomName("§a" + uniqueName);
 					villager.setCustomNameVisible(true);
 					if (villager.isValid()) {
-						profileStore.updateLocation(villager.getUniqueId(),
-							villager.getLocation());
+						sight(villager);
 					}
 				});
 			} catch (Exception e) {
@@ -968,9 +979,38 @@ public class RandomQuestPlugin implements SubPlugin {
 					armorStand.setPersistent(false);
 					armorStand.remove();
 				}
-			} else if (entity instanceof Villager villager) {
+			}
+		}
+	}
+
+	/**
+	 * Names, and sights, the villagers of a chunk: a chunk's entities load
+	 * apart from it, often after its load event, which then sees none.
+	 */
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onEntitiesLoad(EntitiesLoadEvent event) {
+		for (final Entity entity : event.getEntities()) {
+			if (entity instanceof Villager villager) {
 				applyVillagerName(villager);
 			}
 		}
+	}
+
+	/**
+	 * Sights the villagers of a chunk as it unloads, so one that stood in a
+	 * loaded chunk all along is not taken for vanished.
+	 */
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onEntitiesUnload(EntitiesUnloadEvent event) {
+		for (final Entity entity : event.getEntities()) {
+			if (entity instanceof Villager villager) {
+				sight(villager);
+			}
+		}
+	}
+
+	private void sight(final Villager villager) {
+		profileStore.updateLocation(villager.getUniqueId(),
+			villager.getLocation());
 	}
 }

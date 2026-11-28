@@ -24,6 +24,8 @@ import com.adeptum.questai.dialogue.ConversationManager;
 import com.adeptum.questai.event.VillageEventManager;
 import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.service.QuestGenerationService;
+import com.adeptum.questai.villager.StoredLocation;
+import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +35,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,10 +55,13 @@ import static org.mockito.Mockito.*;
  */
 class VillagerLifecycleTest {
 
+	private static final long FORTY_DAYS_MILLIS = 40L * 24 * 60 * 60 * 1000;
+
 	private ServerMock server;
 	private PluginMock plugin;
 	private WorldMock world;
 	private VillagerProfileStore profiles;
+	private RandomQuestPlugin quests;
 
 	@BeforeEach
 	void setUp() {
@@ -64,7 +71,7 @@ class VillagerLifecycleTest {
 		profiles = new VillagerProfileStore(plugin);
 		final VillageEventManager events =
 			new VillageEventManager(plugin, profiles, mock(Standings.class));
-		final RandomQuestPlugin quests = new RandomQuestPlugin(plugin,
+		quests = new RandomQuestPlugin(plugin,
 			mock(ConversationManager.class), mock(QuestGenerationService.class),
 			prompt -> "Edric Stone\ngruff, kind\nBack again?", profiles,
 			events, null);
@@ -96,6 +103,59 @@ class VillagerLifecycleTest {
 		server.getScheduler().performOneTick();
 		assertTrue(profiles.hasProfile(villager.getUniqueId()));
 		return villager;
+	}
+
+	/** Makes the villager look last seen long ago, and somewhere else. */
+	private void lastSeenLongAgo(final Villager villager) {
+		final VillagerProfile profile = profiles.get(villager.getUniqueId());
+		profile.setLocation(null);
+		profile.setSeen(System.currentTimeMillis() - FORTY_DAYS_MILLIS);
+	}
+
+	private void assertJustSeen(final Villager villager) {
+		final VillagerProfile profile = profiles.get(villager.getUniqueId());
+		assertEquals(StoredLocation.from(villager.getLocation()),
+			profile.getLocation());
+		assertTrue(profile.getSeen() > System.currentTimeMillis() - 60_000L);
+	}
+
+	@Test
+	void aVillagerNamedIsSeenWhereItStands() {
+		assertJustSeen(namedVillager(at(10, 20)));
+	}
+
+	@Test
+	void aVillagerIsSeenWhenItsEntitiesLoad() {
+		final Villager villager = namedVillager(at(0, 0));
+		lastSeenLongAgo(villager);
+
+		server.getPluginManager().callEvent(new EntitiesLoadEvent(
+			villager.getLocation().getChunk(), List.of(villager)));
+
+		assertJustSeen(villager);
+	}
+
+	@Test
+	void aVillagerIsSeenWhenItsEntitiesUnload() {
+		final Villager villager = namedVillager(at(0, 0));
+		lastSeenLongAgo(villager);
+
+		server.getPluginManager().callEvent(new EntitiesUnloadEvent(
+			villager.getLocation().getChunk(), List.of(villager)));
+
+		assertJustSeen(villager);
+	}
+
+	/** One whose chunk never unloaded would otherwise look long vanished. */
+	@Test
+	void everyLoadedVillagerIsSeenAtStop() {
+		final Villager villager = namedVillager(at(0, 0));
+		quests.onEnable();
+		lastSeenLongAgo(villager);
+
+		quests.onDisable();
+
+		assertJustSeen(villager);
 	}
 
 	/**
