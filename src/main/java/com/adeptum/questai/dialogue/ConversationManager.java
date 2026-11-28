@@ -89,7 +89,10 @@ public class ConversationManager {
 	private final VillagerProfileStore profileStore;
 	private final LongSupplier clock;
 	private final Map<UUID, ConversationState> conversations = new ConcurrentHashMap<>();
-	/** When each player may next be answered by the model; server thread. */
+	/**
+	 * When each player may next be answered by the model; waits that are
+	 * over go as the next one starts. Server thread.
+	 */
 	private final Map<UUID, Long> quietUntil = new HashMap<>();
 
 	private QuestManager questManager;
@@ -701,8 +704,9 @@ public class ConversationManager {
 	}
 
 	private void waitForReply(final Player player) {
-		quietUntil.put(player.getUniqueId(),
-			clock.getAsLong() + REPLY_WAIT_LIMIT_MILLIS);
+		final long now = clock.getAsLong();
+		quietUntil.values().removeIf(until -> until <= now);
+		quietUntil.put(player.getUniqueId(), now + REPLY_WAIT_LIMIT_MILLIS);
 	}
 
 	private void coolDown(final Player player) {
