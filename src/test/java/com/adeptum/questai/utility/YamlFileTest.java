@@ -44,6 +44,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Handler;
+import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -75,6 +76,28 @@ class YamlFileTest {
 		final Logger quiet = Logger.getAnonymousLogger();
 		quiet.setUseParentHandlers(false);
 		when(plugin.getLogger()).thenReturn(quiet);
+	}
+
+	/** Everything the plugin logs from now on. */
+	private List<LogRecord> logged() {
+		final List<LogRecord> logged = new ArrayList<>();
+		plugin.getLogger().addHandler(new Handler() {
+			@Override
+			public void publish(final LogRecord record) {
+				logged.add(record);
+			}
+
+			@Override
+			public void flush() {
+				// Nothing is buffered
+			}
+
+			@Override
+			public void close() {
+				// Nothing to release
+			}
+		});
+		return logged;
 	}
 
 	private YamlFile file() {
@@ -249,21 +272,7 @@ class YamlFileTest {
 	void aSaveThatKeepsFailingBacksOffToAMinuteAndTracesOnce()
 		throws Throwable {
 
-		final List<LogRecord> logged = new ArrayList<>();
-		plugin.getLogger().addHandler(new Handler() {
-			@Override
-			public void publish(final LogRecord record) {
-				logged.add(record);
-			}
-
-			@Override
-			public void flush() {
-			}
-
-			@Override
-			public void close() {
-			}
-		});
+		final List<LogRecord> logged = logged();
 		final YamlFile file = file();
 		rows.put("a", 1);
 		file.markDirty();
@@ -289,6 +298,24 @@ class YamlFileTest {
 		file.markDirty();
 		letTheFlushRun();
 		assertEquals(2, reread().getInt("rows.a"), "saved without the wait");
+	}
+
+	@Test
+	void aShutdownFlushThatFailsInsideAFailingStreakSaysSo() throws Throwable {
+		final List<LogRecord> logged = logged();
+		final YamlFile file = file();
+		rows.put("a", 1);
+		file.markDirty();
+
+		whileReadOnly(() -> {
+			letTheFlushRun();
+			file.flush();
+		});
+
+		assertEquals(1, logged.stream()
+			.filter(record -> record.getLevel() == Level.SEVERE
+				&& record.getThrown() == null)
+			.count(), "the flush's own failure is not left at a trace");
 	}
 
 	/** Runs the action while nothing can be created in the folder. */

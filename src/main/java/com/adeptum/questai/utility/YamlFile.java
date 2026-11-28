@@ -299,8 +299,9 @@ public final class YamlFile {
 				snapshot = latest;
 			}
 		} finally {
-			if (snapshot != null) {
-				write(snapshot);
+			if (snapshot != null && !write(snapshot)) {
+				plugin.getLogger().severe("Could not save " + file.getName()
+					+ " on stop; the changes since its last save are lost");
 			}
 		}
 	}
@@ -350,17 +351,21 @@ public final class YamlFile {
 	/**
 	 * Writes the snapshot unless it or a newer one is already on disk: the
 	 * shutdown flush may overtake a write that was handed off just before.
+	 *
+	 * @return whether the snapshot, or a newer one, is on disk
 	 */
-	private void write(final Snapshot snapshot) {
+	private boolean write(final Snapshot snapshot) {
 		synchronized (writeLock) {
 			if (snapshot.generation() > written) {
 				save(snapshot);
 			}
-			if (snapshot.generation() <= written) {
+			final boolean landed = snapshot.generation() <= written;
+			if (landed) {
 				// On disk, or overtaken by a newer save: the shutdown flush
 				// no longer needs this copy of the whole file
 				handedOff.compareAndSet(snapshot, null);
 			}
+			return landed;
 		}
 	}
 
