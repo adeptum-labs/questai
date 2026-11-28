@@ -127,8 +127,7 @@ public final class BuiltBlocks {
 	}
 
 	private static Cached cache(final VillageWork work) {
-		final WorkSchematic schematic =
-			WorkSchematic.load(work.getSchematicResource());
+		final WorkSchematic schematic = WorkSchematics.of(work);
 		int maxY = 0;
 		final List<SchematicEntry> cells = new ArrayList<>();
 		for (final BuildStage stage : BuildStage.values()) {

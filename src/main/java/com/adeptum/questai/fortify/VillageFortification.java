@@ -11,7 +11,6 @@ import com.adeptum.questai.village.VillageRegistry;
 import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.StoredLocation;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
@@ -31,8 +30,6 @@ import org.bukkit.scheduler.BukkitTask;
 public class VillageFortification implements SubPlugin {
 
 	private static final long TICK_INTERVAL = 40L;
-	private static final Map<VillageWork, WorkSchematic> SCHEMATICS =
-		loadSchematics();
 	private static final WorkSchematic PIECE_A =
 		WorkSchematic.load("structures/palisade-module-a.txt");
 	private static final WorkSchematic PIECE_B =
@@ -103,7 +100,7 @@ public class VillageFortification implements SubPlugin {
 	 * hatch onto the ladder and floor the cell it was stranded in.
 	 */
 	private void healWatchtowerHatches() {
-		final WorkSchematic tower = SCHEMATICS.get(VillageWork.WATCHTOWER);
+		final WorkSchematic tower = WorkSchematics.of(VillageWork.WATCHTOWER);
 		if (tower == null) {
 			return;
 		}
@@ -195,18 +192,6 @@ public class VillageFortification implements SubPlugin {
 		final WorkState state = rowId == null ? null : worksStore.get(rowId);
 		return state != null && state.getBuiltSites()
 			.containsKey(VillageWork.BELL_TOWER.ordinal());
-	}
-
-	/** Every tier that comes with a point-structure drawing. */
-	private static Map<VillageWork, WorkSchematic> loadSchematics() {
-		final Map<VillageWork, WorkSchematic> map =
-			new EnumMap<>(VillageWork.class);
-		for (final VillageWork work : VillageWork.values()) {
-			if (work.getSchematicResource() != null) {
-				map.put(work, WorkSchematic.load(work.getSchematicResource()));
-			}
-		}
-		return map;
 	}
 
 	/**
@@ -380,7 +365,7 @@ public class VillageFortification implements SubPlugin {
 		if (gateSlot != null) {
 			demolishRingRun(player.getWorld(), gateSlot, site.baseY());
 		}
-		clearAndLevel(player.getWorld(), origin, SCHEMATICS.get(work),
+		clearAndLevel(player.getWorld(), origin, WorkSchematics.of(work),
 			site.rotation());
 		// The survey stakes go in while the donor is still standing there
 		advance(rowId, worksStore.get(rowId), System.currentTimeMillis());
@@ -436,7 +421,7 @@ public class VillageFortification implements SubPlugin {
 	private static WorkSite.Candidate findSite(final SiteSearch search,
 		final VillageExtent.Extent extent, final VillageWork work) {
 
-		final WorkSchematic schematic = SCHEMATICS.get(work);
+		final WorkSchematic schematic = WorkSchematics.of(work);
 		final int[] band = VillageExtent.band(extent, work);
 		if (schematic == null || band == null) {
 			return null;
@@ -474,7 +459,7 @@ public class VillageFortification implements SubPlugin {
 		}
 
 		final int rotation = Math.floorMod(slot.rotation() + 2, 4);
-		final WorkSchematic gate = SCHEMATICS.get(VillageWork.GATE);
+		final WorkSchematic gate = WorkSchematics.of(VillageWork.GATE);
 		// The passage centre, grid (5, 3), lands on the ring at the slot
 		final SchematicEntry anchor = WorkSchematic.rotate(
 			new SchematicEntry(5, 0, 3, PaletteRole.AIR, null,
@@ -551,7 +536,7 @@ public class VillageFortification implements SubPlugin {
 		final long now) {
 
 		final VillageWork work = VillageWork.byTier(state.getTier());
-		final WorkSchematic schematic = schematicFor(work);
+		final WorkSchematic schematic = WorkSchematics.of(work);
 		final Location site = siteLocation(state);
 		if (schematic == null || site == null || !witnessed(site)) {
 			return;
@@ -569,10 +554,6 @@ public class VillageFortification implements SubPlugin {
 		if (stage == BuildStage.DETAIL) {
 			finish(rowId, state, site, work, schematic);
 		}
-	}
-
-	private static WorkSchematic schematicFor(final VillageWork work) {
-		return work == null ? null : SCHEMATICS.get(work);
 	}
 
 	private static Location siteLocation(final WorkState state) {
