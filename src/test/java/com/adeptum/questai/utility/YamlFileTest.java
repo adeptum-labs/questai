@@ -390,6 +390,28 @@ class YamlFileTest {
 	}
 
 	@Test
+	void aFileThatIsNotYamlIsSetAsideRatherThanSavedOver()
+		throws IOException {
+
+		final String broken = "rows:\n  a: [1, 2\n";
+		seed(broken);
+		final YamlFile file = file();
+
+		assertTrue(file.load().getKeys(false).isEmpty());
+		rows.put("a", 3);
+		file.markDirty();
+		file.flush();
+
+		assertEquals(3, reread().getInt("rows.a"));
+		try (var aside = Files.list(folder)) {
+			final List<Path> corrupt = aside.filter(path -> path.getFileName()
+				.toString().startsWith(NAME + ".corrupt-")).toList();
+			assertEquals(1, corrupt.size());
+			assertEquals(broken, Files.readString(corrupt.get(0)));
+		}
+	}
+
+	@Test
 	void aMissingFileLoadsEmpty() {
 		assertTrue(file().load().getKeys(false).isEmpty());
 	}

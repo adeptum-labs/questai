@@ -44,6 +44,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -100,10 +101,41 @@ public final class YamlFile {
 		this.writer = writer;
 	}
 
-	/** The file's contents; empty while the file does not exist yet. */
+	/**
+	 * The file's contents; empty while the file does not exist yet. A file
+	 * that cannot be read as YAML is moved aside and the store starts
+	 * empty: the first save would otherwise replace every row in it, while
+	 * refusing to save would lose everything done until someone mends it.
+	 */
 	public YamlConfiguration load() {
-		return file.exists() ? YamlConfiguration.loadConfiguration(file)
-			: new YamlConfiguration();
+		final YamlConfiguration config = new YamlConfiguration();
+		if (!file.exists()) {
+			return config;
+		}
+		try {
+			config.load(file);
+			return config;
+		} catch (final IOException | InvalidConfigurationException e) {
+			setAside(e);
+			return new YamlConfiguration();
+		}
+	}
+
+	private void setAside(final Exception cause) {
+		final Path target = file.toPath();
+		final Path aside = target.resolveSibling(target.getFileName()
+			+ ".corrupt-" + System.currentTimeMillis());
+		try {
+			Files.move(target, aside);
+			plugin.getLogger().log(Level.SEVERE, "Could not read "
+				+ file.getName() + "; moved it to " + aside
+				+ " and started empty", cause);
+		} catch (final IOException e) {
+			cause.addSuppressed(e);
+			plugin.getLogger().log(Level.SEVERE, "Could not read "
+				+ file.getName() + " nor move it aside; the next save may "
+				+ "replace it", cause);
+		}
 	}
 
 	/**
