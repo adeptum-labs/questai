@@ -60,6 +60,31 @@ class QuestDestinationsTest {
 	}
 
 	@Test
+	void aDestinationIsChosenInsideABorderCentredAwayFromSpawn() {
+		final WorldBorder border = world.getWorldBorder();
+		border.setCenter(new Location(world, 5_000, 64, -3_000));
+		border.setSize(2_000);
+
+		for (int quest = 0; quest < 500; quest++) {
+			final Location destination = QuestDestinations.choose(world);
+			assertTrue(border.isInside(destination), destination::toString);
+		}
+	}
+
+	/** Narrower than the margin kept inside it: its centre is all there is. */
+	@Test
+	void aDestinationIsChosenInsideATinyBorder() {
+		final WorldBorder border = world.getWorldBorder();
+		border.setCenter(world.getSpawnLocation());
+		border.setSize(40);
+
+		for (int quest = 0; quest < 100; quest++) {
+			final Location destination = QuestDestinations.choose(world);
+			assertTrue(border.isInside(destination), destination::toString);
+		}
+	}
+
+	@Test
 	void aDestinationIsAsFarFromSpawnAsTheBorderAllows() {
 		world.getWorldBorder().setCenter(world.getSpawnLocation());
 		world.getWorldBorder().setSize(2_000);
