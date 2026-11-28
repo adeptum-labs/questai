@@ -281,6 +281,20 @@ openai.model: "gpt-5.4-nano"
 When `openai.api-key` is blank, the key is read from the `QUESTAI_OPENAI_API_KEY` environment variable instead.
 With neither set, the plugin logs where to put the key and disables itself.
 
+A build can bake a key into the jar's defaults through the `questai.openai.api-key` Maven property, blank
+unless set. For a jar that only runs on your own server, set it in an active profile in `~/.m2/settings.xml`:
+
+```xml
+<profile>
+  <id>questai</id>
+  <properties>
+    <questai.openai.api-key>your-api-key</questai.openai.api-key>
+  </properties>
+</profile>
+```
+
+Anyone holding such a jar holds the key, so never hand one out.
+
 Optional resource pack settings (defaults shown):
 
 ```yaml

@@ -21,6 +21,8 @@
 		<maven.compiler.source>25</maven.compiler.source>
 		<maven.compiler.target>25</maven.compiler.target>
 		<langchain4j.version>1.13.0</langchain4j.version>
+		<!-- Set it in ~/.m2/settings.xml to bake a key into a local build -->
+		<questai.openai.api-key></questai.openai.api-key>
 	</properties>
 	<repositories>
 		<repository>
@@ -103,6 +105,7 @@
 			</resource>
 			<resource>
 				<directory>${project.basedir}/src/main/config</directory>
+				<filtering>true</filtering>
 				<includes>
 					<include>config.yml</include>
 				</includes>

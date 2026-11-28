@@ -1,7 +1,8 @@
-# Leave the key blank here to read it from the QUESTAI_OPENAI_API_KEY
+# The build fills the key from the questai.openai.api-key Maven property,
+# blank unless set. Leave it blank to read the QUESTAI_OPENAI_API_KEY
 # environment variable instead. The plugin disables itself when neither
 # holds a key.
-openai.api-key: ""
+openai.api-key: "${questai.openai.api-key}"
 openai.model: "gpt-5.4-nano"
 
 # How long a single call to the model may take before it is given up on,

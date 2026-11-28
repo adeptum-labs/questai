@@ -21,14 +21,10 @@
 package com.adeptum.questai;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
+import java.io.File;
 import java.io.StringReader;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
@@ -118,22 +114,20 @@ class PluginConfigTest {
 		assertEquals(Optional.empty(), Plugin.apiKey(config, Map.of()));
 	}
 
-	/** The bundled defaults are packaged into the jar, so carry no key. */
+	/**
+	 * Reads the tracked source rather than the built copy, which a local
+	 * build may have filled with a real key.
+	 */
 	@Test
-	void bundledDefaultsCarryEveryKeyButNoApiKey() throws IOException {
-		final YamlConfiguration defaults;
-		try (InputStream stream = getClass().getClassLoader()
-			.getResourceAsStream("config.yml")) {
-			assertNotNull(stream);
-			defaults = YamlConfiguration.loadConfiguration(
-				new InputStreamReader(stream, StandardCharsets.UTF_8));
-		}
+	void trackedDefaultsCarryEveryKeyAndOnlyAKeyPlaceholder() {
+		final YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
+			new File("src/main/config/config.yml"));
 
-		assertEquals("", defaults.getString("openai.api-key"));
+		assertEquals("${questai.openai.api-key}",
+			defaults.getString("openai.api-key"));
 		assertEquals("gpt-5.4-nano", defaults.getString("openai.model"));
 		assertEquals(10, defaults.getLong("openai.timeout-seconds"));
 		assertEquals(1, defaults.getInt("openai.max-retries"));
 		assertEquals(64.0, defaults.getDouble("villages.nameplate.radius"));
-		assertEquals(Optional.empty(), Plugin.apiKey(defaults, Map.of()));
 	}
 }
