@@ -251,6 +251,21 @@ class VillagerLifecycleTest {
 	}
 
 	@Test
+	void aVillagerNeverNamedIsNamedWhenItsEntitiesLoad() {
+		HandlerList.unregisterAll(plugin);
+		final Villager villager = world.spawn(at(0, 0), Villager.class);
+		start();
+		assertFalse(profiles.hasProfile(villager.getUniqueId()));
+
+		server.getPluginManager().callEvent(new EntitiesLoadEvent(
+			villager.getLocation().getChunk(), List.of(villager)));
+		tickUntil(() -> profiles.hasProfile(villager.getUniqueId()));
+
+		assertEquals("Edric Stone", profiles.getName(villager.getUniqueId()));
+		assertEquals("§aEdric Stone", villager.getCustomName());
+	}
+
+	@Test
 	void aVillagerIsSeenWhenItsEntitiesLoad() {
 		final Villager villager = namedVillager(at(0, 0));
 		lastSeenLongAgo(villager);
