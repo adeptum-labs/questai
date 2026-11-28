@@ -25,9 +25,12 @@ import com.adeptum.questai.mob.MobForge;
 import com.adeptum.questai.mob.MobVariant;
 import com.adeptum.questai.utility.GroundSearch;
 import com.adeptum.questai.utility.SpawnGround;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
@@ -61,7 +64,8 @@ public class StarfallManager implements SubPlugin {
 	private boolean seeking;
 	private BukkitTask pollTask;
 	private BukkitTask smokeTask;
-	private Chunk ticketedChunk;
+	/** Chunks held loaded round a star coming down and under its smoke. */
+	private final List<Chunk> held = new ArrayList<>();
 
 	public StarfallManager(final JavaPlugin plugin, final MobForge mobForge) {
 		this.plugin = plugin;
@@ -82,7 +86,7 @@ public class StarfallManager implements SubPlugin {
 		if (smokeTask != null) {
 			smokeTask.cancel();
 		}
-		releaseChunkTicket();
+		List.copyOf(held).forEach(this::release);
 	}
 
 	private void poll() {
@@ -99,13 +103,62 @@ public class StarfallManager implements SubPlugin {
 		GroundSearch.find(() -> impactCandidate(from), Starfall.MAX_IMPACT_TRIES,
 			StarfallManager::impactAt, impact -> {
 				seeking = false;
-				if (plugin.isEnabled() && anchor.isOnline()
-					&& anchor.getWorld() == impact.getWorld()) {
-					cooldownUntil = System.currentTimeMillis()
-						+ Starfall.COOLDOWN_MILLIS;
-					beginStreak(anchor, impact);
-				}
+				land(anchor, impact);
 			}, () -> seeking = false);
+	}
+
+	/** Brings the star down on the impact found, seen from the anchor. */
+	/* default */ void land(final Player anchor, final Location impact) {
+		if (plugin.isEnabled() && anchor.isOnline()
+			&& anchor.getWorld() == impact.getWorld()) {
+			cooldownUntil = System.currentTimeMillis() + Starfall.COOLDOWN_MILLIS;
+			holdGroundRound(impact, () -> beginStreak(anchor, impact));
+		}
+	}
+
+	/**
+	 * Loads the chunks round the impact's off the server thread, the
+	 * crater and its guards reaching into them, and holds them loaded until
+	 * the star is down.
+	 */
+	private void holdGroundRound(final Location impact, final Runnable then) {
+		final World world = impact.getWorld();
+		final int chunkX = impact.getBlockX() >> 4;
+		final int chunkZ = impact.getBlockZ() >> 4;
+		final List<CompletableFuture<Chunk>> loads = new ArrayList<>();
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				loads.add(world.getChunkAtAsync(chunkX + dx, chunkZ + dz, true));
+			}
+		}
+		CompletableFuture.allOf(loads.toArray(CompletableFuture[]::new))
+			.whenComplete((loaded, failure) -> {
+				if (failure != null) {
+					plugin.getLogger().log(Level.WARNING,
+						"Could not load the ground round a falling star", failure);
+				} else if (plugin.isEnabled()) {
+					loads.forEach(load -> hold(load.join()));
+					then.run();
+				}
+			});
+	}
+
+	private void hold(final Chunk chunk) {
+		chunk.getWorld().addPluginChunkTicket(chunk.getX(), chunk.getZ(), plugin);
+		held.add(chunk);
+	}
+
+	private void release(final Chunk chunk) {
+		if (held.remove(chunk)) {
+			chunk.getWorld().removePluginChunkTicket(chunk.getX(), chunk.getZ(),
+				plugin);
+		}
+	}
+
+	private static boolean isUnder(final Location where, final Chunk chunk) {
+		return chunk.getWorld() == where.getWorld()
+			&& chunk.getX() == where.getBlockX() >> 4
+			&& chunk.getZ() == where.getBlockZ() >> 4;
 	}
 
 	private Player pickAnchor() {
@@ -171,9 +224,15 @@ public class StarfallManager implements SubPlugin {
 		spawnGuards(center, rng);
 		announce(center);
 		beginSmoke(center);
+		// Only the smoke, and the fragment and guards about it, stay held
+		List.copyOf(held).stream().filter(chunk -> !isUnder(center, chunk)
+			&& isNear(center, chunk)).forEach(this::release);
+	}
 
-		ticketedChunk = center.getChunk();
-		ticketedChunk.addPluginChunkTicket(plugin);
+	private static boolean isNear(final Location where, final Chunk chunk) {
+		return chunk.getWorld() == where.getWorld()
+			&& Math.abs(chunk.getX() - (where.getBlockX() >> 4)) <= 1
+			&& Math.abs(chunk.getZ() - (where.getBlockZ() >> 4)) <= 1;
 	}
 
 	/**
@@ -297,16 +356,11 @@ public class StarfallManager implements SubPlugin {
 				ticks += 20;
 				if (ticks >= Starfall.SMOKE_TICKS) {
 					cancel();
-					releaseChunkTicket();
+					List.copyOf(held).stream()
+						.filter(chunk -> isUnder(center, chunk))
+						.forEach(StarfallManager.this::release);
 				}
 			}
 		}.runTaskTimer(plugin, 20L, 20L);
-	}
-
-	private void releaseChunkTicket() {
-		if (ticketedChunk != null) {
-			ticketedChunk.removePluginChunkTicket(plugin);
-			ticketedChunk = null;
-		}
 	}
 }
