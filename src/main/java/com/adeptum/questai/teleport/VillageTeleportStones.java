@@ -125,7 +125,8 @@ public class VillageTeleportStones implements SubPlugin {
 
 	@Override
 	public void onDisable() {
-		// Cooldowns are in-memory only; the books look after themselves
+		// Cooldowns are in-memory only; the stone records are saved with the
+		// other stores
 	}
 
 	/**

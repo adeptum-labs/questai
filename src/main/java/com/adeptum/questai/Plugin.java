@@ -212,8 +212,8 @@ public class Plugin extends JavaPlugin implements Listener {
 
 	/**
 	 * The key set in the data-folder config, or the environment variable's
-	 * when the config leaves it blank or at the old placeholder, so a server can keep the key out of
-	 * its plugin files altogether.
+	 * when the config leaves it blank or at the old placeholder, so a server
+	 * can keep the key out of its plugin files altogether.
 	 */
 	static Optional<String> apiKey(final FileConfiguration config,
 		final Map<String, String> environment) {

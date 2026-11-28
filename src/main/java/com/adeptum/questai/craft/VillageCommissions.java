@@ -85,7 +85,7 @@ public class VillageCommissions implements SubPlugin {
 
 	@Override
 	public void onDisable() {
-		// Orders live in the ledger; nothing is held in memory
+		// Orders live in the commission store, which is saved with the others
 	}
 
 	/**
