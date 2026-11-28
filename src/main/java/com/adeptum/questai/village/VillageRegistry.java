@@ -21,15 +21,13 @@
 package com.adeptum.questai.village;
 
 import com.adeptum.questai.event.VillageKey;
+import com.adeptum.questai.utility.YamlFile;
 import com.adeptum.questai.villager.StoredLocation;
-import java.io.File;
-import java.io.IOException;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.logging.Level;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -53,7 +51,7 @@ public class VillageRegistry {
 	private static final double DRIFT_DAMPING = 0.5;
 
 	private final JavaPlugin plugin;
-	private final File file;
+	private final YamlFile file;
 	private final double claimRadius;
 	// Keyed by id, not by VillageKey: two villages can share one 64-block
 	// cell, and a cell-keyed map would evict the first
@@ -65,8 +63,16 @@ public class VillageRegistry {
 	public VillageRegistry(final JavaPlugin plugin, final double claimRadius) {
 		this.plugin = plugin;
 		this.claimRadius = claimRadius;
-		this.file = new File(plugin.getDataFolder(), "village-names.yml");
-		load();
+		this.file = new YamlFile(plugin, "village-names.yml", this::writeTo);
+		final YamlConfiguration cfg = file.load();
+		// One unreadable row must not cost every other village its name
+		file.readRows(cfg, "villages", this::loadVillage);
+		loadAliases(cfg);
+	}
+
+	/** Writes any change still waiting for its save; for shutdown. */
+	public void flush() {
+		file.flush();
 	}
 
 	/**
@@ -102,7 +108,7 @@ public class VillageRegistry {
 			: Double.MAX_VALUE;
 	}
 
-	/** Records a newly discovered village and writes it through to disk. */
+	/** Records a newly discovered village and saves it. */
 	public synchronized NamedVillage claim(final VillageKey key,
 		final Location centre, final String name) {
 
@@ -110,7 +116,7 @@ public class VillageRegistry {
 		final NamedVillage village = new NamedVillage(mintId(stored), key,
 			stored, name, System.currentTimeMillis());
 		villages.put(village.id(), village);
-		save();
+		file.markDirty();
 		return village;
 	}
 
@@ -172,7 +178,7 @@ public class VillageRegistry {
 		}
 		villages.remove(absorbedId);
 		aliases.put(absorbedId, survivorId);
-		save();
+		file.markDirty();
 	}
 
 	/**
@@ -217,7 +223,7 @@ public class VillageRegistry {
 		final NamedVillage moved = new NamedVillage(village.id(),
 			village.key(), centre, village.name(), village.discoveredAt());
 		villages.put(moved.id(), moved);
-		save();
+		file.markDirty();
 		return moved;
 	}
 
@@ -263,31 +269,6 @@ public class VillageRegistry {
 		return id;
 	}
 
-	private void load() {
-		if (!file.exists()) {
-			return;
-		}
-		final YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
-		loadVillages(cfg);
-		loadAliases(cfg);
-	}
-
-	private void loadVillages(final YamlConfiguration cfg) {
-		final ConfigurationSection root = cfg.getConfigurationSection("villages");
-		if (root == null) {
-			return;
-		}
-		for (final String id : root.getKeys(false)) {
-			// One unreadable row must not cost every other village its name
-			try {
-				loadVillage(id, root.getConfigurationSection(id));
-			} catch (RuntimeException e) {
-				plugin.getLogger().log(Level.WARNING,
-					"[VillageRegistry] Skipping malformed village " + id, e);
-			}
-		}
-	}
-
 	private void loadAliases(final YamlConfiguration cfg) {
 		final ConfigurationSection alias = cfg.getConfigurationSection("aliases");
 		if (alias == null) {
@@ -302,7 +283,7 @@ public class VillageRegistry {
 		final String name = sec.getString("name");
 		final String world = sec.getString("world");
 		if (name == null || world == null) {
-			return;
+			throw new IllegalArgumentException("village has no name or world");
 		}
 		final UUID worldId = UUID.fromString(world);
 		final StoredLocation centre = new StoredLocation(worldId,
@@ -313,8 +294,7 @@ public class VillageRegistry {
 			sec.getLong("discoveredAt")));
 	}
 
-	private void save() {
-		final YamlConfiguration cfg = new YamlConfiguration();
+	private void writeTo(final YamlConfiguration cfg) {
 		for (final NamedVillage village : villages.values()) {
 			final String path = "villages." + village.id();
 			cfg.set(path + ".name", village.name());
@@ -326,13 +306,6 @@ public class VillageRegistry {
 		}
 		for (final Map.Entry<String, String> alias : aliases.entrySet()) {
 			cfg.set("aliases." + alias.getKey(), alias.getValue());
-		}
-		try {
-			file.getParentFile().mkdirs();
-			cfg.save(file);
-		} catch (final IOException e) {
-			plugin.getLogger().log(Level.SEVERE,
-				"[VillageRegistry] Could not save village-names.yml", e);
 		}
 	}
 }

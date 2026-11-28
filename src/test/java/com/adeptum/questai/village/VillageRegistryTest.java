@@ -34,6 +34,7 @@ import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -166,8 +167,10 @@ class VillageRegistryTest {
 
 	@Test
 	void aClaimSurvivesAcrossInstances() {
-		registry().claim(VillageKey.from(WORLD_ID, -300, 250), at(-300, 250),
+		final VillageRegistry registry = registry();
+		registry.claim(VillageKey.from(WORLD_ID, -300, 250), at(-300, 250),
 			"Elder Mere");
+		registry.flush();
 
 		final NamedVillage reloaded = registry().find(at(-300, 250));
 		assertNotNull(reloaded);
@@ -188,13 +191,31 @@ class VillageRegistryTest {
 
 	@Test
 	void aMalformedRowDoesNotCostTheOthersTheirNames() throws Exception {
-		registry().claim(VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
+		final VillageRegistry registry = registry();
+		registry.claim(VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
+		registry.flush();
 
 		// A world that is not a UUID throws inside the per-row parse
 		final Path file = tempDir.resolve("village-names.yml");
 		Files.writeString(file, Files.readString(file)
 			+ "  not_a_key:\n    name: Broken\n    world: nonsense\n");
 
+		assertEquals("Ravenhollow", registry().find(at(0, 0)).name());
+	}
+
+	@Test
+	void aMalformedRowIsKeptThroughASave() throws Exception {
+		final Path file = tempDir.resolve("village-names.yml");
+		Files.writeString(file,
+			"villages:\n  not_a_key:\n    name: Broken\n    world: nonsense\n");
+
+		final VillageRegistry registry = registry();
+		registry.claim(VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
+		registry.flush();
+
+		final YamlConfiguration saved =
+			YamlConfiguration.loadConfiguration(file.toFile());
+		assertEquals("Broken", saved.getString("villages.not_a_key.name"));
 		assertEquals("Ravenhollow", registry().find(at(0, 0)).name());
 	}
 
@@ -224,8 +245,10 @@ class VillageRegistryTest {
 
 	@Test
 	void aRowOnDiskAdoptsItsKeyAsItsId() {
-		registry().claim(VillageKey.from(WORLD_ID, 140, 135), at(140, 135),
+		final VillageRegistry registry = registry();
+		registry.claim(VillageKey.from(WORLD_ID, 140, 135), at(140, 135),
 			"Woldmere Hamlets");
+		registry.flush();
 
 		final NamedVillage reloaded = registry().find(at(140, 135));
 		assertEquals(WORLD_ID + "_140_135", reloaded.id());
@@ -286,6 +309,7 @@ class VillageRegistryTest {
 		final NamedVillage gone = registry.claim(
 			VillageKey.from(WORLD_ID, 200, 0), at(200, 0), "Frostmere");
 		registry.absorb(gone.id(), keep.id());
+		registry.flush();
 
 		assertEquals(keep.id(), registry().resolve(gone.id()));
 	}
@@ -412,6 +436,7 @@ class VillageRegistryTest {
 		final NamedVillage village = registry.claim(
 			VillageKey.from(WORLD_ID, 0, 0), at(0, 0), "Ravenhollow");
 		registry.recentre(village, new StoredLocation(WORLD_ID, 100, 64, 0));
+		registry.flush();
 
 		assertEquals(50, registry().byRowId(village.id()).centre().x(), 0.001);
 	}

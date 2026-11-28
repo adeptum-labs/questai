@@ -106,6 +106,7 @@ public class Plugin extends JavaPlugin implements Listener {
 		// discoverer stood, so a tight radius greets big villages late
 		final VillageRegistry registry = new VillageRegistry(this,
 			config.getDouble("villages.nameplate.radius", 64.0));
+		storeFlushes.add(registry::flush);
 		final VillageReputationStore reputationStore =
 			new VillageReputationStore(this);
 		storeFlushes.add(reputationStore::flush);
