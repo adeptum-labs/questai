@@ -31,6 +31,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -59,6 +60,11 @@ class PlacedEntityStoreTest {
 		when(world.getUID()).thenReturn(UUID.randomUUID());
 	}
 
+	@AfterEach
+	void tearDown() throws Exception {
+		mocks.close();
+	}
+
 	@Test
 	void recordPersistsEntryToDisk() throws Exception {
 		final PlacedEntityStore store = new PlacedEntityStore(plugin);
@@ -73,8 +79,6 @@ class PlacedEntityStoreTest {
 		final YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
 		assertEquals(1, cfg.getList("chests").size());
 		assertEquals(0, cfg.getList("hidden-npcs").size());
-
-		mocks.close();
 	}
 
 	@Test
@@ -89,8 +93,6 @@ class PlacedEntityStoreTest {
 		final File file = new File(dataFolder, "placed-entities.yml");
 		final YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
 		assertEquals(0, cfg.getList("chests").size());
-
-		mocks.close();
 	}
 
 	@Test
@@ -114,8 +116,6 @@ class PlacedEntityStoreTest {
 		final YamlConfiguration reloaded = YamlConfiguration.loadConfiguration(file);
 		assertEquals(0, reloaded.getList("chests").size());
 		assertEquals(1, reloaded.getList("hidden-npcs").size());
-
-		mocks.close();
 	}
 
 	@Test
@@ -133,7 +133,5 @@ class PlacedEntityStoreTest {
 			YamlConfiguration.loadConfiguration(file).getList("chests");
 		assertEquals(2, chests.size());
 		assertEquals("nonsense", ((Map<?, ?>) chests.get(1)).get("world"));
-
-		mocks.close();
 	}
 }
