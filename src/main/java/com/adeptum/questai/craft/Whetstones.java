@@ -43,16 +43,6 @@ import org.bukkit.inventory.meta.ItemMeta;
  */
 public class Whetstones implements SubPlugin {
 
-	@Override
-	public void onEnable() {
-		// Event registration is handled by the plugin loader
-	}
-
-	@Override
-	public void onDisable() {
-		// Nothing is held between uses
-	}
-
 	@EventHandler
 	public void onPlayerInteract(final PlayerInteractEvent event) {
 		if (event.getAction() != Action.RIGHT_CLICK_AIR

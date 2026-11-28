@@ -35,16 +35,6 @@ import org.bukkit.event.inventory.FurnaceSmeltEvent;
  */
 public class RatCooking implements SubPlugin {
 
-	@Override
-	public void onEnable() {
-		// Listener-only subsystem; registration is handled by the plugin
-	}
-
-	@Override
-	public void onDisable() {
-		// Nothing to tear down
-	}
-
 	/** Furnaces and smokers, which fire the same smelt event. */
 	@EventHandler(ignoreCancelled = true)
 	public void onSmelt(final FurnaceSmeltEvent event) {

@@ -78,16 +78,6 @@ public class VillageCommissions implements SubPlugin {
 		return enabled;
 	}
 
-	@Override
-	public void onEnable() {
-		// Event registration is handled by the plugin loader
-	}
-
-	@Override
-	public void onDisable() {
-		// Orders live in the commission store, which is saved with the others
-	}
-
 	/**
 	 * Takes the price and starts the work. Re-checks what the player
 	 * carries, since the offer screen was drawn before they clicked it.

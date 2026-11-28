@@ -29,14 +29,6 @@ public final class DemolitionWatch implements SubPlugin {
 		this.standings = standings;
 	}
 
-	@Override
-	public void onEnable() {
-	}
-
-	@Override
-	public void onDisable() {
-	}
-
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onBlockBreak(final BlockBreakEvent event) {
 		final Location where = event.getBlock().getLocation();

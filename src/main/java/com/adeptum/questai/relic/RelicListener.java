@@ -52,16 +52,6 @@ public class RelicListener implements SubPlugin {
 		this.peasants = peasants;
 	}
 
-	@Override
-	public void onEnable() {
-		// Event registration is handled by the plugin loader
-	}
-
-	@Override
-	public void onDisable() {
-		// Cooldowns are in-memory only; nothing to tear down
-	}
-
 	@EventHandler
 	public void onPlayerInteract(final PlayerInteractEvent event) {
 		if (event.getAction() != Action.RIGHT_CLICK_AIR

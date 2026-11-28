@@ -22,7 +22,16 @@ package com.adeptum.questai;
 
 import org.bukkit.event.Listener;
 
+/**
+ * A feature the plugin starts and stops; its events are registered for
+ * it. One that holds nothing between uses keeps the empty defaults.
+ */
 public interface SubPlugin extends Listener {
-	void onEnable();
-	void onDisable();
+	default void onEnable() {
+		/* Nothing to start by default */
+	}
+
+	default void onDisable() {
+		/* Nothing to stop by default */
+	}
 }

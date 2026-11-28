@@ -126,12 +126,6 @@ public class VillageTeleportStones implements SubPlugin {
 		}
 	}
 
-	@Override
-	public void onDisable() {
-		// Cooldowns are in-memory only; the stone records are saved with the
-		// other stores
-	}
-
 	/**
 	 * Takes every stone the world will admit to onto the books. At startup
 	 * that is little — nobody is online and only the spawn chunks are up —
