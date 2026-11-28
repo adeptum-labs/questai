@@ -159,20 +159,30 @@ public class QuestGenerationService {
 	}
 
 	/**
-	 * Titles the quest from the model, or as a mysterious quest when it
-	 * cannot, then runs {@code onComplete} on the server thread.
+	 * Titles the quest from the model and runs {@code onDescribed}, or, when
+	 * the model cannot, as a mysterious quest and runs {@code onFallback},
+	 * either on the server thread.
 	 */
 	public void generateQuestDescription(final Quest quest,
-		final Runnable onComplete) {
+		final Runnable onDescribed, final Runnable onFallback) {
 
-		AiChat.askAsync(plugin, chatClient, "a quest description", quest.prompt(),
-			"Mysterious Quest\n" + MYSTERIOUS_DESCRIPTION, response -> {
+		AiChat.askAsync(plugin, chatClient, "a quest description",
+			quest.prompt(), response -> {
 				final String[] parts = response.split("\n", 2);
 				quest.setShortTitle(parts[0].trim());
 				quest.setTitle(parts.length > 1
 					? parts[1].trim() : MYSTERIOUS_DESCRIPTION);
-				onComplete.run();
+				onDescribed.run();
+			}, () -> {
+				describeAsMysterious(quest);
+				onFallback.run();
 			});
+	}
+
+	/** Titles the quest as a mysterious one, without asking the model. */
+	public static void describeAsMysterious(final Quest quest) {
+		quest.setShortTitle("Mysterious Quest");
+		quest.setTitle(MYSTERIOUS_DESCRIPTION);
 	}
 
 	public Location getLogarithmicLocation(final World world) {

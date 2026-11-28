@@ -20,6 +20,8 @@
 
 package com.adeptum.questai.dialogue;
 
+import com.adeptum.questai.service.QuestGenerationService;
+import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.TickedServerMock;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -45,6 +47,8 @@ class ConversationManagerReplyTest {
 	private PluginMock plugin;
 	private PlayerMock player;
 	private final AtomicInteger asked = new AtomicInteger();
+	/** Whether the model fails every call from now on. */
+	private boolean failing;
 	/** What the conversations take for the time, in milliseconds. */
 	private long now = 1_000_000L;
 
@@ -52,6 +56,7 @@ class ConversationManagerReplyTest {
 	void setUp() {
 		server = MockBukkit.mock(new TickedServerMock());
 		plugin = MockBukkit.createMockPlugin();
+		server.addSimpleWorld("village");
 		player = server.addPlayer();
 	}
 
@@ -61,10 +66,29 @@ class ConversationManagerReplyTest {
 	}
 
 	private ConversationManager manager() {
-		return new ConversationManager(plugin, prompt -> {
+		final ChatClient model = prompt -> {
 			asked.incrementAndGet();
+			if (failing) {
+				throw new IllegalStateException("timed out");
+			}
 			return "Aldric speaks";
-		}, null, () -> now);
+		};
+		final ConversationManager manager =
+			new ConversationManager(plugin, model, null, () -> now);
+		manager.setQuestService(new QuestGenerationService(plugin, model));
+		return manager;
+	}
+
+	/** Greets a villager with a quest to give and lets the greeting land. */
+	private void greetQuestGiver(final ConversationManager manager) {
+		manager.startConversation(player, UUID.randomUUID(), "Aldric Vale",
+			"FARMER", true, false, null);
+		letRepliesLand();
+	}
+
+	private void askForQuest(final ConversationManager manager) {
+		manager.handleClick(player, DialogueGui.CENTER_SLOT);
+		manager.handleClick(player, DialogueGui.OPTION_2_SLOT);
 	}
 
 	private static void talk(final ConversationManager manager,
@@ -171,5 +195,69 @@ class ConversationManagerReplyTest {
 		final ConversationState state = manager.getState(player);
 		assertSame(ConversationPhase.CHAT_RESPONSE, state.getPhase());
 		assertEquals("Nice weather today, isn't it?", state.getLastAiResponse());
+	}
+
+	@Test
+	void aQuestAskedForRightAfterAReplyIsOfferedWithoutTheModel() {
+		final ConversationManager manager = manager();
+		greetQuestGiver(manager);
+
+		askForQuest(manager);
+		letRepliesLand();
+
+		assertEquals(1, asked.get());
+		final ConversationState state = manager.getState(player);
+		assertSame(ConversationPhase.QUEST_OFFER, state.getPhase());
+		assertEquals("I have a task for you, traveler.",
+			state.getLastAiResponse());
+		assertNotNull(state.getPendingQuest());
+	}
+
+	@Test
+	void aQuestIsDescribedAndToldOnceTheCooldownIsOver() {
+		final ConversationManager manager = manager();
+		greetQuestGiver(manager);
+		now += ConversationManager.REPLY_COOLDOWN_MILLIS;
+
+		askForQuest(manager);
+		letRepliesLand();
+
+		assertEquals(3, asked.get(), "the greeting, description and telling");
+		assertEquals("Aldric speaks",
+			manager.getState(player).getLastAiResponse());
+	}
+
+	@Test
+	void aGreetingWhileAQuestIsStillComingIsAnsweredWithoutTheModel() {
+		final ConversationManager manager = manager();
+		greetQuestGiver(manager);
+		now += ConversationManager.REPLY_COOLDOWN_MILLIS;
+
+		askForQuest(manager);
+		manager.endConversation(player);
+		talk(manager, player, "Aldric Vale");
+		letRepliesLand();
+
+		assertEquals(2, asked.get(), "the greeting and the quest's description");
+		assertEquals("Hello there, traveler.",
+			manager.getState(player).getLastAiResponse());
+	}
+
+	@Test
+	void aQuestTheModelCouldNotDescribeIsOfferedWithoutAskingAgain() {
+		final ConversationManager manager = manager();
+		greetQuestGiver(manager);
+		now += ConversationManager.REPLY_COOLDOWN_MILLIS;
+		failing = true;
+		plugin.getLogger().setUseParentHandlers(false);
+
+		askForQuest(manager);
+		letRepliesLand();
+
+		assertEquals(2, asked.get(), "the greeting and the failed description");
+		final ConversationState state = manager.getState(player);
+		assertSame(ConversationPhase.QUEST_OFFER, state.getPhase());
+		assertEquals("I have a task for you, traveler.",
+			state.getLastAiResponse());
 	}
 }

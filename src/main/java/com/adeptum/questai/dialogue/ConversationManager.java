@@ -81,6 +81,8 @@ public class ConversationManager {
 	 */
 	private static final long REPLY_WAIT_LIMIT_MILLIS = 120_000L;
 	private static final String PLAIN_GREETING = "Hello there, traveler.";
+	private static final String PLAIN_QUEST_OFFER =
+		"I have a task for you, traveler.";
 
 	private final JavaPlugin plugin;
 	private final ChatClient chatClient;
@@ -612,16 +614,37 @@ public class ConversationManager {
 		final String context = chainContext(chain, deliveryContext(quest,
 			contextFor(state.getNpcUuid(), player, state.getVillageRowId())));
 
+		final Function<String, Inventory> screen =
+			narrative -> DialogueGui.createQuestOffer(npcName, narrative);
+		if (coolingDown(player)) {
+			QuestGenerationService.describeAsMysterious(quest);
+			offerQuest(player, state, quest, screen);
+			return;
+		}
+		waitForReply(player);
 		questService.generateQuestDescription(quest, () -> {
-			if (!isLive(player, state)) {
-				return;
+			if (isLive(player, state)) {
+				state.setPendingQuest(quest);
+				speak(player, state, DialoguePrompts.questNarrative(npcName,
+					profession, quest, context), PLAIN_QUEST_OFFER,
+					ConversationPhase.QUEST_OFFER, screen);
 			}
-			state.setPendingQuest(quest);
-			speak(player, state,
-				DialoguePrompts.questNarrative(npcName, profession, quest, context),
-				"I have a task for you, traveler.", ConversationPhase.QUEST_OFFER,
-				narrative -> DialogueGui.createQuestOffer(npcName, narrative));
+		}, () -> {
+			coolDown(player);
+			if (isLive(player, state)) {
+				offerQuest(player, state, quest, screen);
+			}
 		});
+	}
+
+	/** Offers the quest in a plain line, without asking the model. */
+	private static void offerQuest(final Player player,
+		final ConversationState state, final Quest quest,
+		final Function<String, Inventory> screen) {
+
+		state.setPendingQuest(quest);
+		show(player, state, PLAIN_QUEST_OFFER, ConversationPhase.QUEST_OFFER,
+			screen);
 	}
 
 	private void startCasualChat(final Player player, final ConversationState state,
@@ -667,16 +690,24 @@ public class ConversationManager {
 		final String prompt, final String fallback, final ConversationPhase phase,
 		final Function<String, Inventory> screen) {
 
-		final UUID playerId = player.getUniqueId();
-		quietUntil.put(playerId, clock.getAsLong() + REPLY_WAIT_LIMIT_MILLIS);
+		waitForReply(player);
 		AiChat.askAsync(plugin, chatClient, "a villager's line", prompt,
 			fallback, reply -> {
-				quietUntil.put(playerId,
-					clock.getAsLong() + REPLY_COOLDOWN_MILLIS);
+				coolDown(player);
 				if (isLive(player, state)) {
 					show(player, state, reply, phase, screen);
 				}
 			});
+	}
+
+	private void waitForReply(final Player player) {
+		quietUntil.put(player.getUniqueId(),
+			clock.getAsLong() + REPLY_WAIT_LIMIT_MILLIS);
+	}
+
+	private void coolDown(final Player player) {
+		quietUntil.put(player.getUniqueId(),
+			clock.getAsLong() + REPLY_COOLDOWN_MILLIS);
 	}
 
 	private static void show(final Player player, final ConversationState state,
