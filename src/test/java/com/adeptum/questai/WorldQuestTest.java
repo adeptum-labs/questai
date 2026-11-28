@@ -557,6 +557,26 @@ class WorldQuestTest {
 		assertTrue(player.getInventory().getItemInMainHand().isEmpty());
 	}
 
+	/** The fragment is taken from the hand as it is once paid for. */
+	@Test
+	void aFragmentSoldIsTakenFromTheHandAsItIsAfterThePayment() {
+		final Player player = server.addPlayer();
+		final Villager buyer =
+			villagerNamed("Edric Stone", new Location(world, 0, 64, 0));
+		player.getInventory().setItemInMainHand(StarFragment.create());
+		xp.when(() -> ExperienceAPI.addXP(any(Player.class), anyString(),
+			anyInt(), anyString())).thenAnswer(payment -> {
+				final ItemStack restacked = StarFragment.create();
+				restacked.setAmount(2);
+				player.getInventory().setItemInMainHand(restacked);
+				return null;
+			});
+
+		click(player, buyer);
+
+		assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
+	}
+
 	@Test
 	void anotherPlayerFindingTheVillagerCompletesNothing() {
 		final Player seeker = server.addPlayer();

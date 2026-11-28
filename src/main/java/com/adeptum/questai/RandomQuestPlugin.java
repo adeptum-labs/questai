@@ -585,8 +585,7 @@ public class RandomQuestPlugin implements SubPlugin {
 	 * @return true when the click was a fragment offered
 	 */
 	private boolean trySellFragment(Player player, Villager villager) {
-		final ItemStack hand = player.getInventory().getItemInMainHand();
-		if (!StarFragment.isFragment(hand)) {
+		if (!StarFragment.isFragment(player.getInventory().getItemInMainHand())) {
 			return false;
 		}
 		final String skill =
@@ -599,7 +598,11 @@ public class RandomQuestPlugin implements SubPlugin {
 			player.sendMessage("§eThe villager cannot take the fragment just now.");
 			return true;
 		}
-		hand.setAmount(hand.getAmount() - 1);
+		// Read again: whatever ran on the payment may have changed the hand
+		final ItemStack hand = player.getInventory().getItemInMainHand();
+		if (StarFragment.isFragment(hand)) {
+			hand.setAmount(hand.getAmount() - 1);
+		}
 
 		player.sendMessage("§b" + profileStore.getName(villager.getUniqueId())
 			+ " turns the fragment over in wonder — §a" + Starfall.SELL_XP
