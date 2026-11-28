@@ -1,10 +1,13 @@
 package com.adeptum.questai.fortify;
 
 import com.adeptum.questai.SubPlugin;
+import com.adeptum.questai.mob.MobDrops;
 import com.adeptum.questai.mob.MobForge;
 import com.adeptum.questai.utility.Inventories;
+import com.adeptum.questai.utility.NaturalTerrain;
 import com.adeptum.questai.utility.Nearby;
 import com.adeptum.questai.utility.SkillXp;
+import com.adeptum.questai.utility.SpawnGround;
 import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageCrowd;
 import com.adeptum.questai.village.VillageRegistry;
@@ -13,6 +16,8 @@ import com.adeptum.questai.villager.StoredLocation;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -24,7 +29,16 @@ import java.util.logging.Level;
 import java.util.stream.Stream;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.Tag;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Villager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -70,11 +84,11 @@ public class VillageFortification implements SubPlugin {
 	/** The tiers whose drawings can be written, found at the start. */
 	private final Set<VillageWork> buildable = EnumSet.noneOf(VillageWork.class);
 	/** Where each village's mend pass left off in its list of gaps. */
-	private final Map<String, Integer> mendCursors = new java.util.HashMap<>();
+	private final Map<String, Integer> mendCursors = new HashMap<>();
 	/** Each village's ring line as its mend pass last drew it, by row. */
-	private final Map<String, DrawnRing> mendRings = new java.util.HashMap<>();
+	private final Map<String, DrawnRing> mendRings = new HashMap<>();
 	/** Rows whose watchtower hatch has been looked at since the start. */
-	private final Set<String> hatchesSettled = new java.util.HashSet<>();
+	private final Set<String> hatchesSettled = new HashSet<>();
 	private BukkitTask task;
 
 	public VillageFortification(final JavaPlugin plugin,
@@ -170,15 +184,15 @@ public class VillageFortification implements SubPlugin {
 	 * that check and is left alone. Returns whether it changed anything.
 	 */
 	private static boolean healHatch(final Location origin,
-		final SchematicEntry hatch, final org.bukkit.block.Block hatchBlock,
-		final org.bukkit.block.Block floorBlock) {
+		final SchematicEntry hatch, final Block hatchBlock,
+		final Block floorBlock) {
 
 		final BiomePalette palette =
 			BiomePalette.forBiome(origin.getBlock().getBiome());
-		final org.bukkit.block.data.BlockData planks =
+		final BlockData planks =
 			palette.resolve(PaletteRole.PLANKS, null);
 		if (planks == null || hatchBlock.getType() != planks.getMaterial()
-			|| !org.bukkit.Tag.TRAPDOORS.isTagged(floorBlock.getType())) {
+			|| !Tag.TRAPDOORS.isTagged(floorBlock.getType())) {
 			return false;
 		}
 		hatchBlock.setBlockData(palette.resolve(hatch.role(), hatch.state()),
@@ -384,7 +398,7 @@ public class VillageFortification implements SubPlugin {
 	private void startGate(final Player player, final String rowId,
 		final VillageWork work, final WorkState state) {
 
-		final org.bukkit.World world = player.getWorld();
+		final World world = player.getWorld();
 		final PalisadeRing.RingModule slot = gateRingSlot(world, state);
 		final WorkSite.Candidate site =
 			slot == null ? null : gateSite(world, slot);
@@ -424,7 +438,7 @@ public class VillageFortification implements SubPlugin {
 	 * single stake goes in. The footprint is taken as the plan lies on the
 	 * ground, so a quarter-turned plan clears the width it truly covers.
 	 */
-	private static void clearAndLevel(final org.bukkit.World world,
+	private static void clearAndLevel(final World world,
 		final StoredLocation origin, final WorkSchematic schematic,
 		final int rotation) {
 
@@ -497,11 +511,11 @@ public class VillageFortification implements SubPlugin {
 	 * structures are drawn with the outside on row one where ring pieces put
 	 * it on their last row.
 	 */
-	private WorkSite.Candidate gateSite(final org.bukkit.World world,
+	private WorkSite.Candidate gateSite(final World world,
 		final PalisadeRing.RingModule slot) {
 
-		final Location ground = com.adeptum.questai.utility.SpawnGround
-			.findSurface(world, slot.x(), slot.z());
+		final Location ground =
+			SpawnGround.findSurface(world, slot.x(), slot.z());
 		if (ground == null) {
 			return null;
 		}
@@ -522,7 +536,7 @@ public class VillageFortification implements SubPlugin {
 	 * no palisade stands yet. Tries that slot first, then the slots
 	 * bracketing it outward, keeping the first one whose ground resolves.
 	 */
-	private PalisadeRing.RingModule gateRingSlot(final org.bukkit.World world,
+	private PalisadeRing.RingModule gateRingSlot(final World world,
 		final WorkState state) {
 
 		final WorkState.BuiltSite palisade = state == null ? null
@@ -535,8 +549,7 @@ public class VillageFortification implements SubPlugin {
 		for (final int offset : GATE_SLOT_OFFSETS) {
 			final PalisadeRing.RingModule slot = ring.get(
 				Math.floorMod(PalisadeRing.GATE_INDEX + offset, ring.size()));
-			if (com.adeptum.questai.utility.SpawnGround
-				.findSurface(world, slot.x(), slot.z()) != null) {
+			if (SpawnGround.findSurface(world, slot.x(), slot.z()) != null) {
 				return slot;
 			}
 		}
@@ -647,18 +660,18 @@ public class VillageFortification implements SubPlugin {
 	}
 
 	/** Writes the entries from the origin given, into the blocks accepted. */
-	private static void writeEntries(final org.bukkit.World world,
+	private static void writeEntries(final World world,
 		final int x, final int y, final int z, final BiomePalette palette,
 		final List<SchematicEntry> entries,
-		final Predicate<org.bukkit.block.Block> accepted) {
+		final Predicate<Block> accepted) {
 
 		for (final SchematicEntry entry : entries) {
-			final org.bukkit.block.Block block = world.getBlockAt(
+			final Block block = world.getBlockAt(
 				x + entry.x(), y + entry.y(), z + entry.z());
 			if (!accepted.test(block)) {
 				continue;
 			}
-			final org.bukkit.block.data.BlockData data =
+			final BlockData data =
 				palette.resolve(entry.role(), entry.state());
 			if (data != null) {
 				block.setBlockData(data,
@@ -673,11 +686,10 @@ public class VillageFortification implements SubPlugin {
 	 * drawn have to cross the roads, and a footing that refuses to go into
 	 * one leaves the wall standing a course proud of itself there.
 	 */
-	private static boolean replaceable(final org.bukkit.block.Block block) {
+	private static boolean replaceable(final Block block) {
 		return block.getType().isAir() || !block.getType().isSolid()
-			|| block.getType() == org.bukkit.Material.DIRT_PATH
-			|| com.adeptum.questai.utility.NaturalTerrain
-				.isSurface(block.getType());
+			|| block.getType() == Material.DIRT_PATH
+			|| NaturalTerrain.isSurface(block.getType());
 	}
 
 	private void finish(final String rowId, final WorkState state,
@@ -690,13 +702,13 @@ public class VillageFortification implements SubPlugin {
 			for (int ring = 1; ring <= 3; ring++) {
 				Bukkit.getScheduler().runTaskLater(plugin,
 					() -> site.getWorld().playSound(site,
-						org.bukkit.Sound.BLOCK_BELL_USE, 1.0f, 1.0f),
+						Sound.BLOCK_BELL_USE, 1.0f, 1.0f),
 					20L * ring);
 			}
 		}
 		if (work == VillageWork.WATCHTOWER) {
 			site.getWorld().spawnEntity(site.clone().add(4, 1, 8),
-				org.bukkit.entity.EntityType.IRON_GOLEM);
+				EntityType.IRON_GOLEM);
 		}
 		payOff(rowId, work, site);
 	}
@@ -814,7 +826,7 @@ public class VillageFortification implements SubPlugin {
 	 * of water cannot keep the pass from ever reaching the rest.
 	 */
 	private void mendGaps(final String rowId, final WorkState state,
-		final org.bukkit.World world,
+		final World world,
 		final List<PalisadeRing.RingModule> ring) {
 
 		final List<Integer> gaps = List.copyOf(state.getRingGaps());
@@ -836,7 +848,7 @@ public class VillageFortification implements SubPlugin {
 	 * but the runs either side of it are given their end posts.
 	 */
 	private void mendSlot(final String rowId, final WorkState state,
-		final SiteGround ground, final org.bukkit.World world,
+		final SiteGround ground, final World world,
 		final List<PalisadeRing.RingModule> ring, final int index) {
 
 		final PalisadeRing.RingModule slot = slotAt(ring, index);
@@ -861,7 +873,7 @@ public class VillageFortification implements SubPlugin {
 	 * shore rather than a picket of them out in the water.
 	 */
 	private void capBothEnds(final SiteGround ground,
-		final org.bukkit.World world, final WorkState state,
+		final World world, final WorkState state,
 		final List<PalisadeRing.RingModule> ring, final int index) {
 
 		final int size = ring.size();
@@ -882,7 +894,7 @@ public class VillageFortification implements SubPlugin {
 		Location centre, SiteGround ground,
 		List<PalisadeRing.RingModule> ring, int gate, int size) {
 
-		org.bukkit.World world() {
+		World world() {
 			return centre.getWorld();
 		}
 	}
@@ -955,7 +967,7 @@ public class VillageFortification implements SubPlugin {
 	 * somebody's floor — the wall just ends, because a post standing in a
 	 * lake is worse than none.
 	 */
-	private void capGap(final SiteGround ground, final org.bukkit.World world,
+	private void capGap(final SiteGround ground, final World world,
 		final List<PalisadeRing.RingModule> ring, final int index,
 		final boolean forwards) {
 
@@ -970,7 +982,7 @@ public class VillageFortification implements SubPlugin {
 	 * Stands an end post in the cell, on the base read once the survey
 	 * stakes are out of it, or nowhere when that reads none.
 	 */
-	private void standPost(final org.bukkit.World world,
+	private void standPost(final World world,
 		final PalisadeRing.RingCell cell, final int rotation,
 		final Supplier<Integer> base) {
 
@@ -992,10 +1004,10 @@ public class VillageFortification implements SubPlugin {
 			ring.get(Math.floorMod(gate + size / 2, size));
 		final Location top = new Location(centre.getWorld(),
 			seam.x(), centre.getBlockY() + 4, seam.z());
-		centre.getWorld().spawnParticle(org.bukkit.Particle.HAPPY_VILLAGER,
+		centre.getWorld().spawnParticle(Particle.HAPPY_VILLAGER,
 			top, 40, 2.0, 2.0, 2.0);
 		centre.getWorld().playSound(top,
-			org.bukkit.Sound.ENTITY_VILLAGER_CELEBRATE, 1.0f, 1.0f);
+			Sound.ENTITY_VILLAGER_CELEBRATE, 1.0f, 1.0f);
 	}
 
 	/**
@@ -1007,7 +1019,7 @@ public class VillageFortification implements SubPlugin {
 		final boolean lastSlot) {
 
 		final PalisadeRing.RingModule slot = context.ring().get(index);
-		final org.bukkit.World world = context.world();
+		final World world = context.world();
 		if (!slotLoaded(world, slot)) {
 			return false;
 		}
@@ -1031,7 +1043,7 @@ public class VillageFortification implements SubPlugin {
 	 * reason that has nothing to do with the ground, and the server would
 	 * load it to be read.
 	 */
-	private static boolean slotLoaded(final org.bukkit.World world,
+	private static boolean slotLoaded(final World world,
 		final PalisadeRing.RingModule slot) {
 
 		return PalisadeRing.reach(slot).loadedIn(world);
@@ -1045,7 +1057,7 @@ public class VillageFortification implements SubPlugin {
 	 * line no longer costs the wall four cells.
 	 */
 	private static Integer slotBase(final SiteGround ground,
-		final org.bukkit.World world, final PalisadeRing.RingModule slot) {
+		final World world, final PalisadeRing.RingModule slot) {
 
 		final int length = PalisadeRing.length(slot.kind());
 		final int[] heights = new int[length];
@@ -1069,10 +1081,10 @@ public class VillageFortification implements SubPlugin {
 	 * a rise is taken by the wall standing in it, and nothing here quarries.
 	 */
 	private static void underpin(final SiteGround ground,
-		final org.bukkit.World world, final PalisadeRing.RingModule slot,
+		final World world, final PalisadeRing.RingModule slot,
 		final int baseY) {
 
-		final org.bukkit.block.data.BlockData footing =
+		final BlockData footing =
 			BiomePalette.forBiome(world.getBlockAt(slot.x(), baseY, slot.z())
 				.getBiome()).resolve(PaletteRole.ROUGH_STONE, null);
 		if (footing == null) {
@@ -1084,7 +1096,7 @@ public class VillageFortification implements SubPlugin {
 			for (int y = cellBase == null ? baseY : cellBase - 1;
 				y < baseY - 1; y++) {
 
-				final org.bukkit.block.Block block =
+				final Block block =
 					world.getBlockAt(cell.x(), y, cell.z());
 				if (replaceable(block)) {
 					block.setBlockData(footing, false);
@@ -1105,7 +1117,7 @@ public class VillageFortification implements SubPlugin {
 	 * answer every time and nothing creeps up or sinks.
 	 */
 	private static Integer ringBase(final SiteGround ground,
-		final org.bukkit.World world, final PalisadeRing.RingCell cell) {
+		final World world, final PalisadeRing.RingCell cell) {
 
 		final int footing = ownFooting(world, cell);
 		if (footing > world.getMinHeight()) {
@@ -1122,7 +1134,7 @@ public class VillageFortification implements SubPlugin {
 	 * on natural ground counts, so a player's cobbled build along the line
 	 * is never read through.
 	 */
-	private static int ownFooting(final org.bukkit.World world,
+	private static int ownFooting(final World world,
 		final PalisadeRing.RingCell cell) {
 
 		final int top = world.getHighestBlockYAt(cell.x(), cell.z());
@@ -1137,10 +1149,9 @@ public class VillageFortification implements SubPlugin {
 	}
 
 	/** Wall stock that is not also ordinary ground the wall stands on. */
-	private static boolean isRingWork(final org.bukkit.block.Block block) {
+	private static boolean isRingWork(final Block block) {
 		return BuiltBlocks.ringMaterial(block.getType())
-			&& !com.adeptum.questai.utility.NaturalTerrain
-				.isSurface(block.getType());
+			&& !NaturalTerrain.isSurface(block.getType());
 	}
 
 	/** The filler columns reuse the corner post — a lone braced post reads
@@ -1166,7 +1177,7 @@ public class VillageFortification implements SubPlugin {
 	 * ground again here would find the piece that has just gone up.
 	 */
 	private void buttressGaps(final WorkState state,
-		final org.bukkit.World world,
+		final World world,
 		final List<PalisadeRing.RingModule> ring, final int index,
 		final int baseY) {
 
@@ -1183,7 +1194,7 @@ public class VillageFortification implements SubPlugin {
 	}
 
 	/** Anchors a piece by its first wall cell — local {@code (0, z=1)}. */
-	private static void placePiece(final org.bukkit.World world,
+	private static void placePiece(final World world,
 		final WorkSchematic piece, final PalisadeRing.RingModule slot,
 		final int baseY) {
 
@@ -1203,7 +1214,7 @@ public class VillageFortification implements SubPlugin {
 	}
 
 	/** Opening the wall is loud and deliberate, not a silent swap. */
-	private void demolishRingRun(final org.bukkit.World world,
+	private void demolishRingRun(final World world,
 		final PalisadeRing.RingModule slot, final int baseY) {
 
 		final int[] along = slot.rotation() % 2 == 0
@@ -1213,7 +1224,7 @@ public class VillageFortification implements SubPlugin {
 	}
 
 	/** Breaks every palisade block standing across the gate's 9-wide run. */
-	private void clearRingCells(final org.bukkit.World world,
+	private void clearRingCells(final World world,
 		final PalisadeRing.RingModule slot, final int[] along,
 		final int baseY) {
 
@@ -1225,19 +1236,19 @@ public class VillageFortification implements SubPlugin {
 	}
 
 	/** Breaks the palisade blocks standing in one column of the cut. */
-	private static void clearRingColumn(final org.bukkit.World world,
+	private static void clearRingColumn(final World world,
 		final int x, final int z, final int baseY) {
 
 		for (int y = baseY - 1; y <= baseY + 5; y++) {
-			final org.bukkit.block.Block block = world.getBlockAt(x, y, z);
-			if (block.getType().isAir() || com.adeptum.questai.utility
-				.NaturalTerrain.isSurface(block.getType())) {
+			final Block block = world.getBlockAt(x, y, z);
+			if (block.getType().isAir()
+				|| NaturalTerrain.isSurface(block.getType())) {
 				continue;
 			}
-			world.spawnParticle(org.bukkit.Particle.BLOCK,
+			world.spawnParticle(Particle.BLOCK,
 				block.getLocation().add(0.5, 0.5, 0.5), 12,
 				block.getBlockData());
-			block.setType(org.bukkit.Material.AIR, false);
+			block.setType(Material.AIR, false);
 		}
 	}
 
@@ -1246,7 +1257,7 @@ public class VillageFortification implements SubPlugin {
 	 * flush with the gate's own base — the ground either side is under the
 	 * wall the cut was opened in, so it cannot be measured for this.
 	 */
-	private void closeRingCut(final org.bukkit.World world,
+	private void closeRingCut(final World world,
 		final PalisadeRing.RingModule slot, final int[] along,
 		final int baseY) {
 
@@ -1258,7 +1269,7 @@ public class VillageFortification implements SubPlugin {
 	}
 
 	/** The whole plan visible at night, the moment the tier is funded. */
-	private void placeStakeRing(final org.bukkit.World world,
+	private void placeStakeRing(final World world,
 		final StoredLocation centre) {
 
 		final List<PalisadeRing.RingModule> ring = PalisadeRing.ring(
@@ -1268,18 +1279,18 @@ public class VillageFortification implements SubPlugin {
 			if (!world.isChunkLoaded(slot.x() >> 4, slot.z() >> 4)) {
 				continue;
 			}
-			final Location ground = com.adeptum.questai.utility.SpawnGround
-				.findSurface(world, slot.x(), slot.z());
+			final Location ground =
+				SpawnGround.findSurface(world, slot.x(), slot.z());
 			if (ground == null) {
 				continue;
 			}
 			// findSurface hands back the feet position, so this is the first
 			// cell above the ground: a stake driven in, not floating over it
 			world.getBlockAt(slot.x(), ground.getBlockY(), slot.z())
-				.setType(org.bukkit.Material.OAK_FENCE, false);
+				.setType(Material.OAK_FENCE, false);
 			if (i % 4 == 0) {
 				world.getBlockAt(slot.x(), ground.getBlockY() + 1, slot.z())
-					.setType(org.bukkit.Material.LANTERN, false);
+					.setType(Material.LANTERN, false);
 			}
 		}
 	}
@@ -1290,7 +1301,7 @@ public class VillageFortification implements SubPlugin {
 	 * a fence is not natural ground, so a staked slot would measure as
 	 * unbuildable and be written off as a gap the wall never returns to.
 	 */
-	private static void pullStakes(final org.bukkit.World world,
+	private static void pullStakes(final World world,
 		final PalisadeRing.RingModule slot) {
 
 		for (int i = 0; i < PalisadeRing.length(slot.kind()); i++) {
@@ -1298,7 +1309,7 @@ public class VillageFortification implements SubPlugin {
 			int y = stakeTop(world, cell);
 			while (y >= 0 && isStake(world.getBlockAt(cell.x(), y, cell.z()))) {
 				world.getBlockAt(cell.x(), y, cell.z())
-					.setType(org.bukkit.Material.AIR, false);
+					.setType(Material.AIR, false);
 				y--;
 			}
 		}
@@ -1310,7 +1321,7 @@ public class VillageFortification implements SubPlugin {
 	 * standing on nothing but ground, which is what tells it apart from the
 	 * fences the wall itself is topped with: those stand on its own logs.
 	 */
-	private static int stakeTop(final org.bukkit.World world,
+	private static int stakeTop(final World world,
 		final PalisadeRing.RingCell cell) {
 
 		final int top = world.getHighestBlockYAt(cell.x(), cell.z());
@@ -1325,13 +1336,13 @@ public class VillageFortification implements SubPlugin {
 	}
 
 	/** A stake is one of the fence posts and lanterns the survey planted. */
-	private static boolean isStake(final org.bukkit.block.Block block) {
-		return org.bukkit.Tag.FENCES.isTagged(block.getType())
-			|| block.getType() == org.bukkit.Material.LANTERN;
+	private static boolean isStake(final Block block) {
+		return Tag.FENCES.isTagged(block.getType())
+			|| block.getType() == Material.LANTERN;
 	}
 
 	/** The last stakes standing — those in the slots the wall skipped. */
-	private static void sweepStakes(final org.bukkit.World world,
+	private static void sweepStakes(final World world,
 		final List<PalisadeRing.RingModule> ring, final List<Integer> gaps) {
 
 		for (final int index : gaps) {
@@ -1355,10 +1366,10 @@ public class VillageFortification implements SubPlugin {
 
 		final Location top = site.clone().add(schematic.getWidth() / 2.0,
 			6, schematic.getDepth() / 2.0);
-		site.getWorld().spawnParticle(org.bukkit.Particle.HAPPY_VILLAGER,
+		site.getWorld().spawnParticle(Particle.HAPPY_VILLAGER,
 			top, 80, 3.0, 3.0, 3.0);
 		site.getWorld().playSound(top,
-			org.bukkit.Sound.ENTITY_VILLAGER_CELEBRATE, 1.0f, 1.0f);
+			Sound.ENTITY_VILLAGER_CELEBRATE, 1.0f, 1.0f);
 	}
 
 	/**
@@ -1375,9 +1386,8 @@ public class VillageFortification implements SubPlugin {
 		player.sendMessage("§6The village raises " + work.getDisplayName()
 			+ ", and remembers who paid for it.");
 
-		final com.adeptum.questai.mob.MobDrops.GearRoll roll =
-			com.adeptum.questai.mob.MobDrops.roll(ThreadLocalRandom.current(),
-				work.getGearChance());
+		final MobDrops.GearRoll roll =
+			MobDrops.roll(ThreadLocalRandom.current(), work.getGearChance());
 		if (roll == null) {
 			return;
 		}
@@ -1390,7 +1400,7 @@ public class VillageFortification implements SubPlugin {
 
 		profileStore.recordWitnessed(
 			Nearby.villagers(site, witnessRadius).stream()
-				.map(org.bukkit.entity.Villager::getUniqueId).toList(),
+				.map(Villager::getUniqueId).toList(),
 			nearby.stream().map(Player::getUniqueId).toList(),
 			MemoryEvent.Type.RAISED_WORKS, work.getMemoryTitle());
 	}
@@ -1410,7 +1420,7 @@ public class VillageFortification implements SubPlugin {
 					site.getBlockX() + entry.x(),
 					site.getBlockY() + entry.y(),
 					site.getBlockZ() + entry.z())
-					.setType(org.bukkit.Material.AIR, false);
+					.setType(Material.AIR, false);
 			}
 		}
 	}
