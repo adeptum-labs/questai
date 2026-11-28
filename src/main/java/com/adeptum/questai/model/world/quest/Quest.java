@@ -26,6 +26,8 @@ import org.bukkit.Location;
 
 @Data
 public class Quest {
+	/** Tags what the quest places or hands out, to tell it from any other. */
+	private final UUID id = UUID.randomUUID();
 	private String shortTitle;
 	private String title;
 	private QuestObjective objective;

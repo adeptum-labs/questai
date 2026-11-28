@@ -352,7 +352,7 @@ public class ConversationManager {
 			questManager.assignQuest(player, quest);
 			questManager.setVillagerData(state.getNpcUuid(),
 				Npc.builder()
-					.quest(quest)
+					.quest(true)
 					.timestamp(System.currentTimeMillis())
 					.build());
 			recordQuestEvent(state.getNpcUuid(), player,

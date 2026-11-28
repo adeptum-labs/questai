@@ -20,7 +20,6 @@
 
 package com.adeptum.questai.model.world;
 
-import com.adeptum.questai.model.world.quest.Quest;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -28,16 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class NpcTest {
 
 	@Test
-	void isQuestTrueWhenQuestSet() {
-		final Npc npc = Npc.builder()
-			.quest(new Quest())
-			.timestamp(1000L)
-			.build();
-		assertTrue(npc.isQuest());
-	}
-
-	@Test
-	void isQuestFalseWhenQuestNull() {
+	void isQuestFalseUnlessSet() {
 		final Npc npc = Npc.builder()
 			.timestamp(1000L)
 			.build();
@@ -46,13 +36,12 @@ class NpcTest {
 
 	@Test
 	void builderSetsAllFields() {
-		final Quest quest = new Quest();
 		final Npc npc = Npc.builder()
-			.quest(quest)
+			.quest(true)
 			.timestamp(42L)
 			.build();
 
-		assertSame(quest, npc.getQuest());
+		assertTrue(npc.isQuest());
 		assertEquals(42L, npc.getTimestamp());
 	}
 }

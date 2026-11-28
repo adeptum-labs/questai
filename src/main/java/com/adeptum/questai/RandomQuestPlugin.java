@@ -38,6 +38,7 @@ import com.adeptum.questai.quest.PlacedEntityStore;
 import com.adeptum.questai.quest.QuestChains;
 import com.adeptum.questai.quest.QuestManager;
 import com.adeptum.questai.quest.QuestProgress;
+import com.adeptum.questai.quest.QuestTags;
 import com.adeptum.questai.relic.QuestRelic;
 import com.adeptum.questai.relic.RelicEffects;
 import com.adeptum.questai.relic.RelicItems;
@@ -72,6 +73,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.Chest;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -87,6 +89,7 @@ import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.entity.VillagerCareerChangeEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerPickupItemEvent;
@@ -392,6 +395,12 @@ public class RandomQuestPlugin implements SubPlugin {
 		if (!(clicked instanceof Villager villager)) {
 			return;
 		}
+		final UUID questId = QuestTags.questIdOf(villager);
+		if (questId != null) {
+			event.setCancelled(true);
+			findHiddenVillager(event.getPlayer(), villager, questId);
+			return;
+		}
 
 		final String uniqueName = profileStore.getName(villager.getUniqueId());
 		if (uniqueName == null) {
@@ -414,6 +423,48 @@ public class RandomQuestPlugin implements SubPlugin {
 		conversationManager.startConversation(player, villager.getUniqueId(),
 			uniqueName, profession.name(), isQuestAvailable(villager, player),
 			tradeable, villageRowId(villager));
+	}
+
+	/** Only the player who set out to find the villager finds it. */
+	private void findHiddenVillager(final Player player, final Villager villager,
+		final UUID questId) {
+
+		final QuestProgress search = questManager.findQuest(player, questId);
+		if (search != null && completeFound(player, search)) {
+			villager.remove();
+			placedEntityStore.forget(PlacedEntityStore.Kind.HIDDEN_NPC,
+				search.getQuest().getDestination());
+		}
+	}
+
+	/**
+	 * Completes a treasure hunt as its own hunter opens the chest; the loot
+	 * stays in it, and the chest in the world, as the hunter's find.
+	 */
+	@EventHandler(ignoreCancelled = true)
+	public void onTreasureOpen(InventoryOpenEvent event) {
+		if (!(event.getInventory().getHolder() instanceof Chest chest)
+			|| !(event.getPlayer() instanceof Player player)) {
+			return;
+		}
+		final QuestProgress hunt =
+			questManager.findQuest(player, QuestTags.questIdOf(chest));
+		if (hunt != null && completeFound(player, hunt)) {
+			placedEntityStore.forget(PlacedEntityStore.Kind.CHEST,
+				hunt.getQuest().getDestination());
+		}
+	}
+
+	private boolean completeFound(final Player player,
+		final QuestProgress progress) {
+
+		if (!completeAndReward(player, progress, "§aYou have completed the quest: "
+			+ progress.getQuest().getTitle())) {
+			return false;
+		}
+		player.playSound(player.getLocation(),
+			org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
+		return true;
 	}
 
 	/**
@@ -617,11 +668,11 @@ public class RandomQuestPlugin implements SubPlugin {
 		final QuestObjective.Type type = quest.getObjective().getType();
 
 		if (type == TREASURE) {
-			spawnTreasureChest(quest.getDestination(), player);
+			spawnTreasureChest(quest, player);
 			player.getInventory().addItem(
 				createMapItem(quest.getDestination(), "Treasure Hunt"));
 		} else if (type == FIND_NPC) {
-			spawnHiddenVillager(quest.getDestination(), "Hidden NPC");
+			spawnHiddenVillager(quest, "Hidden NPC");
 			player.getInventory().addItem(
 				createMapItem(quest.getDestination(), "Find NPC"));
 		} else if (type == DELIVERY) {
@@ -806,10 +857,14 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 		questManager.removeIndicator(villagerId);
 	}
-	private void spawnTreasureChest(org.bukkit.Location loc, Player player) {
+	private void spawnTreasureChest(final Quest quest, final Player player) {
+		final Location loc = quest.getDestination();
 		loc.getBlock().setType(Material.CHEST);
-		if (loc.getBlock().getState() instanceof org.bukkit.block.Chest cstate) {
-			fillTreasureLoot(cstate.getInventory(),
+		if (loc.getBlock().getState() instanceof Chest chest) {
+			// Tagged first: the update writes the state back, contents too
+			QuestTags.tag(chest, quest);
+			chest.update();
+			fillTreasureLoot(chest.getInventory(),
 				RelicItems.ownedRelics(player.getInventory().getContents()));
 		}
 		placedEntityStore.record(PlacedEntityStore.Kind.CHEST, loc);
@@ -864,8 +919,10 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 	}
 
-	private void spawnHiddenVillager(org.bukkit.Location loc, String questTitle) {
+	private void spawnHiddenVillager(final Quest quest, final String questTitle) {
+		final Location loc = quest.getDestination();
 		loc.getWorld().spawn(loc, Villager.class, v -> {
+			QuestTags.tag(v, quest);
 			v.setPersistent(true);
 			v.customName(Component.text("§6Hidden NPC: " + questTitle));
 			v.setCustomNameVisible(true);
@@ -991,57 +1048,6 @@ public class RandomQuestPlugin implements SubPlugin {
 			player.sendMessage("§eQuest Update: " + progress.getCurrent()
 				+ "/" + obj.getAmount() + " " + target + "(s) " + verb + ".");
 		}
-	}
-	@EventHandler
-	public void onPlayerInteractVillagerCompletion(PlayerInteractEntityEvent event) {
-		final Entity clicked = event.getRightClicked();
-		if (!(clicked instanceof Villager villager)) {
-			return;
-		}
-
-		final Player player = event.getPlayer();
-		final Npc npc = questManager.getVillagerData(villager.getUniqueId());
-		if (npc == null || !npc.isQuest()) {
-			return;
-		}
-
-		final Quest quest = npc.getQuest();
-		if (!completableAtDestination(quest, player)) {
-			return;
-		}
-
-		// Find matching quest in the player's active list
-		final List<QuestProgress> activeQuests = questManager.getActiveQuests(player);
-		final QuestProgress matching = activeQuests.stream()
-			.filter(p -> p.getQuest().getVillagerUuid() != null
-				&& p.getQuest().getVillagerUuid().equals(quest.getVillagerUuid()))
-			.findFirst().orElse(null);
-
-		if (matching == null || !completeAndReward(player, matching,
-			"§aYou have completed the quest: " + quest.getTitle())) {
-			return;
-		}
-
-		if (quest.getObjective().getType() == TREASURE) {
-			quest.getDestination().getBlock().setType(Material.AIR);
-			placedEntityStore.forget(PlacedEntityStore.Kind.CHEST,
-				quest.getDestination());
-		}
-
-		player.playSound(
-			player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
-	}
-
-	/**
-	 * True for quests completed by returning to the quest giver near the
-	 * destination. Deliveries complete on the recipient instead.
-	 */
-	private static boolean completableAtDestination(final Quest quest,
-		final Player player) {
-
-		final QuestObjective.Type type = quest.getObjective().getType();
-		return type.needsDestination() && type != DELIVERY
-			&& quest.getDestination().distance(player.getLocation()) <= 10;
 	}
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onChunkLoad(ChunkLoadEvent event) {

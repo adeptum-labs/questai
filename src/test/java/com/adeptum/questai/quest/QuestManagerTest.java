@@ -151,6 +151,18 @@ class QuestManagerTest {
 		assertNull(questManager.findQuest(
 			player, QuestObjective.Type.KILL, "CREEPER"));
 	}
+
+	@Test
+	void findQuestByIdFindsOnlyThePlayersOwn() {
+		final Quest skeleton = createKillQuest(3, "SKELETON");
+		questManager.assignQuest(player, createKillQuest(5, "ZOMBIE"));
+		questManager.assignQuest(player, skeleton);
+
+		assertSame(skeleton,
+			questManager.findQuest(player, skeleton.getId()).getQuest());
+		assertNull(questManager.findQuest(player, UUID.randomUUID()));
+		assertNull(questManager.findQuest(player, (UUID) null));
+	}
 	@Test
 	void incrementProgressReturnsNullWhenNotComplete() {
 		questManager.assignQuest(player, createKillQuest(5, "ZOMBIE"));

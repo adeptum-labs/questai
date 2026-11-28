@@ -153,6 +153,13 @@ public class QuestManager {
 		return null;
 	}
 
+	/** The player's active quest with this id, or null; null for no id. */
+	public QuestProgress findQuest(final Player player, final UUID questId) {
+		return getActiveQuests(player).stream()
+			.filter(p -> p.getQuest().getId().equals(questId))
+			.findFirst().orElse(null);
+	}
+
 	/**
 	 * Abandons a specific quest by index. Cleans up boss bars and
 	 * spawned quest entities. Removes the quest log book if no quests remain.
