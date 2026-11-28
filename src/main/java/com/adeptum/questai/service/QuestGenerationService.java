@@ -59,10 +59,6 @@ public class QuestGenerationService {
 	private final ChatClient chatClient;
 	private final VillagerProfileStore profileStore;
 
-	public QuestGenerationService(final JavaPlugin plugin, final ChatClient chatClient) {
-		this(plugin, chatClient, null);
-	}
-
 	public QuestGenerationService(final JavaPlugin plugin,
 		final ChatClient chatClient, final VillagerProfileStore profileStore) {
 
@@ -79,8 +75,7 @@ public class QuestGenerationService {
 	public Quest generateQuest(final UUID giverUuid, final World world,
 		final Location origin) {
 
-		if (profileStore != null
-			&& EnumUtil.random(QuestObjective.Type.class) == DELIVERY) {
+		if (EnumUtil.random(QuestObjective.Type.class) == DELIVERY) {
 			final Quest delivery = tryDeliveryQuest(giverUuid, world, origin);
 			if (delivery != null) {
 				return delivery;

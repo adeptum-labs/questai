@@ -23,6 +23,7 @@ package com.adeptum.questai.dialogue;
 import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.TickedServerMock;
+import com.adeptum.questai.villager.VillagerProfileStore;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.bukkit.event.inventory.InventoryType;
@@ -75,7 +76,8 @@ class ConversationManagerReplyTest {
 		};
 		final ConversationManager manager =
 			new ConversationManager(plugin, model, null, () -> now);
-		manager.setQuestService(new QuestGenerationService(plugin, model));
+		manager.setQuestService(new QuestGenerationService(plugin, model,
+			new VillagerProfileStore(plugin)));
 		return manager;
 	}
 

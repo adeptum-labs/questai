@@ -57,7 +57,8 @@ class QuestGenerationServiceTest {
 		final WorldBorder border = mock(WorldBorder.class);
 		when(border.isInside(any())).thenReturn(true);
 		when(world.getWorldBorder()).thenReturn(border);
-		service = new QuestGenerationService(plugin, chatClient);
+		service = new QuestGenerationService(plugin, chatClient,
+			mock(com.adeptum.questai.villager.VillagerProfileStore.class));
 	}
 
 	@Test
