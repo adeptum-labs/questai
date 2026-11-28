@@ -28,6 +28,7 @@ import com.adeptum.questai.utility.NaturalTerrain;
 import com.adeptum.questai.utility.SpawnGround;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
@@ -112,7 +113,6 @@ public class StarfallManager implements SubPlugin {
 	/* default */ void land(final Player anchor, final Location impact) {
 		if (plugin.isEnabled() && anchor.isOnline()
 			&& anchor.getWorld() == impact.getWorld()) {
-			cooldownUntil = System.currentTimeMillis() + Starfall.COOLDOWN_MILLIS;
 			holdGroundRound(impact, () -> beginStreak(anchor, impact));
 		}
 	}
@@ -138,10 +138,26 @@ public class StarfallManager implements SubPlugin {
 					plugin.getLogger().log(Level.WARNING,
 						"Could not load the ground round a falling star", failure);
 				} else if (plugin.isEnabled()) {
-					loads.forEach(load -> hold(load.join()));
-					then.run();
+					holdAll(loads, impact, then);
 				}
 			});
+	}
+
+	private void holdAll(final List<CompletableFuture<Chunk>> loads,
+		final Location impact, final Runnable then) {
+
+		try {
+			for (final CompletableFuture<Chunk> load : loads) {
+				// A load cancelled, as on a world unloading, comes back empty
+				hold(Objects.requireNonNull(load.join(),
+					"A chunk round a falling star was not loaded"));
+			}
+			then.run();
+		} catch (final RuntimeException e) {
+			plugin.getLogger().log(Level.WARNING,
+				"Could not bring a falling star down", e);
+			releaseRound(impact, false);
+		}
 	}
 
 	private void hold(final Chunk chunk) {
@@ -193,6 +209,7 @@ public class StarfallManager implements SubPlugin {
 	}
 
 	private void beginStreak(final Player anchor, final Location impact) {
+		cooldownUntil = System.currentTimeMillis() + Starfall.COOLDOWN_MILLIS;
 		final Location start = anchor.getLocation();
 		final List<Starfall.Vec> points = Starfall.streakPoints(
 			start.getX(), start.getY() + 90, start.getZ(),

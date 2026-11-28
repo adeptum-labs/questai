@@ -25,6 +25,8 @@ import com.adeptum.questai.utility.AsyncChunkWorldMock;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.entity.Item;
 import org.bukkit.inventory.ItemStack;
@@ -56,14 +58,25 @@ class StarfallManagerTest {
 	/**
 	 * A world that keeps the chunk tickets handed to it, and drops items
 	 * that may be told to last, which MockBukkit's own do not implement,
-	 * or fails each drop once it has made the item.
+	 * or fails each drop once it has made the item, and that may have one
+	 * chunk's load cancelled.
 	 */
 	private static final class TicketedWorld extends AsyncChunkWorldMock {
 		private final Set<String> tickets = new HashSet<>();
 		private boolean failDrops;
+		private String cancelledLoad;
 
 		TicketedWorld() {
 			super("stars");
+		}
+
+		@Override
+		public CompletableFuture<Chunk> getChunkAtAsync(final int x, final int z,
+			final boolean generate, final boolean urgent) {
+
+			return (x + "," + z).equals(cancelledLoad)
+				? CompletableFuture.completedFuture(null)
+				: super.getChunkAtAsync(x, z, generate, urgent);
 		}
 
 		@Override
@@ -164,6 +177,17 @@ class StarfallManagerTest {
 
 		server.getScheduler().performTicks(Starfall.SMOKE_TICKS + 40L);
 
+		assertTrue(world.tickets.isEmpty());
+	}
+
+	@Test
+	void noStarFallsAndNothingIsHeldWhenAChunkRoundItsImpactIsNotLoaded() {
+		world.cancelledLoad = "19,19";
+		stars.land(anchor, impact());
+
+		server.getScheduler().performTicks(2_000);
+
+		assertFalse(landed());
 		assertTrue(world.tickets.isEmpty());
 	}
 
