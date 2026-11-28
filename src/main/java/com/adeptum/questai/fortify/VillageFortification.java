@@ -1348,6 +1348,13 @@ public class VillageFortification implements SubPlugin {
 			org.bukkit.Sound.ENTITY_VILLAGER_CELEBRATE, 1.0f, 1.0f);
 	}
 
+	/**
+	 * What a finished project hands a witness. The skill is drawn now
+	 * rather than baked in when the project starts, matching how selling a
+	 * star fragment works, from the pool quests and fragment sales share.
+	 * Deliberately no relic roll: relics stay tied to quests, chains and
+	 * stars.
+	 */
 	private void reward(final Player player, final VillageWork work) {
 		SkillXp.award(player,
 			SkillXp.randomRewardSkill(ThreadLocalRandom.current()),
@@ -1356,7 +1363,8 @@ public class VillageFortification implements SubPlugin {
 			+ ", and remembers who paid for it.");
 
 		final com.adeptum.questai.mob.MobDrops.GearRoll roll =
-			WorkRewards.rollGear(ThreadLocalRandom.current(), work);
+			com.adeptum.questai.mob.MobDrops.roll(ThreadLocalRandom.current(),
+				work.getGearChance());
 		if (roll == null) {
 			return;
 		}
