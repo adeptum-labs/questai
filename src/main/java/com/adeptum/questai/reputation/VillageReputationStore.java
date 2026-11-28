@@ -28,7 +28,11 @@ public final class VillageReputationStore {
 
 	public VillageReputationStore(final JavaPlugin plugin) {
 		this.file = new YamlFile(plugin, "village-reputation.yml", this::writeTo);
-		file.readRows(file.load(), ROOT, this::loadRow);
+		final YamlConfiguration config = file.load();
+		// Entry by entry: one bad standing must not unload its village's others
+		file.readRows(config, ROOT, (rowId, row) -> file.readRows(config,
+			ROOT + "." + rowId,
+			(playerId, entry) -> loadEntry(rowId, playerId, entry)));
 	}
 
 	/** Writes any change still waiting for its save; for shutdown. */
@@ -122,16 +126,15 @@ public final class VillageReputationStore {
 		}
 	}
 
-	private void loadRow(final String rowId, final ConfigurationSection row) {
-		final Map<UUID, Entry> players = new HashMap<>();
-		for (final String playerId : row.getKeys(false)) {
-			final ConfigurationSection entry =
-				row.getConfigurationSection(playerId);
-			players.put(UUID.fromString(playerId), new Entry(
-				Reputation.clamp(YamlFile.readInt(entry, "value")),
-				YamlFile.readLong(entry, "at")));
-		}
-		villages.put(rowId, players);
+	private void loadEntry(final String rowId, final String playerId,
+		final ConfigurationSection entry) {
+
+		final UUID player = UUID.fromString(playerId);
+		final Entry standing = new Entry(
+			Reputation.clamp(YamlFile.readInt(entry, "value")),
+			YamlFile.readLong(entry, "at"));
+		villages.computeIfAbsent(rowId, key -> new HashMap<>())
+			.put(player, standing);
 	}
 
 	private void writeTo(final YamlConfiguration cfg) {

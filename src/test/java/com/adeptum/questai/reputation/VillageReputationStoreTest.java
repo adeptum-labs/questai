@@ -117,6 +117,30 @@ class VillageReputationStoreTest {
 	}
 
 	@Test
+	void oneBadEntryCostsTheRestOfItsVillageNothing(@TempDir final Path folder)
+		throws Exception {
+
+		final UUID broken = UUID.randomUUID();
+		final UUID newcomer = UUID.randomUUID();
+		Files.writeString(folder.resolve("village-reputation.yml"),
+			"reputation:\n  " + ROW + ":\n"
+				+ "    " + broken + ":\n      value: not-a-number\n      at: 1\n"
+				+ "    " + PLAYER + ":\n      value: 9\n      at: " + NOON + "\n");
+
+		final VillageReputationStore store =
+			new VillageReputationStore(pluginIn(folder));
+		assertEquals(9, store.getAt(ROW, PLAYER, NOON));
+		store.adjustAt(ROW, newcomer, 3, NOON);
+		store.flush();
+
+		final VillageReputationStore reloaded =
+			new VillageReputationStore(pluginIn(folder));
+		assertEquals(9, reloaded.getAt(ROW, PLAYER, NOON));
+		assertEquals(3, reloaded.getAt(ROW, newcomer, NOON));
+		assertEquals(0, reloaded.getAt(ROW, broken, NOON));
+	}
+
+	@Test
 	void aMalformedRowIsKeptThroughASave(@TempDir final Path folder)
 		throws Exception {
 
