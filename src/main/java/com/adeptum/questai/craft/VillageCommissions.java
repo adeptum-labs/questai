@@ -29,6 +29,7 @@ import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageRegistry;
 import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.VillagerProfileStore;
+import com.adeptum.questai.utility.Inventories;
 import java.util.UUID;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -120,7 +121,7 @@ public class VillageCommissions implements SubPlugin {
 		}
 
 		for (final CommissionOutput output : commission.getOutputs()) {
-			give(player, build(output));
+			Inventories.giveOrDrop(player, build(output));
 		}
 		store.clear(rowId, player.getUniqueId());
 		remember(player, order, commission, rowId);
@@ -162,11 +163,6 @@ public class VillageCommissions implements SubPlugin {
 	}
 
 	/** Anything the pack will not hold is set down rather than lost. */
-	private static void give(final Player player, final ItemStack item) {
-		player.getInventory().addItem(item).values().forEach(rest ->
-			player.getWorld().dropItemNaturally(player.getLocation(), rest));
-	}
-
 	/**
 	 * The craftsman remembers the work, and the village thinks a little
 	 * better of the player for having brought it.

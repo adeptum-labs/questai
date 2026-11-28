@@ -20,6 +20,7 @@
 
 package com.adeptum.questai.quest;
 
+import com.adeptum.questai.utility.Inventories;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -57,11 +58,9 @@ public class QuestLogBook {
 		meta.setPages(ChatColor.GOLD + "Right-click to open your Quest Log.");
 		book.setItemMeta(meta);
 
-		final var leftover = player.getInventory().addItem(book);
-		if (leftover.isEmpty()) {
+		if (Inventories.giveOrDrop(player, book)) {
 			player.sendMessage("\u00a7aA quest log has been added to your inventory.");
 		} else {
-			player.getWorld().dropItemNaturally(player.getLocation(), book);
 			player.sendMessage("\u00a7cYour inventory is full!"
 				+ " The quest log has been dropped at your location.");
 		}

@@ -10,6 +10,7 @@ import com.adeptum.questai.village.VillageRegistry;
 import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.StoredLocation;
 import com.adeptum.questai.villager.VillagerProfileStore;
+import com.adeptum.questai.utility.Inventories;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -1334,9 +1335,7 @@ public class VillageFortification implements SubPlugin {
 		if (roll == null) {
 			return;
 		}
-		player.getInventory().addItem(mobForge.buildGear(roll)).values()
-			.forEach(rest -> player.getWorld()
-				.dropItemNaturally(player.getLocation(), rest));
+		Inventories.giveOrDrop(player, mobForge.buildGear(roll));
 	}
 
 	/** Everyone present is remembered by everyone who lives there. */

@@ -24,6 +24,7 @@ import com.adeptum.questai.SubPlugin;
 import com.adeptum.questai.utility.SpawnGround;
 import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageRegistry;
+import com.adeptum.questai.utility.Inventories;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -199,12 +200,8 @@ public class VillageTeleportStones implements SubPlugin {
 		final String live = live(rowId);
 		stones.issue(live, player.getUniqueId());
 
-		player.getInventory()
-			.addItem(VillageTeleportStone.create(live, village.name(),
-				(int) (cooldownMillis / 1000)))
-			.values()
-			.forEach(rest -> player.getWorld()
-				.dropItemNaturally(player.getLocation(), rest));
+		Inventories.giveOrDrop(player, VillageTeleportStone.create(live,
+			village.name(), (int) (cooldownMillis / 1000)));
 		player.sendMessage("\u00a7b" + village.name()
 			+ " entrusts you with a way home.");
 		player.playSound(player.getLocation(),

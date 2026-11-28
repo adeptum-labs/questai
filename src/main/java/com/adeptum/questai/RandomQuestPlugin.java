@@ -58,6 +58,7 @@ import com.adeptum.questai.villager.Relationship;
 import com.adeptum.questai.villager.VillagerPersona;
 import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
+import com.adeptum.questai.utility.Inventories;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -371,9 +372,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			return;
 		}
 
-		player.getInventory().addItem(RelicItems.create(relic)).values()
-			.forEach(rest -> player.getWorld()
-				.dropItemNaturally(player.getLocation(), rest));
+		Inventories.giveOrDrop(player, RelicItems.create(relic));
 		player.sendMessage("§6§lA relic finds its way to you: §r"
 			+ relic.getDisplayName() + "§6§l!");
 		player.playSound(player.getLocation(),
