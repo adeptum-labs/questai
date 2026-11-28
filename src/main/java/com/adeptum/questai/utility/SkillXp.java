@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Random;
 import org.bukkit.entity.Player;
 
-/** Every reward in the plugin is mcMMO experience; this is the one door to it. */
+/** The one call into mcMMO; all skill experience is awarded here. */
 public final class SkillXp {
 
 	/** The skills quests, star fragments and village works pay out in. */
