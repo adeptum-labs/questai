@@ -46,6 +46,10 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Persists villager profiles (unique name, personality, per-player memory)
  * to villager-profiles.yml. Also migrates the legacy villagerUniqueNames
  * section from config.yml into name-only profiles on first load.
+ *
+ * <p>Server thread only, except {@link #register}, which naming calls from
+ * an async thread; the lock is there for it, not for the live state handed
+ * out.
  */
 public final class VillagerProfileStore {
 

@@ -45,6 +45,8 @@ import org.bukkit.plugin.java.JavaPlugin;
  * that surface from a chest — are adopted on sight rather than treated as
  * free, because the safe failure is a village that will not re-issue, not
  * one that issues twice.
+ *
+ * <p>Not thread-safe: call it from the server thread only.
  */
 public final class TeleportStoneStore {
 
@@ -65,27 +67,27 @@ public final class TeleportStoneStore {
 	}
 
 	/** Whether this village's stone is already out in the world. */
-	public synchronized boolean issued(final String rowId) {
+	public boolean issued(final String rowId) {
 		return rowId != null && issued.containsKey(rowId);
 	}
 
 	/** How many villages have a stone out; the enable log reports this. */
-	public synchronized int size() {
+	public int size() {
 		return issued.size();
 	}
 
 	/** Who holds this village's stone, or null when none is out. */
-	public synchronized UUID holderOf(final String rowId) {
+	public UUID holderOf(final String rowId) {
 		final Entry entry = rowId == null ? null : issued.get(rowId);
 		return entry == null ? null : entry.holder();
 	}
 
 	/** Writes down that this village has handed its stone to this player. */
-	public synchronized void issue(final String rowId, final UUID holder) {
+	public void issue(final String rowId, final UUID holder) {
 		issueAt(rowId, holder, System.currentTimeMillis());
 	}
 
-	synchronized void issueAt(final String rowId, final UUID holder,
+	void issueAt(final String rowId, final UUID holder,
 		final long at) {
 
 		if (rowId == null) {
@@ -100,7 +102,7 @@ public final class TeleportStoneStore {
 	 * turned out to be carrying it. Answers whether this was news, so a
 	 * scan can report what it adopted without asking twice.
 	 */
-	public synchronized boolean adopt(final String rowId, final UUID holder) {
+	public boolean adopt(final String rowId, final UUID holder) {
 		if (rowId == null || issued.containsKey(rowId)) {
 			return false;
 		}
@@ -109,7 +111,7 @@ public final class TeleportStoneStore {
 	}
 
 	/** Gives up a village's stone, freeing it to issue another. */
-	public synchronized void release(final String rowId) {
+	public void release(final String rowId) {
 		if (rowId != null && issued.remove(rowId) != null) {
 			file.markDirty();
 		}
@@ -120,7 +122,7 @@ public final class TeleportStoneStore {
 	 * was issued first. A village may only have one stone out, and the
 	 * later holder's item now aliases onto the survivor.
 	 */
-	public synchronized void merge(final String fromId, final String intoId) {
+	public void merge(final String fromId, final String intoId) {
 		if (fromId == null || intoId == null || fromId.equals(intoId)) {
 			return;
 		}

@@ -41,6 +41,8 @@ import org.bukkit.plugin.java.JavaPlugin;
  * <p>A village that loses its name loses the key its orders were filed
  * under, and those orders are stranded. That is the same exposure the works
  * ledger already carries, and it is not solved here.
+ *
+ * <p>Not thread-safe: call it from the server thread only.
  */
 public final class CommissionStore {
 
@@ -62,7 +64,7 @@ public final class CommissionStore {
 	}
 
 	/** The work this village has in hand for the player, or null. */
-	public synchronized CommissionOrder get(final String rowId,
+	public CommissionOrder get(final String rowId,
 		final UUID playerId) {
 
 		final Map<UUID, CommissionOrder> players = villages.get(rowId);
@@ -70,7 +72,7 @@ public final class CommissionStore {
 	}
 
 	/** Takes the order, replacing anything the village was already making. */
-	public synchronized void place(final String rowId, final UUID playerId,
+	public void place(final String rowId, final UUID playerId,
 		final CommissionOrder order) {
 
 		villages.computeIfAbsent(rowId, key -> new HashMap<>())
@@ -79,13 +81,13 @@ public final class CommissionStore {
 	}
 
 	/** How many orders this village has on its shelf. */
-	public synchronized int orderCount(final String rowId) {
+	public int orderCount(final String rowId) {
 		final Map<UUID, CommissionOrder> orders = villages.get(rowId);
 		return orders == null ? 0 : orders.size();
 	}
 
 	/** Clears the shelf once the piece has been handed over. */
-	public synchronized void clear(final String rowId, final UUID playerId) {
+	public void clear(final String rowId, final UUID playerId) {
 		final Map<UUID, CommissionOrder> players = villages.get(rowId);
 		if (players == null || players.remove(playerId) == null) {
 			return;
@@ -101,7 +103,7 @@ public final class CommissionStore {
 	 * order open per village, so where both rows hold one the earlier is
 	 * kept — it is the one they have been waiting longer for.
 	 */
-	public synchronized void merge(final String fromId, final String intoId) {
+	public void merge(final String fromId, final String intoId) {
 		if (fromId == null || intoId == null || fromId.equals(intoId)) {
 			return;
 		}

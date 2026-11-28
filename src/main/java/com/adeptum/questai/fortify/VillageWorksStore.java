@@ -15,6 +15,8 @@ import org.bukkit.plugin.java.JavaPlugin;
  * <p>Rows are keyed by the village-names row id rather than by a cell, so a
  * village's buildings follow the thing that carries its name. Two villages can
  * share a 64-block cell, which is why cell keying is wrong here.
+ *
+ * <p>Not thread-safe: call it from the server thread only.
  */
 public final class VillageWorksStore {
 
@@ -35,12 +37,12 @@ public final class VillageWorksStore {
 	}
 
 	/** The state for this village, or null when it has never been touched. */
-	public synchronized WorkState get(final String rowId) {
+	public WorkState get(final String rowId) {
 		return states.get(rowId);
 	}
 
 	/** Every known village's state, for the build scheduler to walk. */
-	public synchronized Map<String, WorkState> all() {
+	public Map<String, WorkState> all() {
 		return Map.copyOf(states);
 	}
 
@@ -51,7 +53,7 @@ public final class VillageWorksStore {
 	 * radius reaches, and a wall nobody owns is a wall nobody may be blamed
 	 * for pulling down.
 	 */
-	public synchronized WorksHit worksAt(final UUID worldId, final int x,
+	public WorksHit worksAt(final UUID worldId, final int x,
 		final int y, final int z) {
 
 		for (final Map.Entry<String, WorkState> row : states.entrySet()) {
@@ -69,7 +71,7 @@ public final class VillageWorksStore {
 	}
 
 	/** Adds material toward the active project and saves it. */
-	public synchronized void donate(final String rowId, final String role,
+	public void donate(final String rowId, final String role,
 		final int amount) {
 
 		if (amount <= 0) {
@@ -82,7 +84,7 @@ public final class VillageWorksStore {
 	}
 
 	/** Records where the funded project will stand and how it is turned. */
-	public synchronized void beginBuild(final String rowId,
+	public void beginBuild(final String rowId,
 		final StoredLocation site, final int rotation) {
 
 		final WorkState state =
@@ -95,7 +97,7 @@ public final class VillageWorksStore {
 	}
 
 	/** Marks one more construction stage as standing. */
-	public synchronized void advanceStage(final String rowId, final long now) {
+	public void advanceStage(final String rowId, final long now) {
 		final WorkState state = states.get(rowId);
 		if (state == null) {
 			return;
@@ -106,7 +108,7 @@ public final class VillageWorksStore {
 	}
 
 	/** Records how far each palisade front has got; stamps the pulse clock. */
-	public synchronized void advanceFronts(final String rowId,
+	public void advanceFronts(final String rowId,
 		final int forward, final int backward, final long now) {
 
 		final WorkState state = states.get(rowId);
@@ -120,7 +122,7 @@ public final class VillageWorksStore {
 	}
 
 	/** Remembers a ring slot the wall must forever skip. */
-	public synchronized void recordGap(final String rowId, final int index) {
+	public void recordGap(final String rowId, final int index) {
 		final WorkState state = states.get(rowId);
 		if (state == null || state.getRingGaps().contains(index)) {
 			return;
@@ -130,7 +132,7 @@ public final class VillageWorksStore {
 	}
 
 	/** Forgets a skipped ring slot, once the wall has caught up with it. */
-	public synchronized void clearGap(final String rowId, final int index) {
+	public void clearGap(final String rowId, final int index) {
 		final WorkState state = states.get(rowId);
 		// Removes the slot number, not the list position at that number
 		if (state == null || !state.getRingGaps().remove(Integer.valueOf(index))) {
@@ -140,7 +142,7 @@ public final class VillageWorksStore {
 	}
 
 	/** Moves the village up a rung and clears the finished project. */
-	public synchronized void completeTier(final String rowId) {
+	public void completeTier(final String rowId) {
 		final WorkState state = states.get(rowId);
 		if (state == null) {
 			return;
@@ -164,7 +166,7 @@ public final class VillageWorksStore {
 	 * Where both had a build under way the survivor's is kept, since its
 	 * ring is already staked out on the ground.
 	 */
-	public synchronized void merge(final String fromId, final String intoId) {
+	public void merge(final String fromId, final String intoId) {
 		if (fromId == null || intoId == null || fromId.equals(intoId)) {
 			return;
 		}

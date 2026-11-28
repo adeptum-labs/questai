@@ -39,6 +39,8 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Persists locations of quest-placed chests and hidden NPCs between sessions
  * so they can be cleaned up after a hard shutdown, crash, or /stop where the
  * in-memory quest state was lost before cleanup could run.
+ *
+ * <p>Not thread-safe: call it from the server thread only.
  */
 public final class PlacedEntityStore {
 
@@ -71,7 +73,7 @@ public final class PlacedEntityStore {
 		file.flush();
 	}
 
-	public synchronized void record(final Kind kind, final Location loc) {
+	public void record(final Kind kind, final Location loc) {
 		if (loc == null || loc.getWorld() == null) {
 			return;
 		}
@@ -80,7 +82,7 @@ public final class PlacedEntityStore {
 		file.markDirty();
 	}
 
-	public synchronized void forget(final Kind kind, final Location loc) {
+	public void forget(final Kind kind, final Location loc) {
 		if (loc == null || loc.getWorld() == null) {
 			return;
 		}
@@ -100,7 +102,7 @@ public final class PlacedEntityStore {
 	 * Removes every persisted chest/hidden NPC from the world. Typically run
 	 * once at onEnable before the player can interact with orphan leftovers.
 	 */
-	public synchronized int sweepOrphans() {
+	public int sweepOrphans() {
 		if (entries.isEmpty()) {
 			return 0;
 		}

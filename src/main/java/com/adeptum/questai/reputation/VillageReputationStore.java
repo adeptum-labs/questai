@@ -16,6 +16,8 @@ import org.bukkit.plugin.java.JavaPlugin;
  * store uses, so a village's opinion follows the thing that carries its
  * name. Mending is applied lazily from the stored timestamp — reading
  * computes the softened view, writing folds it in and re-stamps.
+ *
+ * <p>Not thread-safe: call it from the server thread only.
  */
 public final class VillageReputationStore {
 
@@ -35,7 +37,7 @@ public final class VillageReputationStore {
 	}
 
 	/** The mended standing, without writing; zero for strangers. */
-	public synchronized int get(final String rowId, final UUID playerId) {
+	public int get(final String rowId, final UUID playerId) {
 		return getAt(rowId, playerId, System.currentTimeMillis());
 	}
 
@@ -44,13 +46,13 @@ public final class VillageReputationStore {
 	 *
 	 * @return the new standing
 	 */
-	public synchronized int adjust(final String rowId, final UUID playerId,
+	public int adjust(final String rowId, final UUID playerId,
 		final int delta) {
 
 		return adjustAt(rowId, playerId, delta, System.currentTimeMillis());
 	}
 
-	synchronized int getAt(final String rowId, final UUID playerId,
+	int getAt(final String rowId, final UUID playerId,
 		final long now) {
 
 		final Map<UUID, Entry> players = villages.get(rowId);
@@ -61,7 +63,7 @@ public final class VillageReputationStore {
 		return Reputation.mend(entry.value(), now - entry.at());
 	}
 
-	synchronized int adjustAt(final String rowId, final UUID playerId,
+	int adjustAt(final String rowId, final UUID playerId,
 		final int delta, final long now) {
 
 		final int value =
@@ -73,13 +75,13 @@ public final class VillageReputationStore {
 	}
 
 	/** How many players this village holds an opinion of. */
-	public synchronized int playerCount(final String rowId) {
+	public int playerCount(final String rowId) {
 		final Map<UUID, Entry> players = villages.get(rowId);
 		return players == null ? 0 : players.size();
 	}
 
 	/** Folds one village's ledger into another's. */
-	public synchronized void merge(final String fromId, final String intoId) {
+	public void merge(final String fromId, final String intoId) {
 		mergeAt(fromId, intoId, System.currentTimeMillis());
 	}
 
@@ -88,7 +90,7 @@ public final class VillageReputationStore {
 	 * stored values, which are only true as of their own timestamps and
 	 * would otherwise carry decay that has not yet happened.
 	 */
-	synchronized void mergeAt(final String fromId, final String intoId,
+	void mergeAt(final String fromId, final String intoId,
 		final long now) {
 
 		if (fromId == null || intoId == null || fromId.equals(intoId)) {

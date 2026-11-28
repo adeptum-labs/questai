@@ -42,6 +42,8 @@ import org.bukkit.plugin.java.JavaPlugin;
  * spanning a boundary would otherwise answer to two names depending on
  * which half the player stood in. The key only identifies the cell a
  * village was discovered in; its id is what a row is filed under.
+ *
+ * <p>Not thread-safe: call it from the server thread only.
  */
 public class VillageRegistry {
 
@@ -80,7 +82,7 @@ public class VillageRegistry {
 	 * Nearest wins, so overlapping claims resolve the same way from every
 	 * approach rather than depending on map iteration order.
 	 */
-	public synchronized NamedVillage find(final Location location) {
+	public NamedVillage find(final Location location) {
 		if (location == null || location.getWorld() == null) {
 			return null;
 		}
@@ -109,7 +111,7 @@ public class VillageRegistry {
 	}
 
 	/** Records a newly discovered village and saves it. */
-	public synchronized NamedVillage claim(final VillageKey key,
+	public NamedVillage claim(final VillageKey key,
 		final Location centre, final String name) {
 
 		final StoredLocation stored = StoredLocation.from(centre);
@@ -121,7 +123,7 @@ public class VillageRegistry {
 	}
 
 	/** How many villages are known; the nameplate logs this on enable. */
-	public synchronized int size() {
+	public int size() {
 		return villages.size();
 	}
 
@@ -130,7 +132,7 @@ public class VillageRegistry {
 	 * donor can stand just past {@link #find}'s claim radius, at the
 	 * village's edge, while the works row still names the village by id.
 	 */
-	public synchronized NamedVillage byRowId(final String rowId) {
+	public NamedVillage byRowId(final String rowId) {
 		return rowId == null ? null : villages.get(resolve(rowId));
 	}
 
@@ -140,7 +142,7 @@ public class VillageRegistry {
 	 * that took it in, so a lookup that followed aliases would answer for a
 	 * village that no longer exists.
 	 */
-	public synchronized boolean isLive(final String rowId) {
+	public boolean isLive(final String rowId) {
 		return rowId != null && villages.containsKey(rowId);
 	}
 
@@ -149,7 +151,7 @@ public class VillageRegistry {
 	 * turning up on stones and in conversations long afterwards, so every
 	 * lookup goes through here rather than trusting the id it was given.
 	 */
-	public synchronized String resolve(final String rowId) {
+	public String resolve(final String rowId) {
 		String id = rowId;
 		// Bounded by the table's size: a cycle would otherwise spin forever
 		for (int hops = 0; hops < aliases.size() + 1; hops++) {
@@ -169,7 +171,7 @@ public class VillageRegistry {
 	 * The state filed under the old id is moved by {@code VillageMerger};
 	 * this only settles which id is the living one.
 	 */
-	public synchronized void absorb(final String absorbedId,
+	public void absorb(final String absorbedId,
 		final String survivorId) {
 
 		if (absorbedId == null || survivorId == null
@@ -201,7 +203,7 @@ public class VillageRegistry {
 	 * live, and must not be able to fling a village across the map on its
 	 * own. Several honest surveys converge; one bad one barely tells.
 	 */
-	public synchronized NamedVillage recentre(final NamedVillage village,
+	public NamedVillage recentre(final NamedVillage village,
 		final StoredLocation measured) {
 
 		if (village == null || measured == null) {
@@ -228,7 +230,7 @@ public class VillageRegistry {
 	}
 
 	/** Every village currently known, in no particular order. */
-	public synchronized List<NamedVillage> all() {
+	public List<NamedVillage> all() {
 		return List.copyOf(villages.values());
 	}
 
@@ -237,7 +239,7 @@ public class VillageRegistry {
 	 * ground, nearest first. Two names within a claim radius of each other
 	 * describe one settlement that was walked into twice.
 	 */
-	public synchronized List<NamedVillage> overlapping(
+	public List<NamedVillage> overlapping(
 		final NamedVillage village) {
 
 		if (village == null) {
