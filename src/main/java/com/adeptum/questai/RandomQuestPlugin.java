@@ -69,6 +69,7 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -1041,8 +1042,10 @@ public class RandomQuestPlugin implements SubPlugin {
 			|| isCopyOfAnother(entity)) {
 			return;
 		}
-		if (QuestTags.questIdOf(entity) != null) {
+		final UUID questId = QuestTags.questIdOf(entity);
+		if (questId != null) {
 			placedEntityStore.forgetHiddenNpc(entity.getUniqueId());
+			callOffSearchFor(questId);
 			return;
 		}
 		cancelDeliveriesTo(entity.getUniqueId());
@@ -1085,16 +1088,32 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	private void cancelDeliveriesTo(UUID recipientId) {
+		callOff(quest -> quest.getObjective().getType() == DELIVERY
+			&& recipientId.equals(quest.getRecipientUuid()),
+			"§cThe recipient of your delivery '%s' is gone.");
+	}
+
+	/** Calls off the search for a hidden villager gone before it is found. */
+	private void callOffSearchFor(final UUID questId) {
+		callOff(quest -> quest.getId().equals(questId),
+			"§cThe villager your quest '%s' sought is gone.");
+	}
+
+	/**
+	 * Ends every quest on that can no longer be done, through no fault of
+	 * its player's, so a chain it is a step of stands, and takes back what
+	 * the quest handed out.
+	 */
+	private void callOff(final Predicate<Quest> undoable, final String message) {
 		for (final Player player : Bukkit.getOnlinePlayers()) {
-			final List<QuestProgress> quests = questManager.getActiveQuests(player);
-			for (int i = 0; i < quests.size(); i++) {
-				final Quest quest = quests.get(i).getQuest();
-				if (quest.getObjective().getType() == DELIVERY
-					&& recipientId.equals(quest.getRecipientUuid())) {
-					questManager.abandonQuest(player, i);
-					player.sendMessage(
-						"§cThe recipient of your delivery has died.");
-					break;
+			for (final QuestProgress progress
+				: List.copyOf(questManager.getActiveQuests(player))) {
+
+				final Quest quest = progress.getQuest();
+				if (undoable.test(quest)
+					&& questManager.withdrawQuest(player, progress)) {
+					QuestTags.removeFrom(player.getInventory(), quest);
+					player.sendMessage(message.formatted(quest.getTitle()));
 				}
 			}
 		}

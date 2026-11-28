@@ -787,6 +787,79 @@ class WorldQuestTest {
 		assertEquals(0, count(player, Material.FILLED_MAP));
 	}
 
+	/** A chain step, as its giver hands it out. */
+	private Quest chainStep(final Player player, final Quest step) {
+		final Villager giver =
+			villagerNamed("Edric Stone", new Location(world, 0, 64, 0));
+		profiles.openChain(giver.getUniqueId(), player.getUniqueId(), 3,
+			"Far Away");
+		step.setVillagerUuid(giver.getUniqueId());
+		step.setChainStep(2);
+		step.setChainLength(3);
+		return step;
+	}
+
+	private boolean chainKept(final Quest step, final Player player) {
+		return profiles.chainState(step.getVillagerUuid(),
+			player.getUniqueId()) != null;
+	}
+
+	/** Through no fault of the player's: the chain waits for its next go. */
+	@Test
+	void aDeliveryWhoseRecipientDiedEndsAndKeepsTheChain() {
+		final PlayerMock player = server.addPlayer();
+		final Villager recipient = villagerNamed("Mira Bloom",
+			new Location(world, 40, 64, 40));
+		final Quest step = chainStep(player, questTo(QuestObjective.Type.DELIVERY,
+			recipient.getLocation()));
+		step.getObjective().setTarget("Mira Bloom");
+		step.setRecipientUuid(recipient.getUniqueId());
+		takeOn(player, step);
+
+		recipient.remove();
+		server.getPluginManager().callEvent(
+			new EntityRemoveEvent(recipient, EntityRemoveEvent.Cause.DEATH));
+
+		assertFalse(isActive(player, step));
+		assertTrue(chainKept(step, player));
+		assertEquals(0, count(player, Material.BUNDLE));
+		assertEquals(0, count(player, Material.FILLED_MAP));
+		assertTrue(messages(player).stream().anyMatch(m -> m.contains("Far Away")));
+	}
+
+	@Test
+	void aSearchWhoseHiddenVillagerDiedEndsAndKeepsTheChain() {
+		final PlayerMock player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		final Quest step = takeOn(player, chainStep(player,
+			questTo(QuestObjective.Type.FIND_NPC, destination)));
+		final Villager hidden = hiddenVillagerAt(destination);
+
+		hidden.remove();
+		server.getPluginManager().callEvent(
+			new EntityRemoveEvent(hidden, EntityRemoveEvent.Cause.DEATH));
+
+		assertFalse(isActive(player, step));
+		assertTrue(chainKept(step, player));
+		assertEquals(0, count(player, Material.FILLED_MAP));
+		assertTrue(messages(player).stream().anyMatch(m -> m.contains("Far Away")));
+	}
+
+	@Test
+	void aFoundHiddenVillagerTakenAwayEndsNothingMore() {
+		final PlayerMock player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		takeOn(player, QuestObjective.Type.FIND_NPC, destination);
+		final Villager hidden = hiddenVillagerAt(destination);
+		click(player, hidden);
+		messages(player);
+
+		server.getPluginManager().callEvent(
+			new EntityRemoveEvent(hidden, EntityRemoveEvent.Cause.PLUGIN));
+
+		assertTrue(messages(player).isEmpty());
+	}
+
 	/** An anvil names a bundle as well as the plugin does. */
 	@Test
 	void aBundleNamedLikeThePackageDeliversNothing() {
