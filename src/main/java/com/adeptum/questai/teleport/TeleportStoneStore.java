@@ -76,12 +76,6 @@ public final class TeleportStoneStore {
 		return issued.size();
 	}
 
-	/** Who holds this village's stone, or null when none is out. */
-	public UUID holderOf(final String rowId) {
-		final Entry entry = rowId == null ? null : issued.get(rowId);
-		return entry == null ? null : entry.holder();
-	}
-
 	/** Writes down that this village has handed its stone to this player. */
 	public void issue(final String rowId, final UUID holder) {
 		issueAt(rowId, holder, System.currentTimeMillis());

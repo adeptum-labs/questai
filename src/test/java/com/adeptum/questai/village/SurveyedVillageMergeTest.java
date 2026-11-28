@@ -25,6 +25,7 @@ import com.adeptum.questai.fortify.VillageWorksStore;
 import com.adeptum.questai.fortify.WorkState;
 import com.adeptum.questai.reputation.Reputation;
 import com.adeptum.questai.reputation.VillageReputationStore;
+import com.adeptum.questai.teleport.StoneRecords;
 import com.adeptum.questai.teleport.TeleportStoneStore;
 import com.adeptum.questai.teleport.VillageTeleportStones;
 import com.adeptum.questai.villager.StoredLocation;
@@ -240,7 +241,8 @@ class SurveyedVillageMergeTest {
 			assertNotNull(registry.byRowId(carried), carried);
 			assertTrue(teleportStones.stoneIssued(carried), carried);
 		}
-		assertEquals(PLAYER, stones.holderOf(registry.resolve(WOLDMERE)));
+		assertEquals(PLAYER, StoneRecords.holder(stones, dataFolder,
+			registry.resolve(WOLDMERE)));
 		assertTrue(stones.issued(registry.resolve(WOLDMERE)));
 	}
 

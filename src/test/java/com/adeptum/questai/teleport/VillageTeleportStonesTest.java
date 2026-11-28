@@ -284,7 +284,8 @@ class VillageTeleportStonesTest {
 			"the living village has to be told its stone is out there");
 		assertFalse(store.issued(absorbedId),
 			"a row keyed to a retired id is one nothing will ever fold away");
-		assertEquals(player.getUniqueId(), store.holderOf(survivor.id()));
+		assertEquals(player.getUniqueId(),
+			StoneRecords.holder(store, tempDir, survivor.id()));
 	}
 
 	@Test

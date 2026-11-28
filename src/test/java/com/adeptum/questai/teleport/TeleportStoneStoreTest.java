@@ -70,7 +70,9 @@ class TeleportStoneStoreTest {
 
 		final TeleportStoneStore reloaded = store(folder);
 		assertTrue(reloaded.issued(ROW));
-		assertEquals(FIRST_HOLDER, reloaded.holderOf(ROW));
+		// The next save writes back the holder the reload read
+		reloaded.issue("elsewhere", SECOND_HOLDER);
+		assertEquals(FIRST_HOLDER, StoneRecords.holder(reloaded, folder, ROW));
 	}
 
 	@Test
@@ -126,7 +128,7 @@ class TeleportStoneStoreTest {
 
 		store.merge("hawthorn", "woldmere");
 
-		assertEquals(FIRST_HOLDER, store.holderOf("woldmere"));
+		assertEquals(FIRST_HOLDER, StoneRecords.holder(store, folder, "woldmere"));
 		assertFalse(store.issued("hawthorn"));
 		assertEquals(1, store.size());
 	}
@@ -141,7 +143,7 @@ class TeleportStoneStoreTest {
 
 		store.merge("hawthorn", "woldmere");
 
-		assertEquals(FIRST_HOLDER, store.holderOf("woldmere"));
+		assertEquals(FIRST_HOLDER, StoneRecords.holder(store, folder, "woldmere"));
 	}
 
 	@Test
@@ -153,7 +155,7 @@ class TeleportStoneStoreTest {
 
 		store.merge("hawthorn", "woldmere");
 
-		assertEquals(SECOND_HOLDER, store.holderOf("woldmere"));
+		assertEquals(SECOND_HOLDER, StoneRecords.holder(store, folder, "woldmere"));
 	}
 
 	@Test
@@ -165,7 +167,8 @@ class TeleportStoneStoreTest {
 		store.flush();
 
 		final TeleportStoneStore reloaded = store(folder);
-		assertEquals(SECOND_HOLDER, reloaded.holderOf("woldmere"));
+		assertEquals(SECOND_HOLDER,
+			StoneRecords.holder(reloaded, folder, "woldmere"));
 		assertFalse(reloaded.issued("hawthorn"));
 	}
 
@@ -179,7 +182,7 @@ class TeleportStoneStoreTest {
 		store.merge(ROW, ROW);
 
 		assertTrue(store.issued(ROW));
-		assertEquals(FIRST_HOLDER, store.holderOf(ROW));
+		assertEquals(FIRST_HOLDER, StoneRecords.holder(store, folder, ROW));
 		assertEquals(1, store.size());
 	}
 }
