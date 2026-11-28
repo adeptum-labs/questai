@@ -320,7 +320,7 @@ Tests use JUnit 5 with Mockito to mock Bukkit server types. No live Minecraft se
 Bukkit types (sounds, attributes, enchantments) cannot initialize off-server, so game logic is kept in pure,
 fully-tested classes and only thin glue classes touch those registries.
 
-## Build And Checks
+## Build
 
 Requirements:
 
