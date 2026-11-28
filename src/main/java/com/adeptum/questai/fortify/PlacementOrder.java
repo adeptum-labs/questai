@@ -21,7 +21,6 @@ public final class PlacementOrder {
 
 	/** Attachment class; lower is placed first. */
 	public static int rank(final PaletteRole role) {
-		// Grows one exhaustive case per palette role by design.
 		return switch (role) {
 			case AIR -> 0;
 			case ROUGH_STONE, MOSSY_STONE, ANDESITE, DRESSED_STONE,
