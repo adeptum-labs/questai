@@ -28,6 +28,7 @@ import com.adeptum.questai.quest.QuestTags;
 import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.utility.GuiItems;
+import com.adeptum.questai.utility.TickedServerMock;
 import com.adeptum.questai.villager.VillagerPersona;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import com.gmail.nossr50.api.ExperienceAPI;
@@ -52,7 +53,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
-import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.map.MapViewMock;
 import org.mockbukkit.mockbukkit.plugin.PluginMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
@@ -69,7 +69,7 @@ import static org.mockito.Mockito.*;
  */
 class WorldQuestTest {
 
-	private ServerMock server;
+	private TickedServerMock server;
 	private PluginMock plugin;
 	private WorldMock world;
 	private RandomQuestPlugin quests;
@@ -100,7 +100,7 @@ class WorldQuestTest {
 	}
 
 	/** The mock server cannot centre a map or have it track a position. */
-	private static final class MapStandInServer extends ServerMock {
+	private static final class MapStandInServer extends TickedServerMock {
 		private int maps;
 
 		@Override
@@ -199,16 +199,9 @@ class WorldQuestTest {
 			new PlayerInteractEntityEvent(player, villager));
 	}
 
-	/** Gives any naming call the time to come back. */
+	/** Gives any naming call the ticks to come back. */
 	private void settle() {
-		for (int tick = 0; tick < 20; tick++) {
-			server.getScheduler().performOneTick();
-			try {
-				Thread.sleep(10);
-			} catch (final InterruptedException e) {
-				Thread.currentThread().interrupt();
-			}
-		}
+		server.getScheduler().performTicks(20);
 	}
 
 	private void entitiesLoad(final Villager villager) {

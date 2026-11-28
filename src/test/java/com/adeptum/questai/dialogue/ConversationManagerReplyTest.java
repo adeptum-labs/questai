@@ -20,6 +20,7 @@
 
 package com.adeptum.questai.dialogue;
 
+import com.adeptum.questai.utility.TickedServerMock;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.bukkit.event.inventory.InventoryType;
@@ -28,7 +29,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
-import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.plugin.PluginMock;
 
@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class ConversationManagerReplyTest {
 
-	private ServerMock server;
+	private TickedServerMock server;
 	private PluginMock plugin;
 	private PlayerMock player;
 	private final AtomicInteger asked = new AtomicInteger();
@@ -50,7 +50,7 @@ class ConversationManagerReplyTest {
 
 	@BeforeEach
 	void setUp() {
-		server = MockBukkit.mock();
+		server = MockBukkit.mock(new TickedServerMock());
 		plugin = MockBukkit.createMockPlugin();
 		player = server.addPlayer();
 	}
@@ -74,34 +74,19 @@ class ConversationManagerReplyTest {
 			false, false, null);
 	}
 
-	/**
-	 * Lets the model be asked until it has been {@code asks} times in all,
-	 * and its replies come back. The mock scheduler may report its pool
-	 * idle before a task it was handed has started, so the count, not the
-	 * scheduler, tells when a call is under way.
-	 */
-	private void letRepliesLand(final int asks) throws InterruptedException {
-		final long giveUpAt = System.currentTimeMillis() + 5_000L;
-		while (asked.get() < asks && System.currentTimeMillis() < giveUpAt) {
-			server.getScheduler().performOneTick();
-			Thread.sleep(1);
-		}
-		// Long enough for a call nobody expected to show up in the count
-		server.getScheduler().performOneTick();
-		Thread.sleep(20);
-		server.getScheduler().waitAsyncTasksFinished();
-		server.getScheduler().performOneTick();
+	/** Lets every reply asked for so far come back, and any it leads to. */
+	private void letRepliesLand() {
+		server.getScheduler().performTicks(10);
 	}
 
 	@Test
-	void aReplyToAConversationClosedMeanwhileOpensNothing()
-		throws InterruptedException {
+	void aReplyToAConversationClosedMeanwhileOpensNothing() {
 
 		final ConversationManager manager = manager();
 		talk(manager, player, "Aldric Vale");
 		manager.endConversation(player);
 
-		letRepliesLand(1);
+		letRepliesLand();
 
 		assertEquals(InventoryType.CRAFTING, player.getOpenInventory().getType(),
 			"only the player's own inventory is open");
@@ -109,8 +94,7 @@ class ConversationManagerReplyTest {
 	}
 
 	@Test
-	void aReplyToAnOlderConversationLeavesTheNewerOneAlone()
-		throws InterruptedException {
+	void aReplyToAnOlderConversationLeavesTheNewerOneAlone() {
 
 		final ConversationManager manager = manager();
 		talk(manager, player, "Aldric Vale");
@@ -118,7 +102,7 @@ class ConversationManagerReplyTest {
 		final ConversationState edric = manager.getState(player);
 		final Inventory greeting = player.getOpenInventory().getTopInventory();
 
-		letRepliesLand(1);
+		letRepliesLand();
 
 		assertTrue(greeting == player.getOpenInventory().getTopInventory(),
 			"Edric's window must stay open");
@@ -127,15 +111,14 @@ class ConversationManagerReplyTest {
 	}
 
 	@Test
-	void aGreetingRightAfterAReplyIsAnsweredWithoutTheModel()
-		throws InterruptedException {
+	void aGreetingRightAfterAReplyIsAnsweredWithoutTheModel() {
 
 		final ConversationManager manager = manager();
 		talk(manager, player, "Aldric Vale");
-		letRepliesLand(1);
+		letRepliesLand();
 
 		talk(manager, player, "Aldric Vale");
-		letRepliesLand(1);
+		letRepliesLand();
 
 		assertEquals(1, asked.get());
 		final ConversationState state = manager.getState(player);
@@ -145,13 +128,12 @@ class ConversationManagerReplyTest {
 	}
 
 	@Test
-	void aGreetingWhileAReplyIsStillComingIsAnsweredWithoutTheModel()
-		throws InterruptedException {
+	void aGreetingWhileAReplyIsStillComingIsAnsweredWithoutTheModel() {
 
 		final ConversationManager manager = manager();
 		talk(manager, player, "Aldric Vale");
 		talk(manager, player, "Aldric Vale");
-		letRepliesLand(1);
+		letRepliesLand();
 
 		assertEquals(1, asked.get());
 		assertEquals("Hello there, traveler.",
@@ -159,16 +141,15 @@ class ConversationManagerReplyTest {
 	}
 
 	@Test
-	void theModelIsAskedAgainOnceTheCooldownIsOver()
-		throws InterruptedException {
+	void theModelIsAskedAgainOnceTheCooldownIsOver() {
 
 		final ConversationManager manager = manager();
 		talk(manager, player, "Aldric Vale");
-		letRepliesLand(1);
+		letRepliesLand();
 		now += ConversationManager.REPLY_COOLDOWN_MILLIS;
 
 		talk(manager, player, "Aldric Vale");
-		letRepliesLand(2);
+		letRepliesLand();
 
 		assertEquals(2, asked.get());
 		assertEquals("Aldric speaks",
@@ -176,16 +157,15 @@ class ConversationManagerReplyTest {
 	}
 
 	@Test
-	void chatRightAfterAReplyGetsALineWithoutTheModel()
-		throws InterruptedException {
+	void chatRightAfterAReplyGetsALineWithoutTheModel() {
 
 		final ConversationManager manager = manager();
 		talk(manager, player, "Aldric Vale");
-		letRepliesLand(1);
+		letRepliesLand();
 		manager.handleClick(player, DialogueGui.CENTER_SLOT);
 
 		manager.handleClick(player, DialogueGui.OPTION_1_SLOT);
-		letRepliesLand(1);
+		letRepliesLand();
 
 		assertEquals(1, asked.get());
 		final ConversationState state = manager.getState(player);

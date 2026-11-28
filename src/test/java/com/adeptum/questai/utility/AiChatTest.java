@@ -26,7 +26,6 @@ import java.util.logging.Logger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
-import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.plugin.PluginMock;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -67,7 +66,7 @@ class AiChatTest {
 
 	@Test
 	void askAsyncHandsTheReplyBackOnTheServerThread() {
-		final ServerMock server = MockBukkit.mock();
+		final TickedServerMock server = MockBukkit.mock(new TickedServerMock());
 		final PluginMock plugin = MockBukkit.createMockPlugin();
 		final List<String> replies = new ArrayList<>();
 		final List<Boolean> onServerThread = new ArrayList<>();
@@ -77,7 +76,7 @@ class AiChatTest {
 				replies.add(reply);
 				onServerThread.add(server.isPrimaryThread());
 			});
-		server.getScheduler().waitAsyncTasksFinished();
+		server.getScheduler().performOneTick();
 		assertTrue(replies.isEmpty(), "not before the server thread runs it");
 		server.getScheduler().performOneTick();
 

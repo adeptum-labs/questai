@@ -26,6 +26,7 @@ import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.utility.ChatClient;
+import com.adeptum.questai.utility.TickedServerMock;
 import com.adeptum.questai.villager.StoredLocation;
 import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
@@ -35,9 +36,9 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 import org.bukkit.Location;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
@@ -56,7 +57,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
-import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.VillagerMock;
 import org.mockbukkit.mockbukkit.entity.ZombieVillagerMock;
 import org.mockbukkit.mockbukkit.plugin.PluginMock;
@@ -74,7 +74,7 @@ class VillagerLifecycleTest {
 
 	private static final long FORTY_DAYS_MILLIS = 40L * 24 * 60 * 60 * 1000;
 
-	private ServerMock server;
+	private TickedServerMock server;
 	private PluginMock plugin;
 	private WorldMock world;
 	private VillagerProfileStore profiles;
@@ -82,12 +82,10 @@ class VillagerLifecycleTest {
 	/** The model as naming sees it; a test may swap it for its own. */
 	private ChatClient model = prompt -> "Edric Stone\ngruff, kind\nBack again?";
 	private final AtomicInteger asked = new AtomicInteger();
-	/** Holds back a model that waits on it until the test lets it answer. */
-	private final CountDownLatch answer = new CountDownLatch(1);
 
 	@BeforeEach
 	void setUp() {
-		server = MockBukkit.mock();
+		server = MockBukkit.mock(new TickedServerMock());
 		plugin = MockBukkit.createMockPlugin();
 		world = server.addSimpleWorld("village");
 		start();
@@ -112,7 +110,6 @@ class VillagerLifecycleTest {
 
 	@AfterEach
 	void tearDown() {
-		answer.countDown();
 		MockBukkit.unmock();
 	}
 
@@ -134,33 +131,13 @@ class VillagerLifecycleTest {
 		return villager;
 	}
 
-	/**
-	 * Ticks until the condition holds or a few seconds have passed: the
-	 * mock scheduler may start an async task some ticks late.
-	 */
 	private void tickUntil(final BooleanSupplier condition) {
-		final long giveUpAt = System.currentTimeMillis() + 5_000L;
-		while (!condition.getAsBoolean()
-			&& System.currentTimeMillis() < giveUpAt) {
-			server.getScheduler().performOneTick();
-			sleep(1);
-		}
+		server.tickUntil(condition);
 	}
 
-	/** Gives a call nobody expected the time to show up in the count. */
+	/** Gives a call nobody expected the ticks to show up in the count. */
 	private void settle() {
-		for (int tick = 0; tick < 5; tick++) {
-			server.getScheduler().performOneTick();
-			sleep(10);
-		}
-	}
-
-	private static void sleep(final long millis) {
-		try {
-			Thread.sleep(millis);
-		} catch (final InterruptedException e) {
-			Thread.currentThread().interrupt();
-		}
+		server.getScheduler().performTicks(5);
 	}
 
 	/** Makes the villager look last seen long ago, and somewhere else. */
@@ -184,17 +161,11 @@ class VillagerLifecycleTest {
 
 	@Test
 	void aVillagerIsAskedToBeNamedOnceWhileItsNameIsComing() {
-		model = prompt -> {
-			awaitQuietly(answer);
-			return "Edric Stone";
-		};
 		final Villager villager = world.spawn(at(0, 0), Villager.class);
 		tickUntil(() -> asked.get() == 1);
 
 		server.getPluginManager().callEvent(new EntitiesLoadEvent(
 			villager.getLocation().getChunk(), List.of(villager)));
-		settle();
-		answer.countDown();
 		tickUntil(() -> profiles.hasProfile(villager.getUniqueId()));
 
 		assertEquals(1, asked.get());
@@ -219,36 +190,25 @@ class VillagerLifecycleTest {
 
 	@Test
 	void onlyAFewNamesAreAskedForAtOnce() {
-		final AtomicInteger asking = new AtomicInteger();
-		final AtomicInteger mostAtOnce = new AtomicInteger();
-		model = prompt -> {
-			mostAtOnce.accumulateAndGet(asking.incrementAndGet(), Math::max);
-			awaitQuietly(answer);
-			asking.decrementAndGet();
-			return "Edric Stone";
-		};
 		final List<Villager> villagers = new ArrayList<>();
 		for (int i = 0; i < 5; i++) {
 			villagers.add(world.spawn(at(i * 2, 0), Villager.class));
 		}
-		tickUntil(() -> asked.get() == 2);
-		settle();
+		final IntSupplier named = () -> (int) villagers.stream()
+			.filter(villager -> profiles.hasProfile(villager.getUniqueId()))
+			.count();
+		server.getScheduler().performOneTick();
 		assertEquals(2, asked.get(), "the rest wait their turn");
 
-		answer.countDown();
-		tickUntil(() -> villagers.stream()
-			.allMatch(villager -> profiles.hasProfile(villager.getUniqueId())));
+		int mostAtOnce = 0;
+		for (int tick = 0; tick < 50 && named.getAsInt() < villagers.size();
+			tick++) {
+			server.getScheduler().performOneTick();
+			mostAtOnce = Math.max(mostAtOnce, asked.get() - named.getAsInt());
+		}
 
 		assertEquals(5, asked.get());
-		assertEquals(2, mostAtOnce.get());
-	}
-
-	private static void awaitQuietly(final CountDownLatch latch) {
-		try {
-			latch.await();
-		} catch (final InterruptedException e) {
-			Thread.currentThread().interrupt();
-		}
+		assertEquals(2, mostAtOnce);
 	}
 
 	@Test
