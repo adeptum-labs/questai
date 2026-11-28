@@ -20,22 +20,18 @@
 
 package com.adeptum.questai.villager;
 
-import com.adeptum.questai.quest.QuestChains;
 import com.adeptum.questai.service.DeliveryRecipientPicker;
 import com.adeptum.questai.utility.YamlFile;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.logging.Level;
 import org.bukkit.Location;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -53,12 +49,12 @@ public final class VillagerProfileStore {
 	private static final int MAX_HEARSAY = 4;
 	private static final long PLAYER_MEMORY_TTL_MILLIS = 30L * 24 * 60 * 60 * 1000;
 
-	private final JavaPlugin plugin;
+	private final VillagerProfileYaml yaml;
 	private final YamlFile file;
 	private final Map<UUID, VillagerProfile> profiles = new HashMap<>();
 
 	public VillagerProfileStore(final JavaPlugin plugin) {
-		this.plugin = plugin;
+		this.yaml = new VillagerProfileYaml(plugin.getLogger());
 		this.file = new YamlFile(plugin, "villager-profiles.yml", this::writeTo);
 		load();
 	}
@@ -421,241 +417,13 @@ public final class VillagerProfileStore {
 
 	private void load() {
 		final long cutoff = System.currentTimeMillis() - PLAYER_MEMORY_TTL_MILLIS;
-		file.readRows(file.load(), "villagers", (key, sec) ->
-			loadProfile(UUID.fromString(key), sec, cutoff));
-	}
-
-	private void loadProfile(final UUID villagerId, final ConfigurationSection sec,
-		final long cutoff) {
-
-		final String name = sec.getString("name");
-		if (name == null) {
-			throw new IllegalArgumentException("profile has no name");
-		}
-		final VillagerProfile profile = VillagerProfile.builder()
-			.name(name)
-			.profession(sec.getString("profession"))
-			.traits(List.copyOf(sec.getStringList("traits")))
-			.greeting(sec.getString("greeting"))
-			.location(loadLocation(sec.getConfigurationSection("location")))
-			.build();
-		loadRelationships(sec.getMapList("relationships"), profile);
-		loadPlayers(sec.getConfigurationSection("players"), profile, cutoff);
-		profiles.put(villagerId, profile);
-	}
-
-	private void loadRelationships(final List<Map<?, ?>> rows,
-		final VillagerProfile profile) {
-
-		for (final Map<?, ?> row : rows) {
-			if (profile.getRelationships().size() >= Relationship.MAX_TIES) {
-				return;
-			}
-			try {
-				profile.getRelationships().add(new Relationship(
-					Relationship.Type.valueOf(String.valueOf(row.get("type"))),
-					UUID.fromString(String.valueOf(row.get("other"))),
-					String.valueOf(row.get("name"))));
-			} catch (RuntimeException e) {
-				plugin.getLogger().log(Level.WARNING,
-					"[VillagerProfileStore] Skipping malformed relationship", e);
-			}
-		}
-	}
-
-	private StoredLocation loadLocation(final ConfigurationSection sec) {
-		if (sec == null) {
-			return null;
-		}
-		try {
-			return new StoredLocation(
-				UUID.fromString(String.valueOf(sec.getString("world"))),
-				sec.getDouble("x"), sec.getDouble("y"), sec.getDouble("z"));
-		} catch (IllegalArgumentException e) {
-			plugin.getLogger().log(Level.WARNING,
-				"[VillagerProfileStore] Skipping malformed location", e);
-			return null;
-		}
-	}
-
-	private void loadPlayers(final ConfigurationSection playersSec,
-		final VillagerProfile profile, final long cutoff) {
-
-		if (playersSec == null) {
-			return;
-		}
-		for (final String key : playersSec.getKeys(false)) {
-			final ConfigurationSection sec = playersSec.getConfigurationSection(key);
-			if (sec != null) {
-				loadPlayer(sec, key, profile, cutoff);
-			}
-		}
-	}
-
-	/**
-	 * Loads one player's memory. First-hand data is dropped entirely when
-	 * the player was last seen outside the retention window, while hearsay
-	 * rows are pruned individually by their own timestamps.
-	 */
-	private void loadPlayer(final ConfigurationSection sec, final String key,
-		final VillagerProfile profile, final long cutoff) {
-
-		final PlayerMemory memory = new PlayerMemory();
-		final long lastSeen = sec.getLong("lastSeen");
-		if (lastSeen >= cutoff) {
-			memory.setConversations(sec.getInt("conversations"));
-			memory.setLastSeen(lastSeen);
-			loadEvents(sec.getMapList("events"), memory);
-			memory.setChain(loadChain(sec.getConfigurationSection("chain")));
-		}
-		loadHearsay(sec.getMapList("hearsay"), memory, cutoff);
-
-		if (memory.getLastSeen() >= cutoff || !memory.getHearsay().isEmpty()) {
-			profile.getPlayers().put(UUID.fromString(key), memory);
-		}
-	}
-
-	private ChainState loadChain(final ConfigurationSection sec) {
-		if (sec == null) {
-			return null;
-		}
-		final int step = sec.getInt("step");
-		final int length = sec.getInt("length");
-		final String lastTitle = sec.getString("lastTitle");
-		if (step < 2 || step > length || length > QuestChains.MAX_LENGTH
-			|| lastTitle == null) {
-			plugin.getLogger().warning(
-				"[VillagerProfileStore] Skipping malformed chain state");
-			return null;
-		}
-		return new ChainState(step, length, lastTitle);
-	}
-
-	private void loadHearsay(final List<Map<?, ?>> rows,
-		final PlayerMemory memory, final long cutoff) {
-
-		for (final Map<?, ?> row : rows) {
-			try {
-				final long at = ((Number) row.get("at")).longValue();
-				if (at >= cutoff) {
-					memory.getHearsay().add(new HearsayEvent(
-						MemoryEvent.Type.valueOf(String.valueOf(row.get("type"))),
-						String.valueOf(row.get("title")),
-						String.valueOf(row.get("source")), at));
-				}
-			} catch (RuntimeException e) {
-				plugin.getLogger().log(Level.WARNING,
-					"[VillagerProfileStore] Skipping malformed hearsay", e);
-			}
-		}
-	}
-
-	private void loadEvents(final List<Map<?, ?>> rows, final PlayerMemory memory) {
-		for (final Map<?, ?> row : rows) {
-			try {
-				memory.getEvents().add(new MemoryEvent(
-					MemoryEvent.Type.valueOf(String.valueOf(row.get("type"))),
-					String.valueOf(row.get("title")),
-					((Number) row.get("at")).longValue()));
-			} catch (RuntimeException e) {
-				plugin.getLogger().log(Level.WARNING,
-					"[VillagerProfileStore] Skipping malformed memory event", e);
-			}
-		}
+		file.readRows(file.load(), "villagers", (key, row) ->
+			profiles.put(UUID.fromString(key), yaml.read(row, cutoff)));
 	}
 
 	/** Locked: register may change the profiles from an async thread. */
 	private synchronized void writeTo(final YamlConfiguration cfg) {
-		for (final Map.Entry<UUID, VillagerProfile> entry : profiles.entrySet()) {
-			saveProfile(cfg, "villagers." + entry.getKey(), entry.getValue());
-		}
-	}
-
-	private void saveProfile(final YamlConfiguration cfg, final String base,
-		final VillagerProfile profile) {
-
-		cfg.set(base + ".name", profile.getName());
-		cfg.set(base + ".profession", profile.getProfession());
-		if (!profile.getTraits().isEmpty()) {
-			cfg.set(base + ".traits", profile.getTraits());
-		}
-		if (profile.getGreeting() != null) {
-			cfg.set(base + ".greeting", profile.getGreeting());
-		}
-		if (profile.getLocation() != null) {
-			final StoredLocation loc = profile.getLocation();
-			cfg.set(base + ".location.world", loc.worldId().toString());
-			cfg.set(base + ".location.x", loc.x());
-			cfg.set(base + ".location.y", loc.y());
-			cfg.set(base + ".location.z", loc.z());
-		}
-		if (!profile.getRelationships().isEmpty()) {
-			cfg.set(base + ".relationships", serializeRelationships(profile));
-		}
-		savePlayers(cfg, base, profile);
-	}
-
-	private List<Map<String, Object>> serializeRelationships(
-		final VillagerProfile profile) {
-
-		final List<Map<String, Object>> rows = new ArrayList<>();
-		for (final Relationship tie : profile.getRelationships()) {
-			final Map<String, Object> row = new LinkedHashMap<>();
-			row.put("type", tie.type().name());
-			row.put("other", tie.otherId().toString());
-			row.put("name", tie.otherName());
-			rows.add(row);
-		}
-		return rows;
-	}
-
-	private void savePlayers(final YamlConfiguration cfg, final String base,
-		final VillagerProfile profile) {
-
-		for (final Map.Entry<UUID, PlayerMemory> entry
-			: profile.getPlayers().entrySet()) {
-
-			final String playerBase = base + ".players." + entry.getKey();
-			final PlayerMemory memory = entry.getValue();
-			cfg.set(playerBase + ".conversations", memory.getConversations());
-			cfg.set(playerBase + ".lastSeen", memory.getLastSeen());
-			if (!memory.getEvents().isEmpty()) {
-				cfg.set(playerBase + ".events", serializeEvents(memory));
-			}
-			if (!memory.getHearsay().isEmpty()) {
-				cfg.set(playerBase + ".hearsay", serializeHearsay(memory));
-			}
-			if (memory.getChain() != null) {
-				cfg.set(playerBase + ".chain.step", memory.getChain().step());
-				cfg.set(playerBase + ".chain.length", memory.getChain().length());
-				cfg.set(playerBase + ".chain.lastTitle",
-					memory.getChain().lastTitle());
-			}
-		}
-	}
-
-	private List<Map<String, Object>> serializeEvents(final PlayerMemory memory) {
-		final List<Map<String, Object>> rows = new ArrayList<>();
-		for (final MemoryEvent event : memory.getEvents()) {
-			final Map<String, Object> row = new LinkedHashMap<>();
-			row.put("type", event.type().name());
-			row.put("title", event.questTitle());
-			row.put("at", event.at());
-			rows.add(row);
-		}
-		return rows;
-	}
-
-	private List<Map<String, Object>> serializeHearsay(final PlayerMemory memory) {
-		final List<Map<String, Object>> rows = new ArrayList<>();
-		for (final HearsayEvent event : memory.getHearsay()) {
-			final Map<String, Object> row = new LinkedHashMap<>();
-			row.put("type", event.type().name());
-			row.put("title", event.questTitle());
-			row.put("source", event.sourceName());
-			row.put("at", event.at());
-			rows.add(row);
-		}
-		return rows;
+		profiles.forEach((villagerId, profile) ->
+			yaml.write(cfg.createSection("villagers." + villagerId), profile));
 	}
 }
