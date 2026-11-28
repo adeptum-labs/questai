@@ -187,6 +187,24 @@ class ConversationManagerTest {
 		verify(player).sendMessage("\u00a7aYou have accepted the quest: Test Quest");
 	}
 
+	/** A quest's find whose ground is loaded may be lost at once. */
+	@Test
+	void aQuestIsToldAcceptedBeforeAnythingItsAcceptingSays() {
+		conversationManager = new ConversationManager(null, null,
+			mock(com.adeptum.questai.villager.VillagerProfileStore.class));
+		conversationManager.setQuestManager(
+			mock(com.adeptum.questai.quest.QuestManager.class));
+		conversationManager.setQuestAcceptHandler((who, quest) ->
+			who.sendMessage("The trail has gone cold."));
+
+		answerQuest(0, 0, DialogueGui.OPTION_1_SLOT);
+
+		final var order = inOrder(player);
+		order.verify(player).sendMessage(
+			"\u00a7aYou have accepted the quest: Test Quest");
+		order.verify(player).sendMessage("The trail has gone cold.");
+	}
+
 	private void rejectQuest(final int chainStep, final int chainLength) {
 		answerQuest(chainStep, chainLength, DialogueGui.OPTION_4_SLOT);
 	}

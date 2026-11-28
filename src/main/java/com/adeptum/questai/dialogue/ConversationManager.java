@@ -361,11 +361,10 @@ public class ConversationManager {
 			recordQuestEvent(state.getNpcUuid(), player,
 				MemoryEvent.Type.QUEST_ACCEPTED, quest);
 
+			player.sendMessage("\u00a7aYou have accepted the quest: " + quest.getTitle());
 			if (questAcceptHandler != null) {
 				questAcceptHandler.accept(player, quest);
 			}
-
-			player.sendMessage("\u00a7aYou have accepted the quest: " + quest.getTitle());
 			player.playSound(player.getLocation(),
 				Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
 			endConversation(player);
