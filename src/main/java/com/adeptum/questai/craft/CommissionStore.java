@@ -92,6 +92,7 @@ public final class CommissionStore {
 
 	/** Clears the shelf once the piece has been handed over. */
 	public void clear(final String rowId, final UUID playerId) {
+		file.forget(ROOT + "." + rowId + "." + playerId);
 		final Map<UUID, CommissionOrder> players = villages.get(rowId);
 		if (players == null || players.remove(playerId) == null) {
 			return;
@@ -105,12 +106,14 @@ public final class CommissionStore {
 	/**
 	 * Folds one village's orders into another's. A player may only have one
 	 * order open per village, so where both rows hold one the earlier is
-	 * kept — it is the one they have been waiting longer for.
+	 * kept — it is the one they have been waiting longer for. An order too
+	 * damaged to read goes with the absorbed village rather than outlive it.
 	 */
 	public void merge(final String fromId, final String intoId) {
 		if (fromId == null || intoId == null || fromId.equals(intoId)) {
 			return;
 		}
+		file.forget(ROOT + "." + fromId);
 		final Map<UUID, CommissionOrder> from = villages.remove(fromId);
 		if (from == null) {
 			return;

@@ -1,6 +1,7 @@
 package com.adeptum.questai.craft;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
@@ -197,6 +198,40 @@ class CommissionStoreTest {
 			new File(folder.toFile(), "village-commissions.yml"));
 		assertEquals("A_PIECE_WE_NO_LONGER_MAKE", saved.getString(
 			"commissions." + ROW + "." + PLAYER + ".commission"));
+	}
+
+	@Test
+	void aBadOrderReplacedAndHandedOverStaysGone(@TempDir final Path folder)
+		throws Exception {
+
+		writeRows(folder, "  " + ROW + ":\n"
+			+ "    " + PLAYER + ":\n"
+			+ "      commission: A_PIECE_WE_NO_LONGER_MAKE\n");
+		final CommissionStore store = new CommissionStore(pluginIn(folder));
+		store.place(ROW, PLAYER, order(Commission.KEEN_BLADE));
+		store.clear(ROW, PLAYER);
+		store.flush();
+
+		assertFalse(saved(folder).contains("commissions." + ROW));
+	}
+
+	@Test
+	void aBadOrderGoesWithTheVillageMergedAway(@TempDir final Path folder)
+		throws Exception {
+
+		writeRows(folder, "  hawthorn:\n"
+			+ "    " + PLAYER + ":\n"
+			+ "      commission: A_PIECE_WE_NO_LONGER_MAKE\n");
+		final CommissionStore store = new CommissionStore(pluginIn(folder));
+		store.merge("hawthorn", "woldmere");
+		store.flush();
+
+		assertFalse(saved(folder).contains("commissions.hawthorn"));
+	}
+
+	private static YamlConfiguration saved(final Path folder) {
+		return YamlConfiguration.loadConfiguration(
+			new File(folder.toFile(), "village-commissions.yml"));
 	}
 
 	private static void writeRows(final Path folder, final String rows)
