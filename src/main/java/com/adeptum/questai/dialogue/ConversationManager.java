@@ -719,9 +719,15 @@ public class ConversationManager {
 		player.openInventory(screen.apply(line));
 	}
 
+	/**
+	 * Whether the conversation is still the player's and still on screen: a
+	 * dialogue closed is ended only a tick later, and a reply landing in
+	 * between must not reopen it.
+	 */
 	private boolean isLive(final Player player, final ConversationState state) {
 		return conversations.get(player.getUniqueId()) == state
-			&& player.isOnline();
+			&& player.isOnline()
+			&& DialogueGui.isDialogueInventory(player.getOpenInventory());
 	}
 
 	/**

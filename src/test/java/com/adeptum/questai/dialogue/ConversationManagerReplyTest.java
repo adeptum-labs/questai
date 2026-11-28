@@ -117,6 +117,23 @@ class ConversationManagerReplyTest {
 		assertFalse(manager.isInConversation(player));
 	}
 
+	/**
+	 * A dialogue left for another window is ended only a tick later: a
+	 * reply landing in between must not open it again.
+	 */
+	@Test
+	void aReplyToADialogueLeftThisTickOpensNothing() {
+		final ConversationManager manager = manager();
+		talk(manager, player, "Aldric Vale");
+		server.getScheduler().performOneTick();
+
+		final Inventory chest = server.createInventory(null, 9);
+		player.openInventory(chest);
+		server.getScheduler().performOneTick();
+
+		assertSame(chest, player.getOpenInventory().getTopInventory());
+	}
+
 	@Test
 	void aReplyToAnOlderConversationLeavesTheNewerOneAlone() {
 
