@@ -23,7 +23,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.stream.Stream;
@@ -643,53 +642,10 @@ public class VillageFortification implements SubPlugin {
 	private static void place(final Location site, final int rotation,
 		final BuildStage stage, final WorkSchematic schematic) {
 
-		writeEntries(site.getWorld(), site.getBlockX(), site.getBlockY(),
+		WorkBlocks.write(site.getWorld(), site.getBlockX(), site.getBlockY(),
 			site.getBlockZ(), BiomePalette.forBiome(site.getBlock().getBiome()),
-			laidOut(schematic, schematic.stage(stage), rotation),
-			VillageFortification::replaceable);
-	}
-
-	/** The entries turned the way the plan lies, in the order they go in. */
-	private static List<SchematicEntry> laidOut(final WorkSchematic schematic,
-		final List<SchematicEntry> entries, final int rotation) {
-
-		return entries.stream()
-			.map(entry -> WorkSchematic.rotate(entry, rotation,
-				schematic.getWidth(), schematic.getDepth()))
-			.sorted(PlacementOrder.comparator()).toList();
-	}
-
-	/** Writes the entries from the origin given, into the blocks accepted. */
-	private static void writeEntries(final World world,
-		final int x, final int y, final int z, final BiomePalette palette,
-		final List<SchematicEntry> entries,
-		final Predicate<Block> accepted) {
-
-		for (final SchematicEntry entry : entries) {
-			final Block block = world.getBlockAt(
-				x + entry.x(), y + entry.y(), z + entry.z());
-			if (!accepted.test(block)) {
-				continue;
-			}
-			final BlockData data =
-				palette.resolve(entry.role(), entry.state());
-			if (data != null) {
-				block.setBlockData(data,
-					PlacementOrder.needsPhysics(entry.role()));
-			}
-		}
-	}
-
-	/**
-	 * Never overwrite a player's work; the crater carver's rule. A path the
-	 * village trod itself is the one exception: works whose line is already
-	 * drawn have to cross the roads, and a footing that refuses to go into
-	 * one leaves the wall standing a course proud of itself there.
-	 */
-	private static boolean replaceable(final Block block) {
-		return block.getType().isAir() || !block.getType().isSolid()
-			|| block.getType() == Material.DIRT_PATH
-			|| NaturalTerrain.isSurface(block.getType());
+			WorkBlocks.laidOut(schematic, schematic.stage(stage), rotation),
+			WorkBlocks::replaceable);
 	}
 
 	private void finish(final String rowId, final WorkState state,
@@ -1098,7 +1054,7 @@ public class VillageFortification implements SubPlugin {
 
 				final Block block =
 					world.getBlockAt(cell.x(), y, cell.z());
-				if (replaceable(block)) {
+				if (WorkBlocks.replaceable(block)) {
 					block.setBlockData(footing, false);
 				}
 			}
@@ -1144,7 +1100,8 @@ public class VillageFortification implements SubPlugin {
 
 			y--;
 		}
-		return y < top && replaceable(world.getBlockAt(cell.x(), y, cell.z()))
+		return y < top
+			&& WorkBlocks.replaceable(world.getBlockAt(cell.x(), y, cell.z()))
 			? y + 1 : world.getMinHeight();
 	}
 
@@ -1206,11 +1163,13 @@ public class VillageFortification implements SubPlugin {
 			.flatMap(stage -> piece.stage(stage).stream()).toList();
 		// A wall goes through the canopy it stands in, but never through the
 		// timber of somebody's cabin
-		writeEntries(world, slot.x() - anchor.x(), baseY, slot.z() - anchor.z(),
+		WorkBlocks.write(world, slot.x() - anchor.x(), baseY,
+			slot.z() - anchor.z(),
 			BiomePalette.forBiome(
 				world.getBlockAt(slot.x(), baseY, slot.z()).getBiome()),
-			laidOut(piece, entries, slot.rotation()),
-			block -> replaceable(block) || GroundCover.isGrowth(block.getType()));
+			WorkBlocks.laidOut(piece, entries, slot.rotation()),
+			block -> WorkBlocks.replaceable(block)
+				|| GroundCover.isGrowth(block.getType()));
 	}
 
 	/** Opening the wall is loud and deliberate, not a silent swap. */
@@ -1332,7 +1291,8 @@ public class VillageFortification implements SubPlugin {
 			y--;
 		}
 		return y < top
-			&& replaceable(world.getBlockAt(cell.x(), y, cell.z())) ? top : -1;
+			&& WorkBlocks.replaceable(world.getBlockAt(cell.x(), y, cell.z()))
+			? top : -1;
 	}
 
 	/** A stake is one of the fence posts and lanterns the survey planted. */
