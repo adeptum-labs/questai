@@ -60,9 +60,9 @@ import org.bukkit.plugin.java.JavaPlugin;
  * old one so a crash mid-write leaves the previous file whole.
  *
  * <p>A row the store cannot read is kept as it was found and written back
- * with the rest, until the store files a row of its own under that key, so
- * one corrupt line costs nobody their paid order or donated tally the next
- * time the file is saved.
+ * with the rest, until the store files a row of its own under that key or
+ * {@link #forget forgets} the row it lay under, so one corrupt line costs
+ * nobody their paid order or donated tally the next time the file is saved.
  */
 public final class YamlFile {
 
@@ -78,7 +78,7 @@ public final class YamlFile {
 	private final Consumer<YamlConfiguration> writer;
 	/** Unreadable rows by full path, as plain maps and lists. */
 	private final Map<String, Object> keptRows = new LinkedHashMap<>();
-	/** Unreadable list items by the path of their list. */
+	/** Unreadable list items by the full path of their list. */
 	private final Map<String, List<Object>> keptItems = new LinkedHashMap<>();
 
 	private final AtomicBoolean dirty = new AtomicBoolean();
