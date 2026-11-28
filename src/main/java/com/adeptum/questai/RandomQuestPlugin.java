@@ -58,7 +58,9 @@ import com.adeptum.questai.villager.Relationship;
 import com.adeptum.questai.villager.VillagerPersona;
 import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Level;
@@ -77,6 +79,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
@@ -97,6 +100,11 @@ import org.bukkit.scheduler.BukkitTask;
 public class RandomQuestPlugin implements SubPlugin {
 
 	private static final long GOSSIP_INTERVAL_TICKS = 12_000L;
+	private static final Set<EntityRemoveEvent.Cause> VILLAGER_GONE = EnumSet.of(
+		EntityRemoveEvent.Cause.DEATH, EntityRemoveEvent.Cause.DESPAWN,
+		EntityRemoveEvent.Cause.OUT_OF_WORLD,
+		EntityRemoveEvent.Cause.TRANSFORMATION, EntityRemoveEvent.Cause.PLUGIN,
+		EntityRemoveEvent.Cause.DISCARD);
 
 	private final JavaPlugin plugin;
 	private final ConversationManager conversationManager;
@@ -839,12 +847,16 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
-	 * Forgets a villager that died, last: other handlers, such as a raid
-	 * counting its losses, still look the villager's profile up.
+	 * Forgets a villager that is gone for good: dead, zombified, struck into
+	 * a witch, or removed by a plugin, but not one whose chunk unloaded. A
+	 * dying villager is removed only once its death has played out, after
+	 * every death handler, such as a raid counting its losses, has looked
+	 * its profile up.
 	 */
-	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-	public void onVillagerDeath(EntityDeathEvent event) {
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onEntityRemove(EntityRemoveEvent event) {
 		if (event.getEntity() instanceof Villager villager
+			&& VILLAGER_GONE.contains(event.getCause())
 			&& profileStore.hasProfile(villager.getUniqueId())) {
 			cancelDeliveriesTo(villager.getUniqueId());
 			profileStore.remove(villager.getUniqueId());

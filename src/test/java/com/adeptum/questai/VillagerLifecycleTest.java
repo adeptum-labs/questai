@@ -32,6 +32,7 @@ import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityRemoveEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,6 +82,12 @@ class VillagerLifecycleTest {
 		return new Location(world, x, 64, z);
 	}
 
+	private void removed(final Villager villager,
+		final EntityRemoveEvent.Cause cause) {
+
+		server.getPluginManager().callEvent(new EntityRemoveEvent(villager, cause));
+	}
+
 	/** Spawns a villager and lets naming answer and come back. */
 	private Villager namedVillager(final Location location) {
 		final Villager villager = world.spawn(location, Villager.class);
@@ -108,9 +115,50 @@ class VillagerLifecycleTest {
 		}, plugin);
 
 		villager.setHealth(0);
+		removed(villager, EntityRemoveEvent.Cause.DEATH);
 
 		assertEquals(List.of(true), profiledAtDeath);
 		assertFalse(profiles.hasProfile(villager.getUniqueId()),
-			"the dead are forgotten once everyone has heard");
+			"the dead are forgotten once their body is gone");
+	}
+
+	/** Zombified or struck into a witch, removed by a plugin, or discarded. */
+	@Test
+	void aVillagerGoneForGoodIsForgotten() {
+		for (final EntityRemoveEvent.Cause cause : List.of(
+			EntityRemoveEvent.Cause.DEATH, EntityRemoveEvent.Cause.DESPAWN,
+			EntityRemoveEvent.Cause.OUT_OF_WORLD,
+			EntityRemoveEvent.Cause.TRANSFORMATION,
+			EntityRemoveEvent.Cause.PLUGIN, EntityRemoveEvent.Cause.DISCARD)) {
+
+			final Villager villager = namedVillager(at(0, 0));
+			removed(villager, cause);
+			assertFalse(profiles.hasProfile(villager.getUniqueId()),
+				cause + " leaves no villager to remember");
+		}
+	}
+
+	@Test
+	void aVillagerOnlyUnloadedKeepsItsProfile() {
+		final Villager villager = namedVillager(at(0, 0));
+
+		removed(villager, EntityRemoveEvent.Cause.UNLOAD);
+
+		assertTrue(profiles.hasProfile(villager.getUniqueId()));
+	}
+
+	@Test
+	void aDeathThatDoesNotGoAheadKeepsTheProfile() {
+		final Villager villager = namedVillager(at(0, 0));
+		server.getPluginManager().registerEvents(new Listener() {
+			@EventHandler
+			public void onEntityDeath(final EntityDeathEvent event) {
+				event.setCancelled(true);
+			}
+		}, plugin);
+
+		villager.setHealth(0);
+
+		assertTrue(profiles.hasProfile(villager.getUniqueId()));
 	}
 }
