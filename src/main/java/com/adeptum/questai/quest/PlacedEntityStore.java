@@ -130,10 +130,21 @@ public final class PlacedEntityStore {
 		}
 	}
 
-	/** Removes the quest's chest, loot and all, if it still stands. */
+	/**
+	 * Removes the quest's chest, loot and all, if it still stands. A quest
+	 * whose ground was still loading placed none, and a chest in a chunk not
+	 * loaded stays on record for the startup sweep: looking at its block
+	 * here would load the chunk, or generate it, on the server thread.
+	 */
 	public void removeChest(final Location loc, final UUID questId) {
-		removeTreasureChest(loc, questId);
-		forget(Kind.CHEST, loc);
+		final boolean placed = entries.stream()
+			.anyMatch(e -> isAt(e, Kind.CHEST, loc) && questId.equals(e.questId()));
+		if (placed && loc.getWorld().isChunkLoaded(loc.getBlockX() >> 4,
+			loc.getBlockZ() >> 4)) {
+
+			removeTreasureChest(loc, questId);
+			forget(Kind.CHEST, loc);
+		}
 	}
 
 	/**

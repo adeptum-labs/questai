@@ -167,12 +167,44 @@ class PlacedEntityStoreTest {
 		final Block block = mock(Block.class);
 		when(block.getState()).thenReturn(chest);
 		when(world.getBlockAt(loc)).thenReturn(block);
+		when(world.isChunkLoaded(6, 12)).thenReturn(true);
+		store.recordChest(loc, questId);
 
 		store.removeChest(loc, questId);
 
 		verify(own).clear();
 		verify(shared, never()).clear();
 		verify(block).setType(Material.AIR);
+	}
+
+	/** Its ground is still loading: the chest is nowhere yet. */
+	@Test
+	void aQuestWhoseChestWasNeverPlacedTouchesNoBlock() {
+		final PlacedEntityStore store = new PlacedEntityStore(plugin);
+		when(world.isChunkLoaded(anyInt(), anyInt())).thenReturn(true);
+
+		store.removeChest(new Location(world, 100.5, 64, 200.5),
+			UUID.randomUUID());
+
+		verify(world, never()).getBlockAt(any(Location.class));
+		verify(world, never()).getBlockAt(anyInt(), anyInt(), anyInt());
+	}
+
+	/** Loading it would stall the server: the startup sweep takes it. */
+	@Test
+	void aChestWhoseChunkIsNotLoadedStaysOnRecord() {
+		final PlacedEntityStore store = new PlacedEntityStore(plugin);
+		final UUID questId = UUID.randomUUID();
+		final Location loc = new Location(world, 100.5, 64, 200.5);
+		store.recordChest(loc, questId);
+
+		store.removeChest(loc, questId);
+
+		verify(world, never()).getBlockAt(any(Location.class));
+		verify(world, never()).getBlockAt(anyInt(), anyInt(), anyInt());
+		store.flush();
+		assertEquals(1, YamlConfiguration.loadConfiguration(
+			new File(dataFolder, "placed-entities.yml")).getList("chests").size());
 	}
 
 	private static Chest questChest(final UUID questId, final Inventory own,
