@@ -27,11 +27,17 @@ import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.villager.StoredLocation;
 import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.bukkit.Location;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
@@ -42,6 +48,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.VillagerMock;
 import org.mockbukkit.mockbukkit.plugin.PluginMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
@@ -68,6 +75,11 @@ class VillagerLifecycleTest {
 		server = MockBukkit.mock();
 		plugin = MockBukkit.createMockPlugin();
 		world = server.addSimpleWorld("village");
+		start();
+	}
+
+	/** Loads the profiles and hooks the quest side up, as on enable. */
+	private void start() {
 		profiles = new VillagerProfileStore(plugin);
 		final VillageEventManager events =
 			new VillageEventManager(plugin, profiles, mock(Standings.class));
@@ -78,6 +90,11 @@ class VillagerLifecycleTest {
 		// In the order the plugin registers them
 		server.getPluginManager().registerEvents(quests, plugin);
 		server.getPluginManager().registerEvents(events, plugin);
+	}
+
+	private void restart() {
+		HandlerList.unregisterAll(plugin);
+		start();
 	}
 
 	@AfterEach
@@ -196,6 +213,25 @@ class VillagerLifecycleTest {
 			assertFalse(profiles.hasProfile(villager.getUniqueId()),
 				cause + " leaves no villager to remember");
 		}
+	}
+
+	@Test
+	void aDeadVillagerWhoseProfileCouldNotBeReadIsForgotten()
+		throws IOException {
+
+		final Villager villager = new VillagerMock(server, UUID.randomUUID());
+		final String row = "villagers." + villager.getUniqueId();
+		final File saved = new File(plugin.getDataFolder(),
+			"villager-profiles.yml");
+		saved.getParentFile().mkdirs();
+		Files.writeString(saved.toPath(), "villagers:\n  "
+			+ villager.getUniqueId() + ":\n    traits: [kind]\n");
+		restart();
+
+		removed(villager, EntityRemoveEvent.Cause.DEATH);
+		profiles.flush();
+
+		assertFalse(YamlConfiguration.loadConfiguration(saved).contains(row));
 	}
 
 	@Test

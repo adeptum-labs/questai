@@ -866,12 +866,15 @@ public class RandomQuestPlugin implements SubPlugin {
 	 */
 	@EventHandler(priority = EventPriority.MONITOR)
 	public void onEntityRemove(EntityRemoveEvent event) {
-		if (event.getEntity() instanceof Villager villager
-			&& VILLAGER_GONE.contains(event.getCause())
-			&& profileStore.hasProfile(villager.getUniqueId())) {
-			cancelDeliveriesTo(villager.getUniqueId());
-			profileStore.remove(villager.getUniqueId());
+		if (!(event.getEntity() instanceof Villager villager)
+			|| !VILLAGER_GONE.contains(event.getCause())) {
+			return;
 		}
+		if (profileStore.hasProfile(villager.getUniqueId())) {
+			cancelDeliveriesTo(villager.getUniqueId());
+		}
+		// Even without a profile read: one kept unreadable is forgotten too
+		profileStore.remove(villager.getUniqueId());
 	}
 
 	private void cancelDeliveriesTo(UUID recipientId) {
