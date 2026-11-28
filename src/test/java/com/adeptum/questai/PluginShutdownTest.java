@@ -56,9 +56,12 @@ class PluginShutdownTest {
 		assertEquals(List.of("second"), flushed);
 	}
 
-	/** Only one that started is stopped: the rest hold no task to cancel. */
+	/**
+	 * One that failed midway is stopped too, to undo what it got done; the
+	 * rest never began, so hold nothing to undo.
+	 */
 	@Test
-	void aSubPluginThatFailsToStartLeavesTheRestUnstartedAndOffRecord() {
+	void aSubPluginThatFailsToStartIsOnRecordAndLeavesTheRestUnstarted() {
 		final SubPlugin first = mock(SubPlugin.class);
 		final SubPlugin failing = mock(SubPlugin.class);
 		doThrow(new IllegalStateException("broken")).when(failing).onEnable();
@@ -68,7 +71,7 @@ class PluginShutdownTest {
 		assertThrows(IllegalStateException.class, () -> Plugin.startUp(
 			List.of(first, failing, last), started, plugin -> { }));
 
-		assertEquals(List.of(first), started);
+		assertEquals(List.of(first, failing), started);
 		verify(last, never()).onEnable();
 	}
 }

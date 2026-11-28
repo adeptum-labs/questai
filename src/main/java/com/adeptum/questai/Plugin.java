@@ -73,7 +73,7 @@ public class Plugin extends JavaPlugin implements Listener {
 	/** Earlier releases shipped it in place of a key; old configs keep it. */
 	private static final String OLD_KEY_PLACEHOLDER = "YOUR_OPENAI_API_KEY_HERE";
 
-	/** The sub-plugins started, in order: only these are stopped. */
+	/** The sub-plugins begun, in order: only these are stopped. */
 	private final List<SubPlugin> started = new ArrayList<>();
 	/** The stores this class owns, each saving a moment after a change. */
 	private final List<Runnable> storeFlushes = new ArrayList<>();
@@ -200,17 +200,18 @@ public class Plugin extends JavaPlugin implements Listener {
 	}
 
 	/**
-	 * Registers and starts each sub-plugin in turn, noting each once it has
-	 * started. One that fails stops the start-up there, and the server then
-	 * disables the plugin: what never started is not stopped either.
+	 * Registers and starts each sub-plugin in turn, noting each before it
+	 * starts, so one that fails midway is still stopped and undoes what it
+	 * got done. A failure ends the start-up there, and the server then
+	 * disables the plugin: what never began is not stopped.
 	 */
 	static void startUp(final List<SubPlugin> plugins,
 		final List<SubPlugin> started, final Consumer<SubPlugin> register) {
 
 		for (final SubPlugin plugin : plugins) {
 			register.accept(plugin);
-			plugin.onEnable();
 			started.add(plugin);
+			plugin.onEnable();
 		}
 	}
 
