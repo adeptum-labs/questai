@@ -250,12 +250,14 @@ class VillagerLifecycleTest {
 			player, villager, EquipmentSlot.HAND);
 
 		server.getPluginManager().callEvent(click);
+		assertFalse(profiles.hasProfile(villager.getUniqueId()),
+			"named only once the model answers");
 		tickUntil(() -> profiles.hasProfile(villager.getUniqueId()));
 
 		assertTrue(click.isCancelled());
 		verify(conversations).startConversation(eq(player),
-			eq(villager.getUniqueId()), anyString(), anyString(), anyBoolean(),
-			anyBoolean(), any());
+			eq(villager.getUniqueId()), eq("Villager"), anyString(),
+			anyBoolean(), anyBoolean(), any());
 		assertEquals(2, asked.get());
 		quests.onDisable();
 	}
