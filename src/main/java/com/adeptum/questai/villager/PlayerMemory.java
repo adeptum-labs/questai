@@ -35,4 +35,33 @@ public class PlayerMemory {
 	private ChainState chain;
 	private final List<MemoryEvent> events = new ArrayList<>();
 	private final List<HearsayEvent> hearsay = new ArrayList<>();
+
+	/**
+	 * Forgets what is older than the cutoff: everything first-hand once the
+	 * player has not been seen since, and each piece of hearsay heard before.
+	 *
+	 * @return true when anything was forgotten
+	 */
+	public boolean forgetBefore(final long cutoff) {
+		final boolean forgotHearsay =
+			hearsay.removeIf(heard -> heard.at() < cutoff);
+		if (lastSeen >= cutoff || !hasFirstHand()) {
+			return forgotHearsay;
+		}
+		conversations = 0;
+		lastSeen = 0;
+		chain = null;
+		events.clear();
+		return true;
+	}
+
+	/** True when there is nothing left to remember about the player. */
+	public boolean isEmpty() {
+		return !hasFirstHand() && hearsay.isEmpty();
+	}
+
+	private boolean hasFirstHand() {
+		return lastSeen != 0 || conversations != 0 || chain != null
+			|| !events.isEmpty();
+	}
 }

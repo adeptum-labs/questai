@@ -230,12 +230,13 @@ public final class VillagerProfileStore {
 	}
 
 	/**
-	 * Runs one gossip exchange over stored locations and saves once when
-	 * anything changed. Cheap enough for the main thread.
+	 * Forgets stale player memory, then runs one gossip exchange over stored
+	 * locations and saves once when anything changed. Cheap enough for the
+	 * main thread.
 	 */
 	public synchronized void spreadGossip() {
 		final Random random = new Random();
-		boolean changed = false;
+		boolean changed = forgetStaleMemories();
 		for (final GossipSpreader.Share share
 			: GossipSpreader.plan(snapshots(), random)) {
 			changed |= addHearsay(share.receiverId(), share.playerId(),
@@ -422,9 +423,26 @@ public final class VillagerProfileStore {
 	}
 
 	private void load() {
-		final long cutoff = System.currentTimeMillis() - PLAYER_MEMORY_TTL_MILLIS;
 		file.readRows(file.load(), "villagers", (key, row) ->
-			profiles.put(UUID.fromString(key), yaml.read(row, cutoff)));
+			profiles.put(UUID.fromString(key), yaml.read(row)));
+		forgetStaleMemories();
+	}
+
+	/**
+	 * Forgets what villagers remember of players past the retention window.
+	 *
+	 * @return true when anything was forgotten
+	 */
+	private boolean forgetStaleMemories() {
+		final long cutoff = System.currentTimeMillis() - PLAYER_MEMORY_TTL_MILLIS;
+		boolean forgot = false;
+		for (final VillagerProfile profile : profiles.values()) {
+			for (final PlayerMemory memory : profile.getPlayers().values()) {
+				forgot |= memory.forgetBefore(cutoff);
+			}
+			forgot |= profile.getPlayers().values().removeIf(PlayerMemory::isEmpty);
+		}
+		return forgot;
 	}
 
 	/** Locked: register may change the profiles from an async thread. */

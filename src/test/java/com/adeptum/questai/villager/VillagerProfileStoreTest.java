@@ -558,6 +558,32 @@ class VillagerProfileStoreTest {
 		assertNull(reloaded.chainState(villagerId, playerId));
 	}
 
+	private static final long FORTY_DAYS_MILLIS = 40L * 24 * 60 * 60 * 1000;
+
+	@Test
+	void gossipRoundForgetsStaleMemoryButKeepsFreshHearsay() {
+		final UUID villagerId = UUID.randomUUID();
+		final UUID gonePlayer = UUID.randomUUID();
+		final UUID talkedOfPlayer = UUID.randomUUID();
+		final VillagerProfileStore store = new VillagerProfileStore(plugin);
+		store.register(villagerId, persona("Mira Bloom"), "LIBRARIAN");
+		store.recordConversation(villagerId, gonePlayer);
+		store.recordConversation(villagerId, talkedOfPlayer);
+		store.addHearsay(villagerId, talkedOfPlayer,
+			hearsay("Turnip Trouble", "Edric Stone"));
+		final long longAgo = System.currentTimeMillis() - FORTY_DAYS_MILLIS;
+		store.get(villagerId).getPlayers().values()
+			.forEach(memory -> memory.setLastSeen(longAgo));
+
+		store.spreadGossip();
+
+		final java.util.Map<UUID, PlayerMemory> players =
+			store.get(villagerId).getPlayers();
+		assertEquals(java.util.Set.of(talkedOfPlayer), players.keySet());
+		assertEquals(0, players.get(talkedOfPlayer).getConversations());
+		assertEquals(1, players.get(talkedOfPlayer).getHearsay().size());
+	}
+
 	@Test
 	void oldPlayerMemoryIsPrunedOnLoad() {
 		final UUID villagerId = UUID.randomUUID();

@@ -44,12 +44,7 @@ final class VillagerProfileYaml {
 		this.logger = logger;
 	}
 
-	/**
-	 * Reads a profile. First-hand memory of a player last seen before the
-	 * cutoff is dropped entirely, while hearsay is pruned item by item by
-	 * its own timestamp.
-	 */
-	VillagerProfile read(final ConfigurationSection row, final long cutoff) {
+	VillagerProfile read(final ConfigurationSection row) {
 		final String name = row.getString("name");
 		if (name == null) {
 			throw new IllegalArgumentException("profile has no name");
@@ -64,7 +59,7 @@ final class VillagerProfileYaml {
 		profile.getRelationships().addAll(readAll(row.getMapList("relationships"),
 			"relationship", VillagerProfileYaml::readTie).stream()
 			.limit(Relationship.MAX_TIES).toList());
-		readPlayers(row.getConfigurationSection("players"), profile, cutoff);
+		readPlayers(row.getConfigurationSection("players"), profile);
 		return profile;
 	}
 
@@ -90,39 +85,28 @@ final class VillagerProfileYaml {
 	}
 
 	private void readPlayers(final ConfigurationSection players,
-		final VillagerProfile profile, final long cutoff) {
+		final VillagerProfile profile) {
 
 		if (players == null) {
 			return;
 		}
 		for (final String key : players.getKeys(false)) {
 			final ConfigurationSection sec = players.getConfigurationSection(key);
-			if (sec == null) {
-				continue;
-			}
-			final PlayerMemory memory = readPlayer(sec, cutoff);
-			if (memory.getLastSeen() >= cutoff || !memory.getHearsay().isEmpty()) {
-				profile.getPlayers().put(UUID.fromString(key), memory);
+			if (sec != null) {
+				profile.getPlayers().put(UUID.fromString(key), readPlayer(sec));
 			}
 		}
 	}
 
-	private PlayerMemory readPlayer(final ConfigurationSection sec,
-		final long cutoff) {
-
+	private PlayerMemory readPlayer(final ConfigurationSection sec) {
 		final PlayerMemory memory = new PlayerMemory();
-		final long lastSeen = sec.getLong("lastSeen");
-		if (lastSeen >= cutoff) {
-			memory.setConversations(sec.getInt("conversations"));
-			memory.setLastSeen(lastSeen);
-			memory.getEvents().addAll(readAll(sec.getMapList("events"),
-				"memory event", VillagerProfileYaml::readEvent));
-			memory.setChain(readChain(sec.getConfigurationSection("chain")));
-		}
-		readAll(sec.getMapList("hearsay"), "hearsay",
-			VillagerProfileYaml::readHearsay).stream()
-			.filter(heard -> heard.at() >= cutoff)
-			.forEach(memory.getHearsay()::add);
+		memory.setConversations(sec.getInt("conversations"));
+		memory.setLastSeen(sec.getLong("lastSeen"));
+		memory.getEvents().addAll(readAll(sec.getMapList("events"),
+			"memory event", VillagerProfileYaml::readEvent));
+		memory.getHearsay().addAll(readAll(sec.getMapList("hearsay"),
+			"hearsay", VillagerProfileYaml::readHearsay));
+		memory.setChain(readChain(sec.getConfigurationSection("chain")));
 		return memory;
 	}
 
