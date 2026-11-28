@@ -898,7 +898,8 @@ public class RandomQuestPlugin implements SubPlugin {
 	@EventHandler(priority = EventPriority.MONITOR)
 	public void onEntityRemove(EntityRemoveEvent event) {
 		if (!(event.getEntity() instanceof Villager villager)
-			|| !VILLAGER_GONE.contains(event.getCause())) {
+			|| !VILLAGER_GONE.contains(event.getCause())
+			|| isCopyOfAnother(villager)) {
 			return;
 		}
 		if (profileStore.hasProfile(villager.getUniqueId())) {
@@ -906,6 +907,15 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 		// Even without a profile read: one kept unreadable is forgotten too
 		profileStore.remove(villager.getUniqueId());
+	}
+
+	/**
+	 * True for a copy loaded under the id of a villager still in the world,
+	 * which the server discards when it finds the two.
+	 */
+	private static boolean isCopyOfAnother(final Villager villager) {
+		final Entity holder = Bukkit.getEntity(villager.getUniqueId());
+		return holder != null && holder != villager;
 	}
 
 	private void cancelDeliveriesTo(UUID recipientId) {

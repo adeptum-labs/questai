@@ -378,6 +378,17 @@ class VillagerLifecycleTest {
 		assertFalse(YamlConfiguration.loadConfiguration(saved).contains(row));
 	}
 
+	/** The server deletes a copy loaded under a living villager's id. */
+	@Test
+	void aDiscardedCopyOfALivingVillagerLeavesItsProfile() {
+		final Villager villager = namedVillager(at(0, 0));
+
+		removed(new VillagerMock(server, villager.getUniqueId()),
+			EntityRemoveEvent.Cause.DISCARD);
+
+		assertTrue(profiles.hasProfile(villager.getUniqueId()));
+	}
+
 	@Test
 	void aVillagerOnlyUnloadedKeepsItsProfile() {
 		final Villager villager = namedVillager(at(0, 0));
