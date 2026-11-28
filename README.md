@@ -12,7 +12,7 @@ AI-generated name and personality, and lets players discover quests through natu
 remember what each player has done for them, gossip about it to their neighbours, form kinships and rivalries
 with each other, defend their homes during night raids, and pay out mcMMO XP, rare relics and other treasures.
 
-The plugin runs on Minecraft 26.2 on Paper, builds against the 26.1.2 API and uses Java 25.
+The plugin runs on Minecraft 26.3 on Paper, builds against the 26.3 API and uses Java 25.
 
 ## Features
 
@@ -270,11 +270,16 @@ them exactly as it would the vanilla growls they stand in for.
 
 ## Configuration
 
-The plugin expects an OpenAI API key in the server-side plugin config:
+On first start the plugin writes its defaults to `plugins/questai/config.yml`. It needs an OpenAI API key,
+read from that file:
 
 ```yaml
 openai.api-key: "your-api-key"
+openai.model: "gpt-5.4-nano"
 ```
+
+When `openai.api-key` is blank, the key is read from the `QUESTAI_OPENAI_API_KEY` environment variable instead.
+With neither set, the plugin logs where to put the key and disables itself.
 
 Optional resource pack settings (defaults shown):
 
@@ -301,9 +306,9 @@ rats:
   enabled: true
 ```
 
-`src/main/resources/config.yml` is ignored by Git in this repository. Keep real secrets out of commits and deployment
-artifacts that should be shared. If a local `config.yml` exists when packaging, Maven can include it in the plugin jar
-because the POM lists it as a resource.
+The defaults packaged into the jar come from the tracked `src/main/config/config.yml`, which holds every setting the
+plugin reads and a blank API key. A local `src/main/resources/config.yml` is ignored by Git and excluded from the
+jar, so a key kept there for development never ships.
 
 ## Testing
 
@@ -340,11 +345,9 @@ installation:
 </toolchains>
 ```
 
-The plugin builds against Minecraft 26.1.2 (Paper API `26.1.2.build.74-stable`, plugin
-`api-version: '26.1'`) and runs on 26.2 servers, since the Paper API stays backwards compatible.
-The compile target trails the newest release because MockBukkit, which backs the GUI tests, ships
-one artifact per Minecraft version and has not published one beyond 26.1.2. Raising the API means
-waiting for `mockbukkit-v26.2`; until then the older stable API keeps the GUI suite runnable.
+The plugin builds against Minecraft 26.3 (Paper API `26.3.build.200-stable`, plugin
+`api-version: '26.3'`). MockBukkit, which backs the GUI tests, ships one artifact per Minecraft
+version, so raising the API also means moving to the matching `mockbukkit-v*` artifact.
 
 Useful commands:
 

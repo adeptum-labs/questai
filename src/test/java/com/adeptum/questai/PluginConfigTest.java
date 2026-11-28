@@ -21,9 +21,16 @@
 package com.adeptum.questai;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.Optional;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -76,5 +83,47 @@ class PluginConfigTest {
 			""");
 
 		assertNull(config.getString("openai.api-key"));
+	}
+
+	@Test
+	void apiKeyComesFromTheConfigFirst() {
+		final YamlConfiguration config = read("openai.api-key: \"KEY\"\n");
+
+		assertEquals(Optional.of("KEY"), Plugin.apiKey(config,
+			Map.of(Plugin.API_KEY_VARIABLE, "ENV")));
+	}
+
+	@Test
+	void blankConfigKeyFallsBackToTheEnvironment() {
+		final YamlConfiguration config = read("openai.api-key: \" \"\n");
+
+		assertEquals(Optional.of("ENV"), Plugin.apiKey(config,
+			Map.of(Plugin.API_KEY_VARIABLE, "ENV")));
+	}
+
+	@Test
+	void noKeyAnywhereLeavesItUnset() {
+		final YamlConfiguration config = read("openai.api-key: \"\"\n");
+
+		assertEquals(Optional.empty(), Plugin.apiKey(config, Map.of()));
+	}
+
+	/** The bundled defaults are packaged into the jar, so carry no key. */
+	@Test
+	void bundledDefaultsCarryEveryKeyButNoApiKey() throws IOException {
+		final YamlConfiguration defaults;
+		try (InputStream stream = getClass().getClassLoader()
+			.getResourceAsStream("config.yml")) {
+			assertNotNull(stream);
+			defaults = YamlConfiguration.loadConfiguration(
+				new InputStreamReader(stream, StandardCharsets.UTF_8));
+		}
+
+		assertEquals("", defaults.getString("openai.api-key"));
+		assertEquals("gpt-5.4-nano", defaults.getString("openai.model"));
+		assertEquals(10, defaults.getLong("openai.timeout-seconds"));
+		assertEquals(1, defaults.getInt("openai.max-retries"));
+		assertEquals(64.0, defaults.getDouble("villages.nameplate.radius"));
+		assertEquals(Optional.empty(), Plugin.apiKey(defaults, Map.of()));
 	}
 }

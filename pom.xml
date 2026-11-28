@@ -91,8 +91,17 @@
 			<resource>
 				<directory>${project.basedir}/src/main/resources</directory>
 				<includes>
-					<include>config.yml</include>
 					<include>structures/**</include>
+				</includes>
+				<!-- The git-ignored local config.yml may hold a real key -->
+				<excludes>
+					<exclude>config.yml</exclude>
+				</excludes>
+			</resource>
+			<resource>
+				<directory>${project.basedir}/src/main/config</directory>
+				<includes>
+					<include>config.yml</include>
 				</includes>
 			</resource>
 		</resources>

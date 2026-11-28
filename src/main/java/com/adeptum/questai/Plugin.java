@@ -46,9 +46,13 @@ import com.adeptum.questai.star.StarfallManager;
 import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import dev.langchain4j.model.openai.OpenAiChatModel;
+import java.io.File;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
@@ -60,6 +64,8 @@ import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class Plugin extends JavaPlugin implements Listener {
+	static final String API_KEY_VARIABLE = "QUESTAI_OPENAI_API_KEY";
+
 	private final List<SubPlugin> plugins = new ArrayList<>();
 	private ResourcePackManager resourcePackManager;
 
@@ -68,16 +74,17 @@ public class Plugin extends JavaPlugin implements Listener {
 		saveDefaultConfig();
 		final FileConfiguration config = getConfig();
 
-		final String apiKey = config.getString("openai.api-key");
-		if (apiKey == null || apiKey.isEmpty()
-			|| "YOUR_OPENAI_API_KEY_HERE".equals(apiKey)) {
-			getLogger().severe("OpenAI API key is not set in config.yml!");
+		final Optional<String> apiKey = apiKey(config, System.getenv());
+		if (apiKey.isEmpty()) {
+			getLogger().severe("OpenAI API key is not set. Put it in openai.api-key"
+				+ " in " + new File(getDataFolder(), "config.yml")
+				+ " or in the " + API_KEY_VARIABLE + " environment variable.");
 			Bukkit.getPluginManager().disablePlugin(this);
 			return;
 		}
 
 		final OpenAiChatModel chatModel = OpenAiChatModel.builder()
-			.apiKey(apiKey)
+			.apiKey(apiKey.get())
 			.modelName(config.getString("openai.model", "gpt-5.4-nano"))
 			// A player sits in front of an open dialogue for the whole of
 			// this call, so it is bounded to seconds rather than the
@@ -196,6 +203,20 @@ public class Plugin extends JavaPlugin implements Listener {
 		for (final Player player : Bukkit.getOnlinePlayers()) {
 			resourcePackManager.sendToPlayer(player);
 		}
+	}
+
+	/**
+	 * The key set in the data-folder config, or the environment variable's
+	 * when the config leaves it blank, so a server can keep the key out of
+	 * its plugin files altogether.
+	 */
+	static Optional<String> apiKey(final FileConfiguration config,
+		final Map<String, String> environment) {
+
+		return Stream.of(config.getString("openai.api-key"),
+				environment.get(API_KEY_VARIABLE))
+			.filter(key -> key != null && !key.isBlank())
+			.findFirst();
 	}
 
 	@EventHandler

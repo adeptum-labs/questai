@@ -1,0 +1,47 @@
+# Leave the key blank here to read it from the QUESTAI_OPENAI_API_KEY
+# environment variable instead. The plugin disables itself when neither
+# holds a key.
+openai.api-key: ""
+openai.model: "gpt-5.4-nano"
+
+# How long a single call to the model may take before it is given up on,
+# and how many further goes it gets after that. A player waits in front of
+# an open dialogue for the whole of it, so both are kept short; the reply
+# falls back to a written line once they run out.
+# Note the flat "openai." keys above and below: an "openai:" block here
+# would shadow the api-key above and read back as unset.
+openai.timeout-seconds: 10
+openai.max-retries: 1
+
+resourcepack:
+  enabled: true
+  port: 8163
+  # Optional: override the hostname used in the resource pack URL.
+  # If left empty, the plugin auto-detects it from each player's
+  # connection address, which works for most setups.
+  hostname: ""
+
+rats:
+  enabled: true
+
+villages:
+  nameplate:
+    enabled: true
+    # How far from a village centre still counts as inside it.
+    radius: 64.0
+  fortify:
+    enabled: true
+    stage-interval-seconds: 300
+    pulse-interval-seconds: 60
+    witness-radius: 96
+  teleport:
+    enabled: true
+    # How long after a journey before any of a player's stones will
+    # answer again. The cooldown is held per player rather than per
+    # stone, and is forgotten on restart.
+    cooldown-seconds: 120
+  commissions:
+    enabled: true
+    # Divides every commission's wait. Raise it to shorten the time a
+    # craftsman spends on a piece; 1.0 leaves the catalogue as written.
+    speed: 1.0
