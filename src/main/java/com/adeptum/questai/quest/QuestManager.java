@@ -208,6 +208,26 @@ public class QuestManager {
 	}
 
 	/**
+	 * Ends a quest that failed through no fault of the player's, without
+	 * the cleanup an abandoned one gets, so a chain it is a step of stands.
+	 *
+	 * @return true if the quest was still active and is now ended
+	 */
+	public boolean withdrawQuest(final Player player,
+		final QuestProgress progress) {
+
+		final List<QuestProgress> quests = playerQuests.get(player.getUniqueId());
+		if (quests == null || !quests.remove(progress)) {
+			return false;
+		}
+		removeBossBars(player, progress);
+		logger.info("[QuestManager] withdrawQuest() -> Player "
+			+ player.getName() + " lost quest: " + progress.getQuest().getTitle());
+		removePlayerIfEmpty(player, quests);
+		return true;
+	}
+
+	/**
 	 * Abandons all active quests for a player. Called when the quest log
 	 * book is dropped or destroyed.
 	 *

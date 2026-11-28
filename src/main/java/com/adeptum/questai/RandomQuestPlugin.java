@@ -707,15 +707,17 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 	}
 
-	/** Gives the quest up when there is nowhere to place its find. */
+	/**
+	 * Ends the quest when there is nowhere to place its find. No fault of
+	 * the player's: nothing was placed or handed out yet, and a chain the
+	 * quest is a step of waits for the step to be given again.
+	 */
 	private void loseTrail(final Player player, final Quest quest) {
 		final QuestProgress progress =
 			questManager.findQuest(player, quest.getId());
-		if (progress != null) {
+		if (progress != null && questManager.withdrawQuest(player, progress)) {
 			player.sendMessage("§cThe trail of your quest '"
 				+ quest.getTitle() + "' has gone cold.");
-			questManager.abandonQuest(player,
-				questManager.getActiveQuests(player).indexOf(progress));
 		}
 	}
 	/**

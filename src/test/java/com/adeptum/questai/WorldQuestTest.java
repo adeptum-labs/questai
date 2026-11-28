@@ -396,6 +396,29 @@ class WorldQuestTest {
 		assertEquals(0, count(player, Material.FILLED_MAP));
 	}
 
+	/** Through no fault of the player's: the chain waits for its next go. */
+	@Test
+	void aChainStepWhoseTrailIsLostKeepsTheChain() {
+		final Player player = server.addPlayer();
+		world.getWorldBorder().setCenter(0, 0);
+		world.getWorldBorder().setSize(200);
+		final Villager giver =
+			villagerNamed("Edric Stone", new Location(world, 0, 64, 0));
+		profiles.openChain(giver.getUniqueId(), player.getUniqueId(), 3,
+			"Far Away");
+		final Quest step = questTo(QuestObjective.Type.TREASURE,
+			new Location(world, 5000, 64, 5000));
+		step.setVillagerUuid(giver.getUniqueId());
+		step.setChainStep(2);
+		step.setChainLength(3);
+
+		takeOn(player, step);
+
+		assertFalse(isActive(player, step));
+		assertNotNull(profiles.chainState(giver.getUniqueId(),
+			player.getUniqueId()));
+	}
+
 	private void entitiesLoad(final Villager villager) {
 		server.getPluginManager().callEvent(new EntitiesLoadEvent(
 			villager.getLocation().getChunk(), List.of(villager)));

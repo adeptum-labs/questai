@@ -418,6 +418,21 @@ class QuestManagerTest {
 		assertFalse(questManager.hasActiveQuest(player));
 	}
 
+	@Test
+	void aWithdrawnQuestEndsWithoutTheCleanupOfAnAbandonedOne() {
+		questManager.assignQuest(player, createKillQuest(5, "ZOMBIE"));
+		final List<Quest> cleaned = new ArrayList<>();
+		questManager.setQuestCleanup((who, quest) -> cleaned.add(quest));
+		final QuestProgress progress = questManager.getActiveQuests(player).get(0);
+
+		assertTrue(questManager.withdrawQuest(player, progress));
+
+		assertFalse(questManager.hasActiveQuest(player));
+		assertTrue(cleaned.isEmpty());
+		verify(bossBar1).removePlayer(player);
+		assertFalse(questManager.withdrawQuest(player, progress));
+	}
+
 	/** Ending one quest can end another, such as a chain's next step. */
 	@Test
 	void aQuestEndedWhileAnotherExpiresIsNotExpiredToo() {
