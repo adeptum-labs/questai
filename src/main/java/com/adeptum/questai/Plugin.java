@@ -52,6 +52,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.bukkit.Bukkit;
@@ -66,6 +67,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public class Plugin extends JavaPlugin implements Listener {
 	static final String API_KEY_VARIABLE = "QUESTAI_OPENAI_API_KEY";
+	/** Earlier releases shipped it in place of a key; old configs keep it. */
+	private static final String OLD_KEY_PLACEHOLDER = "YOUR_OPENAI_API_KEY_HERE";
 
 	private final List<SubPlugin> plugins = new ArrayList<>();
 	private ResourcePackManager resourcePackManager;
@@ -199,7 +202,7 @@ public class Plugin extends JavaPlugin implements Listener {
 
 	/**
 	 * The key set in the data-folder config, or the environment variable's
-	 * when the config leaves it blank, so a server can keep the key out of
+	 * when the config leaves it blank or at the old placeholder, so a server can keep the key out of
 	 * its plugin files altogether.
 	 */
 	static Optional<String> apiKey(final FileConfiguration config,
@@ -207,7 +210,9 @@ public class Plugin extends JavaPlugin implements Listener {
 
 		return Stream.of(config.getString("openai.api-key"),
 				environment.get(API_KEY_VARIABLE))
-			.filter(key -> key != null && !key.isBlank())
+			.filter(Objects::nonNull)
+			.map(String::strip)
+			.filter(key -> !key.isEmpty() && !OLD_KEY_PLACEHOLDER.equals(key))
 			.findFirst();
 	}
 

@@ -116,6 +116,30 @@ class PluginConfigTest {
 		assertEquals(Optional.empty(), Plugin.apiKey(config, Map.of()));
 	}
 
+	@Test
+	void absentKeyAndBlankEnvironmentLeaveItUnset() {
+		assertEquals(Optional.empty(), Plugin.apiKey(new YamlConfiguration(),
+			Map.of(Plugin.API_KEY_VARIABLE, "  ")));
+	}
+
+	@Test
+	void surroundingWhitespaceIsStripped() {
+		final YamlConfiguration config = read("openai.api-key: \" KEY \"\n");
+
+		assertEquals(Optional.of("KEY"), Plugin.apiKey(config, Map.of()));
+		assertEquals(Optional.of("ENV"), Plugin.apiKey(new YamlConfiguration(),
+			Map.of(Plugin.API_KEY_VARIABLE, " ENV\n")));
+	}
+
+	@Test
+	void oldPlaceholderCountsAsNoKey() {
+		final YamlConfiguration config =
+			read("openai.api-key: \"YOUR_OPENAI_API_KEY_HERE\"\n");
+
+		assertEquals(Optional.of("ENV"), Plugin.apiKey(config,
+			Map.of(Plugin.API_KEY_VARIABLE, "ENV")));
+	}
+
 	/**
 	 * Reads the tracked source rather than the built copy, which a local
 	 * build may have filled with a real key.
