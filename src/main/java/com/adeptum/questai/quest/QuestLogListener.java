@@ -114,7 +114,7 @@ public class QuestLogListener implements Listener {
 		final var quest = questManager.abandonQuest(player, questIndex);
 		if (quest != null) {
 			player.sendMessage("\u00a7cYou have abandoned the quest: "
-				+ quest.getShortTitle());
+				+ quest.getTitle());
 			player.playSound(player.getLocation(),
 				Sound.BLOCK_NOTE_BLOCK_BASS, 1.0f, 1.0f);
 		}

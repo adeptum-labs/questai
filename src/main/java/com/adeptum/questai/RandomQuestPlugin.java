@@ -250,7 +250,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		final int standingBefore = readStandingBefore(player, quest);
 		if (quest.getVillagerUuid() != null) {
 			profileStore.recordEvent(quest.getVillagerUuid(), player.getUniqueId(),
-				MemoryEvent.Type.QUEST_COMPLETED, quest.getShortTitle());
+				MemoryEvent.Type.QUEST_COMPLETED, quest.getTitle());
 			awardQuestStanding(player, quest.getVillagerUuid());
 			final String giverName = profileStore.getName(quest.getVillagerUuid());
 			if (giverName != null) {
@@ -331,7 +331,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			return QuestChains.finaleRelicChance();
 		}
 		profileStore.advanceChain(giver, player.getUniqueId(),
-			quest.getShortTitle());
+			quest.getTitle());
 		player.sendMessage("§eIt seems the matter is not yet finished...");
 		return RelicRoll.QUEST_AWARD_CHANCE;
 	}
@@ -342,7 +342,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		final ThreadLocalRandom rng = ThreadLocalRandom.current();
 		if (QuestChains.opens(rng) && profileStore.openChain(giver,
 			player.getUniqueId(), QuestChains.rollLength(rng),
-			quest.getShortTitle())) {
+			quest.getTitle())) {
 			final String name = profileStore.getName(giver);
 			player.sendMessage("§e" + (name == null ? "The villager" : name)
 				+ " has more work for you. Come back soon.");
@@ -452,7 +452,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		final QuestProgress progress) {
 
 		if (!completeAndReward(player, progress, "§aYou have completed the quest: "
-			+ progress.getQuest().getTitle())) {
+			+ progress.getQuest().getDescription())) {
 			return false;
 		}
 		player.playSound(player.getLocation(),
@@ -698,7 +698,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			questManager.findQuest(player, quest.getId());
 		if (progress != null) {
 			player.sendMessage("§cThe trail of your quest '"
-				+ quest.getShortTitle() + "' has gone cold.");
+				+ quest.getTitle() + "' has gone cold.");
 			questManager.abandonQuest(player,
 				questManager.getActiveQuests(player).indexOf(progress));
 		}

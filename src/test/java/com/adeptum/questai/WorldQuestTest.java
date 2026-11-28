@@ -155,8 +155,8 @@ class WorldQuestTest {
 		final QuestObjective objective = new QuestObjective();
 		objective.setType(type);
 		final Quest quest = new Quest();
-		quest.setShortTitle("Far Away");
-		quest.setTitle("Far away, something waits.");
+		quest.setTitle("Far Away");
+		quest.setDescription("Far away, something waits.");
 		quest.setObjective(objective);
 		quest.setRewardTarget("MINING");
 		quest.setRewardAmount(100);

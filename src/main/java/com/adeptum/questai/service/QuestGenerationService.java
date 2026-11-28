@@ -168,8 +168,8 @@ public class QuestGenerationService {
 		AiChat.askAsync(plugin, chatClient, "a quest description",
 			quest.prompt(), response -> {
 				final String[] parts = response.split("\n", 2);
-				quest.setShortTitle(parts[0].trim());
-				quest.setTitle(parts.length > 1
+				quest.setTitle(parts[0].trim());
+				quest.setDescription(parts.length > 1
 					? parts[1].trim() : MYSTERIOUS_DESCRIPTION);
 				onDescribed.run();
 			}, () -> {
@@ -180,7 +180,7 @@ public class QuestGenerationService {
 
 	/** Titles the quest as a mysterious one, without asking the model. */
 	public static void describeAsMysterious(final Quest quest) {
-		quest.setShortTitle("Mysterious Quest");
-		quest.setTitle(MYSTERIOUS_DESCRIPTION);
+		quest.setTitle("Mysterious Quest");
+		quest.setDescription(MYSTERIOUS_DESCRIPTION);
 	}
 }

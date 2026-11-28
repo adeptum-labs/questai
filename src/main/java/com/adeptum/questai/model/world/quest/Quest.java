@@ -21,15 +21,20 @@
 package com.adeptum.questai.model.world.quest;
 
 import java.util.UUID;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import org.bukkit.Location;
 
-@Data
+/**
+ * A quest offered or taken on; mutable, and equal only to itself.
+ */
+@Getter
+@Setter
 public class Quest {
 	/** Tags what the quest places or hands out, to tell it from any other. */
 	private final UUID id = UUID.randomUUID();
-	private String shortTitle;
 	private String title;
+	private String description;
 	private QuestObjective objective;
 	private String rewardTarget; // e.g. "MINING"
 	private int rewardAmount;

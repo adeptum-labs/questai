@@ -21,10 +21,15 @@
 package com.adeptum.questai.quest;
 
 import com.adeptum.questai.model.world.quest.Quest;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import org.bukkit.boss.BossBar;
 
-@Data
+/**
+ * A player's progress on a quest; mutable, and equal only to itself.
+ */
+@Getter
+@Setter
 public class QuestProgress {
 
 	/** Total lifetime of a quest before it expires. */

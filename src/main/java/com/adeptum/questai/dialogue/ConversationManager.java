@@ -368,7 +368,7 @@ public class ConversationManager {
 				questAcceptHandler.accept(player, quest);
 			}
 
-			player.sendMessage("\u00a7aYou have accepted the quest: " + quest.getTitle());
+			player.sendMessage("\u00a7aYou have accepted the quest: " + quest.getDescription());
 			player.playSound(player.getLocation(),
 				Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
 			endConversation(player);
@@ -381,7 +381,7 @@ public class ConversationManager {
 				profileStore.clearChain(state.getNpcUuid(), player.getUniqueId());
 			}
 			player.sendMessage("\u00a7cYou have rejected the quest: "
-				+ quest.getShortTitle());
+				+ quest.getTitle());
 			player.playSound(player.getLocation(),
 				Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
 			endConversation(player);
@@ -794,7 +794,7 @@ public class ConversationManager {
 
 		if (profileStore != null) {
 			profileStore.recordEvent(npcUuid, player.getUniqueId(),
-				type, quest.getShortTitle());
+				type, quest.getTitle());
 		}
 	}
 

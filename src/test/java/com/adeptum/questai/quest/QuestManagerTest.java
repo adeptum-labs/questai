@@ -427,7 +427,7 @@ class QuestManagerTest {
 		quest.setObjective(objective);
 		quest.setRewardTarget("MINING");
 		quest.setRewardAmount(100);
-		quest.setShortTitle("Kill " + target);
+		quest.setTitle("Kill " + target);
 		return quest;
 	}
 
@@ -441,7 +441,7 @@ class QuestManagerTest {
 		quest.setObjective(objective);
 		quest.setRewardTarget("MINING");
 		quest.setRewardAmount(100);
-		quest.setShortTitle("Destination Quest");
+		quest.setTitle("Destination Quest");
 		return quest;
 	}
 }

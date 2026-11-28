@@ -82,7 +82,7 @@ public class QuestManager {
 	 */
 	public void assignQuest(final Player player, final Quest quest) {
 		logger.info("[QuestManager] assignQuest() -> Assigning quest '"
-			+ quest.getShortTitle() + "' to player: " + player.getName());
+			+ quest.getTitle() + "' to player: " + player.getName());
 
 		final QuestProgress progress = new QuestProgress(quest);
 
@@ -187,7 +187,7 @@ public class QuestManager {
 		}
 
 		logger.info("[QuestManager] abandonQuest() -> Player "
-			+ player.getName() + " abandoned quest: " + quest.getShortTitle());
+			+ player.getName() + " abandoned quest: " + quest.getTitle());
 
 		removePlayerIfEmpty(player, quests);
 		return quest;
@@ -252,7 +252,7 @@ public class QuestManager {
 		}
 
 		logger.info("[QuestManager] completeQuest() -> Player "
-			+ player.getName() + " completed quest: " + quest.getShortTitle());
+			+ player.getName() + " completed quest: " + quest.getTitle());
 
 		removePlayerIfEmpty(player, quests);
 		return true;
@@ -302,7 +302,7 @@ public class QuestManager {
 		for (final QuestProgress progress : expired) {
 			final Quest quest = progress.getQuest();
 			player.sendMessage("§cYour quest '"
-				+ quest.getShortTitle() + "' has expired.");
+				+ quest.getTitle() + "' has expired.");
 			removeBossBars(player, progress);
 			if (questCleanup != null) {
 				questCleanup.accept(player, quest);

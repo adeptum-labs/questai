@@ -118,7 +118,7 @@ public final class QuestLogGui {
 			: "Follow your quest map";
 
 		return GuiItems.item(materialForType(obj.getType()),
-			"\u00a76" + quest.getShortTitle(),
+			"\u00a76" + quest.getTitle(),
 			List.of(
 				"\u00a77Objective: \u00a7f" + obj.describe(),
 				"\u00a77Progress: \u00a7f" + progressLine,

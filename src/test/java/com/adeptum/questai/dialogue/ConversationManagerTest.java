@@ -177,7 +177,7 @@ class ConversationManagerTest {
 
 	private void rejectQuest(final int chainStep, final int chainLength) {
 		final var quest = new com.adeptum.questai.model.world.quest.Quest();
-		quest.setShortTitle("Test Quest");
+		quest.setTitle("Test Quest");
 		quest.setChainStep(chainStep);
 		quest.setChainLength(chainLength);
 
