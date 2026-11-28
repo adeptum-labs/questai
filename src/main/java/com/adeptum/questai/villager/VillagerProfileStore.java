@@ -40,9 +40,8 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Persists villager profiles (unique name, personality, per-player memory)
  * to villager-profiles.yml.
  *
- * <p>Server thread only, except {@link #register}, which naming calls from
- * an async thread; the lock is there for it, not for the live state handed
- * out.
+ * <p>Server thread only, except {@link #register}, which is safe from any
+ * thread; the lock is there for it, not for the live state handed out.
  */
 public final class VillagerProfileStore {
 
@@ -71,8 +70,8 @@ public final class VillagerProfileStore {
 
 	/**
 	 * The live profile, not a copy: read and change it on the server thread
-	 * only. The lock does not cover it once returned; it is safe because the
-	 * one async caller, naming, only ever calls {@link #register}.
+	 * only. The lock does not cover it once returned; it is safe because
+	 * {@link #register} is the one method meant for other threads.
 	 */
 	public synchronized VillagerProfile get(final UUID villagerId) {
 		return profiles.get(villagerId);
@@ -551,7 +550,7 @@ public final class VillagerProfileStore {
 			.forEach(this::remove);
 	}
 
-	/** Locked: register may change the profiles from an async thread. */
+	/** Locked: register may change the profiles from another thread. */
 	private synchronized void writeTo(final YamlConfiguration cfg) {
 		profiles.forEach((villagerId, profile) ->
 			yaml.write(cfg.createSection(VILLAGERS + "." + villagerId), profile));

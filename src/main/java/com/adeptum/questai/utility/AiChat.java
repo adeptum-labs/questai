@@ -57,7 +57,7 @@ public final class AiChat {
 	 * The trimmed reply text, or the fallback when the reply is blank or the
 	 * call fails.
 	 */
-	public static String ask(final Logger logger, final ChatClient chatClient,
+	/* default */ static String ask(final Logger logger, final ChatClient chatClient,
 		final String prompt, final String fallback) {
 
 		try {

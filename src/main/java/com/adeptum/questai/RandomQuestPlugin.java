@@ -58,12 +58,14 @@ import com.adeptum.questai.villager.Relationship;
 import com.adeptum.questai.villager.VillagerPersona;
 import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
+import java.util.ArrayDeque;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -102,6 +104,12 @@ import org.bukkit.scheduler.BukkitTask;
 public class RandomQuestPlugin implements SubPlugin {
 
 	private static final long GOSSIP_INTERVAL_TICKS = 12_000L;
+	/**
+	 * How many naming calls may be out to the model at once. The first start
+	 * on a world full of unnamed villagers names every loaded one, and a
+	 * model met with that many requests at once throttles or drops them.
+	 */
+	private static final int MAX_NAMING_REQUESTS = 2;
 	private static final Set<EntityRemoveEvent.Cause> VILLAGER_GONE = EnumSet.of(
 		EntityRemoveEvent.Cause.DEATH, EntityRemoveEvent.Cause.DESPAWN,
 		EntityRemoveEvent.Cause.OUT_OF_WORLD,
@@ -121,6 +129,14 @@ public class RandomQuestPlugin implements SubPlugin {
 	private BukkitTask ambientGreetingTask;
 	private BukkitTask gossipTask;
 	private Standings standings;
+	/**
+	 * Villagers asked or waiting to be named. Like the queue and the count,
+	 * server thread only, as every trigger (the enable sweep, spawns and
+	 * entity loads) and every model reply runs there: no lock needed.
+	 */
+	private final Set<UUID> naming = new HashSet<>();
+	private final Queue<Villager> waitingForName = new ArrayDeque<>();
+	private int namingRequests;
 
 	public RandomQuestPlugin(JavaPlugin plugin, ConversationManager conversationManager,
 		QuestGenerationService questService, ChatClient chatClient,
@@ -694,34 +710,56 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 	}
 
+	/**
+	 * Asks the model to name the villager, once however often it is seen
+	 * meanwhile, and only a few at a time: the rest wait their turn.
+	 */
 	private void generateUniqueNameForVillager(Villager villager) {
-		final Logger logger = plugin.getLogger();
+		if (!naming.add(villager.getUniqueId())) {
+			return;
+		}
+		if (namingRequests < MAX_NAMING_REQUESTS) {
+			askForName(villager);
+		} else {
+			waitingForName.add(villager);
+		}
+	}
+
+	/** A failed call names the villager too, so it is not asked again. */
+	private void askForName(Villager villager) {
+		final UUID villagerId = villager.getUniqueId();
 		final String profession = villager.getProfession().name();
-
-		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-			try {
-				final VillagerPersona persona = VillagerPersona.parse(
-					AiChat.ask(logger, chatClient,
-						VillagerPersona.prompt(villager.getUniqueId(), profession),
-						"Villager"));
-				final String uniqueName = profileStore.register(
-					villager.getUniqueId(), persona, profession);
-
-				Bukkit.getScheduler().runTask(plugin, () -> {
+		namingRequests++;
+		AiChat.askAsync(plugin, chatClient,
+			VillagerPersona.prompt(villagerId, profession), "Villager", reply -> {
+				try {
+					final String uniqueName = profileStore.register(villagerId,
+						VillagerPersona.parse(reply), profession);
 					villager.setCustomName("§a" + uniqueName);
 					villager.setCustomNameVisible(true);
 					if (villager.isValid()) {
 						sight(villager);
 					}
-				});
-			} catch (Exception e) {
-				logger.log(Level.SEVERE,
-					"[generateUniqueNameForVillager] Failed to generate name.", e);
-				Bukkit.getScheduler().runTask(plugin,
-					() -> villager.setCustomName("§aVillager"));
-			}
-		});
+				} finally {
+					namingRequests--;
+					naming.remove(villagerId);
+					askForNextName();
+				}
+			});
 	}
+
+	/** One gone meanwhile is left to be named when it next loads. */
+	private void askForNextName() {
+		while (namingRequests < MAX_NAMING_REQUESTS && !waitingForName.isEmpty()) {
+			final Villager next = waitingForName.poll();
+			if (next.isValid()) {
+				askForName(next);
+			} else {
+				naming.remove(next.getUniqueId());
+			}
+		}
+	}
+
 	private void rewardPlayer(Player player, Quest quest, int standingBefore) {
 		final boolean quill = RelicItems.holds(
 			player.getInventory().getContents(), QuestRelic.ELDERS_QUILL);
