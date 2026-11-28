@@ -114,6 +114,27 @@ class GroundSearchTest {
 	}
 
 	@Test
+	void anErrorPickingTheNextPlaceEndsTheSearchWithNone() {
+		final List<Location> places =
+			new ArrayList<>(List.of(new Location(world, 40, 64, 40)));
+		GroundSearch.find(plugin, () -> places.remove(0), 2, place -> null,
+			spot -> ends.add("found"), () -> ends.add("none"));
+
+		assertEquals(List.of("none"), ends);
+	}
+
+	@Test
+	void aNoneThatFailsIsRunOnce() {
+		GroundSearch.find(plugin, () -> new Location(world, 40, 64, 40), 2,
+			place -> null, spot -> ends.add("found"), () -> {
+				ends.add("none");
+				throw new IllegalStateException("broken");
+			});
+
+		assertEquals(List.of("none"), ends);
+	}
+
+	@Test
 	void aSearchStopsOnceThePluginIsDisabled() {
 		world.holdChunkLoads();
 		find(place -> place);

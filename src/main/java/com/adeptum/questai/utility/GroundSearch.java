@@ -20,10 +20,12 @@
 
 package com.adeptum.questai.utility;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.logging.Level;
+import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.plugin.Plugin;
 
@@ -65,13 +67,23 @@ public final class GroundSearch {
 				none.run();
 				return;
 			}
-			final Location candidate = candidates.get();
-			candidate.getWorld().getChunkAtAsync(candidate.getBlockX() >> 4,
-				candidate.getBlockZ() >> 4, true).whenComplete((chunk, failure) -> {
-					if (plugin.isEnabled()) {
-						lookAt(candidate, failure == null && chunk != null, tries);
-					}
-				});
+			final Location candidate;
+			final CompletableFuture<Chunk> load;
+			try {
+				candidate = candidates.get();
+				load = candidate.getWorld().getChunkAtAsync(
+					candidate.getBlockX() >> 4, candidate.getBlockZ() >> 4, true);
+			} catch (final RuntimeException e) {
+				plugin.getLogger().log(Level.SEVERE,
+					"Could not pick a place to look for ground", e);
+				none.run();
+				return;
+			}
+			load.whenComplete((chunk, failure) -> {
+				if (plugin.isEnabled()) {
+					lookAt(candidate, failure == null && chunk != null, tries);
+				}
+			});
 		}
 
 		/**
@@ -86,14 +98,14 @@ public final class GroundSearch {
 			final Location spot;
 			try {
 				spot = loaded ? spotAt.apply(candidate) : null;
-				if (spot == null) {
-					next(tries - 1);
-					return;
-				}
 			} catch (final Throwable e) {
 				plugin.getLogger().log(Level.SEVERE,
 					"Could not look for ground at " + candidate, e);
 				none.run();
+				return;
+			}
+			if (spot == null) {
+				next(tries - 1);
 				return;
 			}
 			try {
