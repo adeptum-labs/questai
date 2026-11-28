@@ -62,12 +62,17 @@ class WorkPayOffTest {
 		world = server.addSimpleWorld("village");
 		works = new VillageWorksStore(plugin);
 		works.donate(ROW, "logs", 1);
+		fortification = fortification(plugin, new VillagerProfileStore(plugin));
+		xp = mockStatic(ExperienceAPI.class);
+	}
+
+	private VillageFortification fortification(final PluginMock plugin,
+		final VillagerProfileStore profiles) {
+
 		final MobForge forge = mock(MobForge.class);
 		when(forge.buildGear(any())).thenReturn(new ItemStack(Material.IRON_SWORD));
-		fortification = new VillageFortification(plugin,
-			mock(VillageRegistry.class), works, new VillagerProfileStore(plugin),
-			forge);
-		xp = mockStatic(ExperienceAPI.class);
+		return new VillageFortification(plugin, mock(VillageRegistry.class),
+			works, profiles, forge);
 	}
 
 	@AfterEach
@@ -90,6 +95,23 @@ class WorkPayOffTest {
 
 		assertEquals(1, works.get(ROW).getTier());
 		xp.verify(() -> ExperienceAPI.addXP(eq(second), anyString(), anyInt(),
+			anyString()));
+	}
+
+	@Test
+	void aMemoryThatFailsStillPaysTheWitnesses() {
+		final Location site = new Location(world, 0, 64, 0);
+		final Player witness = server.addPlayer();
+		witness.teleport(site);
+		final VillagerProfileStore profiles = mock(VillagerProfileStore.class);
+		doThrow(new IllegalStateException("disk gone")).when(profiles)
+			.recordWitnessed(anyList(), anyList(), any(), anyString());
+
+		fortification(MockBukkit.createMockPlugin(), profiles)
+			.payOff(ROW, VillageWork.byTier(0), site);
+
+		assertEquals(1, works.get(ROW).getTier());
+		xp.verify(() -> ExperienceAPI.addXP(eq(witness), anyString(), anyInt(),
 			anyString()));
 	}
 }
