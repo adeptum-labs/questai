@@ -3,3 +3,4 @@ name: questai
 version: '${project.version}'
 description: Turns villagers into quest givers with persistent personalities.
 api-version: '26.3'
+depend: [mcMMO]
