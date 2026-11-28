@@ -314,13 +314,20 @@ public final class VillagerProfileStore {
 
 	/**
 	 * Stores a profile for a newly generated persona. If the name is already
-	 * taken by another villager a numeric suffix is appended.
+	 * taken by another villager a numeric suffix is appended. A villager that
+	 * already has a profile keeps it, so a second naming request that races
+	 * the first cannot wipe what the villager remembers.
 	 *
-	 * @return the final, possibly suffixed, unique name
+	 * @return the final, possibly suffixed, unique name, or the existing
+	 *         profile's name
 	 */
 	public synchronized String register(final UUID villagerId,
 		final VillagerPersona persona, final String profession) {
 
+		final VillagerProfile existing = profiles.get(villagerId);
+		if (existing != null) {
+			return existing.getName();
+		}
 		String name = persona.name();
 		if (isNameTaken(villagerId, name)) {
 			name = name + "_" + ThreadLocalRandom.current().nextInt(1000, 10000);

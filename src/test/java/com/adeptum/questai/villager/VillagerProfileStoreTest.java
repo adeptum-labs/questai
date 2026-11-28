@@ -102,6 +102,24 @@ class VillagerProfileStoreTest {
 	}
 
 	@Test
+	void registerKeepsAnExistingProfileAndReturnsItsName() {
+		final UUID villagerId = UUID.randomUUID();
+		final UUID playerId = UUID.randomUUID();
+		final VillagerProfileStore store = new VillagerProfileStore(plugin);
+		store.register(villagerId, persona("Edric Stone"), "FARMER");
+		store.recordConversation(villagerId, playerId);
+
+		final String name = store.register(villagerId,
+			persona("Mira Bloom"), "LIBRARIAN");
+
+		assertEquals("Edric Stone", name);
+		final VillagerProfile profile = store.get(villagerId);
+		assertEquals("Edric Stone", profile.getName());
+		assertEquals("FARMER", profile.getProfession());
+		assertEquals(1, profile.getPlayers().get(playerId).getConversations());
+	}
+
+	@Test
 	void recordConversationIncrementsCountAndLastSeen() {
 		final UUID villagerId = UUID.randomUUID();
 		final UUID playerId = UUID.randomUUID();
