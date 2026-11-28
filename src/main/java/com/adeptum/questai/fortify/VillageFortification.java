@@ -660,16 +660,25 @@ public class VillageFortification implements SubPlugin {
 		payOff(rowId, work, site);
 	}
 
-	/** Rewards the witnesses, seeds the memory, moves the ladder up. */
-	private void payOff(final String rowId, final VillageWork work,
+	/**
+	 * Moves the ladder up, seeds the memory, rewards the witnesses. The
+	 * ladder moves first: a finish not on record pays out again next pulse.
+	 */
+	/* default */ void payOff(final String rowId, final VillageWork work,
 		final Location focus) {
 
-		final List<Player> nearby = Nearby.players(focus, witnessRadius);
-		for (final Player player : nearby) {
-			reward(player, work);
-		}
-		recordMemory(focus, nearby, work);
 		worksStore.completeTier(rowId);
+		final List<Player> nearby = Nearby.players(focus, witnessRadius);
+		recordMemory(focus, nearby, work);
+		for (final Player player : nearby) {
+			try {
+				reward(player, work);
+			} catch (final RuntimeException e) {
+				plugin.getLogger().log(Level.WARNING, "[VillageFortification] "
+					+ "Could not reward " + player.getName() + " for "
+					+ work.getDisplayName(), e);
+			}
+		}
 	}
 
 	/**
