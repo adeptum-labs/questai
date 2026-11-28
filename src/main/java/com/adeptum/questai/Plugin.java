@@ -44,8 +44,9 @@ import com.adeptum.questai.teleport.TeleportStoneStore;
 import com.adeptum.questai.teleport.VillageTeleportStones;
 import com.adeptum.questai.star.StarfallManager;
 import com.adeptum.questai.service.QuestGenerationService;
+import com.adeptum.questai.utility.ChatClient;
+import com.adeptum.questai.utility.OpenAiChatClient;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import dev.langchain4j.model.openai.OpenAiChatModel;
 import java.io.File;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -83,24 +84,22 @@ public class Plugin extends JavaPlugin implements Listener {
 			return;
 		}
 
-		final OpenAiChatModel chatModel = OpenAiChatModel.builder()
-			.apiKey(apiKey.get())
-			.modelName(config.getString("openai.model", "gpt-5.4-nano"))
-			// A player sits in front of an open dialogue for the whole of
-			// this call, so it is bounded to seconds rather than the
-			// library's minute, and given one further go rather than two.
-			// Left unbounded, a single hung request holds the window blank
-			// for three minutes before the fallback line ever shows.
-			.timeout(Duration.ofSeconds(
-				Math.max(1L, config.getLong("openai.timeout-seconds", 10))))
-			.maxRetries(Math.max(0, config.getInt("openai.max-retries", 1)))
-			.build();
+		// A player sits in front of an open dialogue for the whole of a call,
+		// so it is bounded to seconds rather than the library's minute, and
+		// given one further go rather than two. Left unbounded, a single hung
+		// request holds the window blank for three minutes before the
+		// fallback line ever shows.
+		final ChatClient chatClient = new OpenAiChatClient(apiKey.get(),
+			config.getString("openai.model", "gpt-5.4-nano"),
+			Duration.ofSeconds(
+				Math.max(1L, config.getLong("openai.timeout-seconds", 10))),
+			Math.max(0, config.getInt("openai.max-retries", 1)));
 
 		final VillagerProfileStore profileStore = new VillagerProfileStore(this);
 		final QuestGenerationService questService =
-			new QuestGenerationService(this, chatModel, profileStore);
+			new QuestGenerationService(this, chatClient, profileStore);
 		final ConversationManager conversationManager =
-			new ConversationManager(this, chatModel, profileStore);
+			new ConversationManager(this, chatClient, profileStore);
 		conversationManager.setQuestService(questService);
 
 		final PluginManager pm = getServer().getPluginManager();
@@ -148,10 +147,10 @@ public class Plugin extends JavaPlugin implements Listener {
 		}
 		final RandomQuestPlugin randomQuestPlugin =
 			new RandomQuestPlugin(this, conversationManager, questService,
-				chatModel, profileStore, eventManager, fortification);
+				chatClient, profileStore, eventManager, fortification);
 		randomQuestPlugin.setStandings(standings);
 		final WanderingPeasantPlugin peasantPlugin = new WanderingPeasantPlugin(
-			this, conversationManager, questService, chatModel);
+			this, conversationManager, questService, chatClient);
 		final VillageMerger merger = new VillageMerger(registry, reputationStore,
 			worksStore, teleportStoneStore, commissionStore);
 		// Registry hygiene, not display: rows that name one settlement twice
@@ -162,7 +161,7 @@ public class Plugin extends JavaPlugin implements Listener {
 			getLogger().info("[VillageMerger] Took in " + absorbed
 				+ " village row(s) that named one settlement twice.");
 		}
-		final VillageNameplate nameplate = new VillageNameplate(this, chatModel,
+		final VillageNameplate nameplate = new VillageNameplate(this, chatClient,
 			registry, standings, merger);
 		final AutoVillagerPlugin autoVillager =
 			new AutoVillagerPlugin(this, List.of(eventManager, nameplate));

@@ -22,7 +22,7 @@ package com.adeptum.questai.service;
 
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
-import dev.langchain4j.model.openai.OpenAiChatModel;
+import com.adeptum.questai.utility.ChatClient;
 import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -42,7 +42,7 @@ class QuestGenerationServiceTest {
 	private JavaPlugin plugin;
 
 	@Mock
-	private OpenAiChatModel chatModel;
+	private ChatClient chatClient;
 
 	@Mock
 	private World world;
@@ -53,7 +53,7 @@ class QuestGenerationServiceTest {
 	@BeforeEach
 	void setUp() {
 		mocks = MockitoAnnotations.openMocks(this);
-		service = new QuestGenerationService(plugin, chatModel);
+		service = new QuestGenerationService(plugin, chatClient);
 	}
 
 	@Test
@@ -100,7 +100,7 @@ class QuestGenerationServiceTest {
 		when(store.deliveryCandidates(any(), any()))
 			.thenReturn(java.util.List.of());
 		final QuestGenerationService withStore =
-			new QuestGenerationService(plugin, chatModel, store);
+			new QuestGenerationService(plugin, chatClient, store);
 
 		final UUID worldId = UUID.randomUUID();
 		when(world.getUID()).thenReturn(worldId);
@@ -133,7 +133,7 @@ class QuestGenerationServiceTest {
 		when(store.deliveryCandidates(any(), any()))
 			.thenReturn(java.util.List.of(candidate));
 		final QuestGenerationService withStore =
-			new QuestGenerationService(plugin, chatModel, store);
+			new QuestGenerationService(plugin, chatClient, store);
 
 		when(world.getUID()).thenReturn(worldId);
 		final Location origin = mock(Location.class);

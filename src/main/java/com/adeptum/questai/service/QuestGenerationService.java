@@ -23,10 +23,10 @@ package com.adeptum.questai.service;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.utility.AiChat;
+import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.EnumUtil;
 import com.adeptum.questai.utility.SkillXp;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import dev.langchain4j.model.openai.OpenAiChatModel;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
@@ -58,18 +58,18 @@ public class QuestGenerationService {
 	};
 
 	private final JavaPlugin plugin;
-	private final OpenAiChatModel chatModel;
+	private final ChatClient chatClient;
 	private final VillagerProfileStore profileStore;
 
-	public QuestGenerationService(final JavaPlugin plugin, final OpenAiChatModel chatModel) {
-		this(plugin, chatModel, null);
+	public QuestGenerationService(final JavaPlugin plugin, final ChatClient chatClient) {
+		this(plugin, chatClient, null);
 	}
 
 	public QuestGenerationService(final JavaPlugin plugin,
-		final OpenAiChatModel chatModel, final VillagerProfileStore profileStore) {
+		final ChatClient chatClient, final VillagerProfileStore profileStore) {
 
 		this.plugin = plugin;
-		this.chatModel = chatModel;
+		this.chatClient = chatClient;
 		this.profileStore = profileStore;
 	}
 
@@ -167,7 +167,7 @@ public class QuestGenerationService {
 
 		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
 			try {
-				final String response = AiChat.ask(chatModel, quest.prompt(),
+				final String response = AiChat.ask(chatClient, quest.prompt(),
 					"Quest Title\nA mysterious quest awaits...");
 
 				final String[] parts = response.split("\n", 2);

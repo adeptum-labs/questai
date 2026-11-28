@@ -27,8 +27,8 @@ import com.adeptum.questai.model.VillageInfo;
 import com.adeptum.questai.reputation.Reputation;
 import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.utility.AiChat;
+import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.villager.StoredLocation;
-import dev.langchain4j.model.openai.OpenAiChatModel;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -97,7 +97,7 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 	private static final String DEFAULT_BIOME = "plains";
 
 	private final JavaPlugin plugin;
-	private final OpenAiChatModel chatModel;
+	private final ChatClient chatClient;
 	private final VillageRegistry registry;
 	private final Standings standings;
 	private final VillageMerger merger;
@@ -115,11 +115,11 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 	private long nextProbeAt;
 
 	public VillageNameplate(final JavaPlugin plugin,
-		final OpenAiChatModel chatModel, final VillageRegistry registry,
+		final ChatClient chatClient, final VillageRegistry registry,
 		final Standings standings, final VillageMerger merger) {
 
 		this.plugin = plugin;
-		this.chatModel = chatModel;
+		this.chatClient = chatClient;
 		this.registry = registry;
 		this.standings = standings;
 		this.merger = merger;
@@ -344,7 +344,7 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
 			String name = null;
 			try {
-				name = VillageNames.sanitise(AiChat.ask(chatModel, prompt, ""));
+				name = VillageNames.sanitise(AiChat.ask(chatClient, prompt, ""));
 			} catch (Exception e) {
 				plugin.getLogger().log(Level.WARNING,
 					"[VillageNameplate] Could not name a village; using a fallback.", e);

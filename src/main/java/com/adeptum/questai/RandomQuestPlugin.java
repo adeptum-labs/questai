@@ -48,6 +48,7 @@ import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.star.StarFragment;
 import com.adeptum.questai.star.Starfall;
 import com.adeptum.questai.utility.AiChat;
+import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.EnumUtil;
 import com.adeptum.questai.utility.SkillXp;
 import com.adeptum.questai.villager.AmbientGreetingTask;
@@ -57,7 +58,6 @@ import com.adeptum.questai.villager.Relationship;
 import com.adeptum.questai.villager.VillagerPersona;
 import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import dev.langchain4j.model.openai.OpenAiChatModel;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -101,7 +101,7 @@ public class RandomQuestPlugin implements SubPlugin {
 	private final JavaPlugin plugin;
 	private final ConversationManager conversationManager;
 	private final QuestGenerationService questService;
-	private final OpenAiChatModel chatModel;
+	private final ChatClient chatClient;
 	private final VillagerProfileStore profileStore;
 	private final VillageEventManager eventManager;
 	private final VillageFortification fortification;
@@ -113,7 +113,7 @@ public class RandomQuestPlugin implements SubPlugin {
 	private Standings standings;
 
 	public RandomQuestPlugin(JavaPlugin plugin, ConversationManager conversationManager,
-		QuestGenerationService questService, OpenAiChatModel chatModel,
+		QuestGenerationService questService, ChatClient chatClient,
 		VillagerProfileStore profileStore, VillageEventManager eventManager,
 		VillageFortification fortification) {
 
@@ -121,7 +121,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		this.plugin = plugin;
 		this.conversationManager = conversationManager;
 		this.questService = questService;
-		this.chatModel = chatModel;
+		this.chatClient = chatClient;
 		this.profileStore = profileStore;
 		this.eventManager = eventManager;
 		this.fortification = fortification;
@@ -523,7 +523,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
 			String reaction = "A parcel for me? Thank you kindly, traveler.";
 			try {
-				reaction = AiChat.ask(chatModel, prompt, reaction);
+				reaction = AiChat.ask(chatClient, prompt, reaction);
 			} catch (Exception e) {
 				plugin.getLogger().log(Level.WARNING,
 					"[sendRecipientReaction] Reaction call failed.", e);
@@ -683,7 +683,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
 			try {
 				final VillagerPersona persona = VillagerPersona.parse(
-					AiChat.ask(chatModel,
+					AiChat.ask(chatClient,
 						VillagerPersona.prompt(villager.getUniqueId(), profession),
 						"Villager"));
 				final String uniqueName = profileStore.register(

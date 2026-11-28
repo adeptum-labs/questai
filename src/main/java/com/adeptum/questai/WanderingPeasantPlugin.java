@@ -23,7 +23,7 @@ package com.adeptum.questai;
 import com.adeptum.questai.dialogue.ConversationManager;
 import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.utility.AiChat;
-import dev.langchain4j.model.openai.OpenAiChatModel;
+import com.adeptum.questai.utility.ChatClient;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -60,7 +60,7 @@ public class WanderingPeasantPlugin implements SubPlugin {
 	private final JavaPlugin plugin;
 	private final ConversationManager conversationManager;
 	private final QuestGenerationService questService;
-	private final OpenAiChatModel chatModel;
+	private final ChatClient chatClient;
 
 	private final Set<UUID> peasantIds = ConcurrentHashMap.newKeySet();
 	private final Map<UUID, String> peasantNames = new ConcurrentHashMap<>();
@@ -68,13 +68,13 @@ public class WanderingPeasantPlugin implements SubPlugin {
 	public WanderingPeasantPlugin(JavaPlugin plugin,
 		ConversationManager conversationManager,
 		QuestGenerationService questService,
-		OpenAiChatModel chatModel) {
+		ChatClient chatClient) {
 
 		super();
 		this.plugin = plugin;
 		this.conversationManager = conversationManager;
 		this.questService = questService;
-		this.chatModel = chatModel;
+		this.chatClient = chatClient;
 	}
 
 	@Override
@@ -176,7 +176,7 @@ public class WanderingPeasantPlugin implements SubPlugin {
 				final String prompt = "Provide a unique name for a wandering peasant"
 					+ " traveler in Minecraft."
 					+ " *Output only first name and surname*";
-				generated = AiChat.ask(chatModel, prompt, generated);
+				generated = AiChat.ask(chatClient, prompt, generated);
 			} catch (Exception e) {
 				plugin.getLogger().log(Level.SEVERE,
 					"[WanderingPeasantPlugin] Failed to generate peasant name.", e);

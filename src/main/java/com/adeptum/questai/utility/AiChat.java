@@ -20,10 +20,6 @@
 
 package com.adeptum.questai.utility;
 
-import dev.langchain4j.data.message.UserMessage;
-import dev.langchain4j.model.chat.request.ChatRequest;
-import dev.langchain4j.model.openai.OpenAiChatModel;
-
 /**
  * Utility for single-prompt chat model calls.
  */
@@ -33,16 +29,13 @@ public final class AiChat {
 	}
 
 	/**
-	 * Sends a single user prompt to the chat model and returns the trimmed
+	 * Sends a single user prompt to the chat client and returns the trimmed
 	 * response text, or the fallback when the response is empty.
 	 */
-	public static String ask(final OpenAiChatModel chatModel, final String prompt,
+	public static String ask(final ChatClient chatClient, final String prompt,
 		final String fallback) {
 
-		final ChatRequest request = ChatRequest.builder()
-			.messages(UserMessage.from(prompt))
-			.build();
-		final String text = chatModel.chat(request).aiMessage().text().trim();
+		final String text = chatClient.ask(prompt).trim();
 		return text.isEmpty() ? fallback : text;
 	}
 }

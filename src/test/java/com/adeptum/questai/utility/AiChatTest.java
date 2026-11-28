@@ -20,39 +20,21 @@
 
 package com.adeptum.questai.utility;
 
-import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.model.chat.request.ChatRequest;
-import dev.langchain4j.model.chat.response.ChatResponse;
-import dev.langchain4j.model.openai.OpenAiChatModel;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 
 class AiChatTest {
 
 	@Test
 	void askReturnsTrimmedResponse() {
-		final OpenAiChatModel chatModel = mockModelReturning("  Edric Stone  ");
-
 		assertEquals("Edric Stone",
-			AiChat.ask(chatModel, "prompt", "fallback"));
+			AiChat.ask(prompt -> "  Edric Stone  ", "prompt", "fallback"));
 	}
 
 	@Test
 	void askReturnsFallbackOnBlankResponse() {
-		final OpenAiChatModel chatModel = mockModelReturning("   ");
-
 		assertEquals("fallback",
-			AiChat.ask(chatModel, "prompt", "fallback"));
-	}
-
-	private OpenAiChatModel mockModelReturning(final String text) {
-		final OpenAiChatModel chatModel = mock(OpenAiChatModel.class);
-		final ChatResponse response = ChatResponse.builder()
-			.aiMessage(AiMessage.from(text))
-			.build();
-		when(chatModel.chat(any(ChatRequest.class))).thenReturn(response);
-		return chatModel;
+			AiChat.ask(prompt -> "   ", "prompt", "fallback"));
 	}
 }

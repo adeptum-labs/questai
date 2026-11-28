@@ -38,6 +38,7 @@ import com.adeptum.questai.reputation.Reputation;
 import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.utility.AiChat;
+import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageRegistry;
 import com.adeptum.questai.villager.ChainState;
@@ -46,7 +47,6 @@ import com.adeptum.questai.villager.Relationship;
 import com.adeptum.questai.villager.MemorySummarizer;
 import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import dev.langchain4j.model.openai.OpenAiChatModel;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -68,7 +68,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public class ConversationManager {
 
 	private final JavaPlugin plugin;
-	private final OpenAiChatModel chatModel;
+	private final ChatClient chatClient;
 	private final VillagerProfileStore profileStore;
 	private final Map<UUID, ConversationState> conversations = new ConcurrentHashMap<>();
 
@@ -85,11 +85,11 @@ public class ConversationManager {
 	private CommissionOrders commissionOrderHandler;
 	private BiConsumer<Player, String> commissionCollectHandler;
 
-	public ConversationManager(final JavaPlugin plugin, final OpenAiChatModel chatModel,
+	public ConversationManager(final JavaPlugin plugin, final ChatClient chatClient,
 		final VillagerProfileStore profileStore) {
 
 		this.plugin = plugin;
-		this.chatModel = chatModel;
+		this.chatClient = chatClient;
 		this.profileStore = profileStore;
 	}
 
@@ -680,7 +680,7 @@ public class ConversationManager {
 	}
 
 	private String callAi(final String prompt) {
-		return AiChat.ask(chatModel, prompt, "...");
+		return AiChat.ask(chatClient, prompt, "...");
 	}
 
 	/**
