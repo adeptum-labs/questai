@@ -139,6 +139,24 @@ class VillageWorksStoreTest {
 	}
 
 	@Test
+	void aDonationToAnUnreadableRowStartsItAfreshAndSurvivesAReload(
+		@TempDir final Path folder) throws Exception {
+
+		final File file = new File(folder.toFile(), "village-works.yml");
+		java.nio.file.Files.writeString(file.toPath(), "works:\n"
+			+ "  " + ROW + ":\n    tier: 3\n    site:\n      world: nowhere\n");
+
+		final VillageWorksStore store = new VillageWorksStore(pluginIn(folder));
+		store.donate(ROW, "logs", 7);
+		store.flush();
+
+		final WorkState reloaded = new VillageWorksStore(pluginIn(folder)).get(ROW);
+		assertNotNull(reloaded);
+		assertEquals(7, reloaded.getTally().get("logs"));
+		assertNull(reloaded.getSite());
+	}
+
+	@Test
 	void aCorruptStageTimestampSkipsTheRow(@TempDir final Path folder)
 		throws Exception {
 

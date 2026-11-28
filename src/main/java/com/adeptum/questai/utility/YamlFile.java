@@ -57,8 +57,9 @@ import org.bukkit.plugin.java.JavaPlugin;
  * old one so a crash mid-write leaves the previous file whole.
  *
  * <p>A row the store cannot read is kept as it was found and written back
- * with the rest, so one corrupt line costs nobody their paid order or
- * donated tally the next time the file is saved.
+ * with the rest, until the store files a row of its own under that key, so
+ * one corrupt line costs nobody their paid order or donated tally the next
+ * time the file is saved.
  */
 public final class YamlFile {
 
@@ -206,10 +207,11 @@ public final class YamlFile {
 			return null;
 		}
 		final YamlConfiguration config = new YamlConfiguration();
-		// Kept rows go first, so a live row filed under the same key since
-		// then is written over them rather than under
-		keptRows.forEach((path, raw) -> restore(config, path, raw));
 		writer.accept(config);
+		// A live row filed under a kept row's key has replaced it for good:
+		// merging the two would leave the kept fields as unreadable as ever
+		keptRows.entrySet().removeIf(kept -> config.contains(kept.getKey()));
+		keptRows.forEach((path, raw) -> restore(config, path, raw));
 		keptItems.forEach((path, items) -> {
 			final List<Object> list =
 				new ArrayList<>(config.getList(path, List.of()));

@@ -260,8 +260,8 @@ class YamlFileTest {
 	}
 
 	@Test
-	void aLiveRowUnderAKeptKeyIsWrittenOverIt() throws IOException {
-		seed("rows:\n  bad:\n    value: lots\n");
+	void aLiveRowUnderAKeptKeyReplacesItWhole() throws IOException {
+		seed("rows:\n  bad:\n    value: lots\n    note: paid\n");
 		final YamlFile file = file();
 		file.readRows(file.load(), "rows",
 			(key, row) -> YamlFile.readInt(row, "value"));
@@ -270,7 +270,28 @@ class YamlFileTest {
 		file.markDirty();
 		file.flush();
 
-		assertEquals(3, reread().getInt("rows.bad.value"));
+		final YamlConfiguration saved = reread();
+		assertEquals(3, saved.getInt("rows.bad.value"));
+		assertFalse(saved.contains("rows.bad.note"));
+	}
+
+	@Test
+	void aKeptRowOnceReplacedStaysGoneWhenTheLiveRowIsRemoved()
+		throws IOException {
+
+		seed("rows:\n  bad:\n    value: lots\n");
+		final YamlFile file = file();
+		file.readRows(file.load(), "rows",
+			(key, row) -> YamlFile.readInt(row, "value"));
+		rows.put("bad.value", 3);
+		file.markDirty();
+		file.flush();
+
+		rows.remove("bad.value");
+		file.markDirty();
+		file.flush();
+
+		assertFalse(reread().contains("rows.bad"));
 	}
 
 	@Test
