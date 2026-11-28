@@ -1133,7 +1133,9 @@ public class RandomQuestPlugin implements SubPlugin {
 	/**
 	 * A collect quest counts what the player holds beyond what they held on
 	 * taking it on: an item dropped and picked up again counts once, and
-	 * only what fit is counted.
+	 * only what fit is counted. The count is of possession, not of where an
+	 * item came from: the baseline never drops, so items set down in a chest
+	 * before taking the quest on count once fetched back.
 	 */
 	private void countCollected(final Player player, final Material material) {
 		final QuestProgress progress =
