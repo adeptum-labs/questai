@@ -21,12 +21,12 @@
 package com.adeptum.questai.teleport;
 
 import com.adeptum.questai.SubPlugin;
+import com.adeptum.questai.utility.Cooldowns;
 import com.adeptum.questai.utility.Inventories;
 import com.adeptum.questai.utility.SpawnGround;
 import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageRegistry;
 import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -71,7 +71,7 @@ public class VillageTeleportStones implements SubPlugin {
 	private final TeleportStoneStore stones;
 	private final boolean enabled;
 	private final long cooldownMillis;
-	private final Map<UUID, Long> lastUse = new HashMap<>();
+	private final Cooldowns<UUID> cooling = new Cooldowns<>();
 	/** Players whose stone is waiting on the village ground to load. */
 	private final Set<UUID> travelling = new HashSet<>();
 
@@ -227,13 +227,12 @@ public class VillageTeleportStones implements SubPlugin {
 		// surest adoption point of all
 		stones.adopt(live(rowId), player.getUniqueId());
 		final long now = System.currentTimeMillis();
-		final Long last = lastUse.get(player.getUniqueId());
-		final long cooling = last == null ? 0 : cooldownMillis - (now - last);
-		if (cooling > 0) {
+		final long left = cooling.remaining(player.getUniqueId(), now);
+		if (left > 0) {
 			// Rounded up, so the last fraction of a second never reads as
 			// nought left on a stone that is still refusing
 			player.sendActionBar(Component.text("\u00a78The stone is still cold \u2014 \u00a77"
-				+ VillageTeleportStone.duration((cooling + 999) / 1000)
+				+ VillageTeleportStone.duration((left + 999) / 1000)
 				+ "\u00a78 to go."));
 			return;
 		}
@@ -267,7 +266,7 @@ public class VillageTeleportStones implements SubPlugin {
 		target.setYaw(origin.getYaw());
 		target.setPitch(origin.getPitch());
 		player.teleport(target);
-		lastUse.put(player.getUniqueId(), now);
+		cooling.start(player.getUniqueId(), now, cooldownMillis);
 		arriveAt(target);
 		// Said on arrival as well as on the lore: this is the moment the
 		// player wants to know when they can come back
