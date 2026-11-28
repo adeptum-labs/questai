@@ -31,6 +31,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.logging.Level;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -249,23 +250,51 @@ public class VillageTeleportStones implements SubPlugin {
 		if (!travelling.add(player.getUniqueId())) {
 			return;
 		}
-		centre.getWorld().getChunkAtAsync(centre.getBlockX() >> 4,
-			centre.getBlockZ() >> 4, true).whenComplete((chunk, failure) -> {
-				travelling.remove(player.getUniqueId());
-				if (failure == null && player.isOnline()) {
-					travel(player, landing(centre), now);
-				}
-			});
+		try {
+			centre.getWorld().getChunkAtAsync(centre.getBlockX() >> 4,
+				centre.getBlockZ() >> 4, true).whenComplete((chunk, failure) -> {
+					travelling.remove(player.getUniqueId());
+					arrive(player, centre, now, failure);
+				});
+		} catch (final RuntimeException e) {
+			travelling.remove(player.getUniqueId());
+			failedJourney(centre, e);
+		}
 	}
 
+	/** The future would swallow a failure, so it is logged here. */
+	private void arrive(final Player player, final Location centre,
+		final long now, final Throwable failure) {
+
+		if (failure != null) {
+			failedJourney(centre, failure);
+			return;
+		}
+		try {
+			if (player.isOnline() && !player.isDead()) {
+				travel(player, landing(centre), now);
+			}
+		} catch (final RuntimeException e) {
+			failedJourney(centre, e);
+		}
+	}
+
+	private void failedJourney(final Location centre, final Throwable failure) {
+		plugin.getLogger().log(Level.WARNING,
+			"A teleport stone could not reach " + centre, failure);
+	}
+
+	/** A journey refused, by another plugin say, leaves the stone warm. */
 	private void travel(final Player player, final Location target,
 		final long now) {
 
 		final Location origin = player.getLocation();
-		departFrom(origin);
 		target.setYaw(origin.getYaw());
 		target.setPitch(origin.getPitch());
-		player.teleport(target);
+		if (!player.teleport(target)) {
+			return;
+		}
+		departFrom(origin);
 		cooling.start(player.getUniqueId(), now, cooldownMillis);
 		arriveAt(target);
 		// Said on arrival as well as on the lore: this is the moment the

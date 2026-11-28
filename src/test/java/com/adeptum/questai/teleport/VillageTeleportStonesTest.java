@@ -25,15 +25,21 @@ import com.adeptum.questai.utility.AsyncChunkWorldMock;
 import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageRegistry;
 import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
 import java.util.logging.Logger;
+import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.block.BlockFace;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Item;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -68,6 +74,8 @@ class VillageTeleportStonesTest {
 	private VillageRegistry registry;
 	private TeleportStoneStore store;
 	private VillageTeleportStones stones;
+	/** Whether loading a chunk throws at once, as a broken server may. */
+	private boolean refusingLoads;
 
 	/** The row that kept its name, and the one it took in. */
 	private NamedVillage survivor;
@@ -76,7 +84,17 @@ class VillageTeleportStonesTest {
 	@BeforeEach
 	void setUp() {
 		server = MockBukkit.mock();
-		world = new AsyncChunkWorldMock("stone-test");
+		world = new AsyncChunkWorldMock("stone-test") {
+			@Override
+			public CompletableFuture<Chunk> getChunkAtAsync(final int x,
+				final int z, final boolean generate, final boolean urgent) {
+
+				if (refusingLoads) {
+					throw new IllegalStateException("the chunk system is down");
+				}
+				return super.getChunkAtAsync(x, z, generate, urgent);
+			}
+		};
 		server.addWorld(world);
 
 		final JavaPlugin plugin = mock(JavaPlugin.class);
@@ -123,6 +141,60 @@ class VillageTeleportStonesTest {
 		player.teleport(at(900, 900));
 		use(player, stone);
 		assertEquals(900, player.getLocation().getBlockX(), "the stone is cold");
+	}
+
+	private ItemStack homeStone() {
+		return VillageTeleportStone.create(survivor.id(), "Woldmere Hamlets", 120);
+	}
+
+	@Test
+	void aStoneUsedByOneWhoDiesWhileItsVillageLoadsStaysWarm() {
+		final PlayerMock player = server.addPlayer();
+		player.teleport(at(900, 900));
+		world.holdChunkLoads();
+		use(player, homeStone());
+
+		player.setHealth(0);
+		world.finishChunkLoads();
+		assertEquals(900, player.getLocation().getBlockX(), "the dead go nowhere");
+		player.respawn();
+		player.teleport(at(900, 900));
+		use(player, homeStone());
+
+		assertEquals(0, player.getLocation().getBlockX(), "ready to use again");
+	}
+
+	@Test
+	void aJourneyRefusedLeavesTheStoneWarm() {
+		final PlayerMock player = server.addPlayer();
+		player.teleport(at(900, 900));
+		final Listener refusing = new Listener() {
+			@EventHandler
+			public void onTeleport(final PlayerTeleportEvent event) {
+				event.setCancelled(true);
+			}
+		};
+		server.getPluginManager().registerEvents(refusing,
+			MockBukkit.createMockPlugin());
+		use(player, homeStone());
+
+		HandlerList.unregisterAll(refusing);
+		use(player, homeStone());
+
+		assertEquals(0, player.getLocation().getBlockX(), "ready to use again");
+	}
+
+	@Test
+	void aLoadThatThrowsLeavesTheStoneFreeToTryAgain() {
+		final PlayerMock player = server.addPlayer();
+		player.teleport(at(900, 900));
+		refusingLoads = true;
+		assertDoesNotThrow(() -> use(player, homeStone()));
+
+		refusingLoads = false;
+		use(player, homeStone());
+
+		assertEquals(0, player.getLocation().getBlockX());
 	}
 
 	@AfterEach
