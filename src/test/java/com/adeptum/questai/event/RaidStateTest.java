@@ -64,6 +64,31 @@ class RaidStateTest {
 		assertEquals(RaidState.Outcome.FAILED, raid.check(1000L));
 	}
 
+	/** It went with the players who left, so no one saw it fall or flee. */
+	@Test
+	void aRaiderCarriedOffByItsChunkCallsTheRaidOff() {
+		final UUID carried = UUID.randomUUID();
+		final UUID slain = UUID.randomUUID();
+		final RaidState raid = raid(Set.of(carried, slain));
+
+		raid.onRaiderUnloaded(carried);
+		assertEquals(RaidState.Outcome.ONGOING, raid.check(1000L));
+		raid.onRaiderDeath(slain);
+
+		assertEquals(RaidState.Outcome.CALLED_OFF, raid.check(1000L));
+	}
+
+	@Test
+	void aVillagerLostStillFailsARaidCalledOff() {
+		final UUID raider = UUID.randomUUID();
+		final RaidState raid = raid(Set.of(raider));
+
+		raid.onVillagerLost();
+		raid.onRaiderUnloaded(raider);
+
+		assertEquals(RaidState.Outcome.FAILED, raid.check(1000L));
+	}
+
 	@Test
 	void villagerLossForfeitsTheDefense() {
 		final UUID raider = UUID.randomUUID();

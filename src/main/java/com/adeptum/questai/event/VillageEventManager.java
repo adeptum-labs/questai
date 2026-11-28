@@ -49,7 +49,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.entity.Zombie;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -243,6 +245,18 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 		}
 	}
 
+	/**
+	 * A raider is never saved, so one in a chunk that unloads is gone for
+	 * good; it neither fell nor fled, and costs the village no defence.
+	 */
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onEntityRemove(final EntityRemoveEvent event) {
+		if (event.getCause() == EntityRemoveEvent.Cause.UNLOAD) {
+			raids.values().forEach(raid ->
+				raid.onRaiderUnloaded(event.getEntity().getUniqueId()));
+		}
+	}
+
 	private void markVillagerLoss(final Villager villager) {
 		final Location loc = villager.getLocation();
 		final double radius = VillageEvents.EVENT_RADIUS;
@@ -261,14 +275,10 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 			return;
 		}
 		raids.remove(raid.getKey());
-		if (outcome == RaidState.Outcome.DEFENDED) {
-			finishDefended(raid);
-		} else {
-			finishFailed(raid);
-		}
+		finish(raid, outcome);
 	}
 
-	private void tick() {
+	/* default */ void tick() {
 		final long now = System.currentTimeMillis();
 		final Iterator<RaidState> iterator = raids.values().iterator();
 		while (iterator.hasNext()) {
@@ -276,15 +286,22 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 			sweepVanishedRaiders(raid);
 
 			final RaidState.Outcome outcome = raid.check(now);
-			if (outcome == RaidState.Outcome.DEFENDED) {
+			if (outcome != RaidState.Outcome.ONGOING) {
 				iterator.remove();
-				finishDefended(raid);
-			} else if (outcome == RaidState.Outcome.FAILED) {
-				iterator.remove();
-				finishFailed(raid);
+				finish(raid, outcome);
 			}
 		}
 		tickFestivals(now);
+	}
+
+	private void finish(final RaidState raid, final RaidState.Outcome outcome) {
+		switch (outcome) {
+			case DEFENDED -> finishDefended(raid);
+			case FAILED -> finishFailed(raid);
+			case ONGOING, CALLED_OFF -> {
+				// Under way, or with no one left to have won or lost it
+			}
+		}
 	}
 
 	private void tickFestivals(final long now) {
