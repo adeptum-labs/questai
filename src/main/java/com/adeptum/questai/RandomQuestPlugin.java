@@ -831,17 +831,24 @@ public class RandomQuestPlugin implements SubPlugin {
 	@EventHandler
 	public void onEntityDeath(EntityDeathEvent event) {
 		final LivingEntity entity = event.getEntity();
-		if (entity instanceof Villager villager
-			&& profileStore.hasProfile(villager.getUniqueId())) {
-			cancelDeliveriesTo(villager.getUniqueId());
-			profileStore.remove(villager.getUniqueId());
-		}
-
 		final Player killer = entity.getKiller();
 		if (killer == null) {
 			return;
 		}
 		handleCountProgress(killer, KILL, entity.getType().name(), 1, "killed");
+	}
+
+	/**
+	 * Forgets a villager that died, last: other handlers, such as a raid
+	 * counting its losses, still look the villager's profile up.
+	 */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onVillagerDeath(EntityDeathEvent event) {
+		if (event.getEntity() instanceof Villager villager
+			&& profileStore.hasProfile(villager.getUniqueId())) {
+			cancelDeliveriesTo(villager.getUniqueId());
+			profileStore.remove(villager.getUniqueId());
+		}
 	}
 
 	private void cancelDeliveriesTo(UUID recipientId) {

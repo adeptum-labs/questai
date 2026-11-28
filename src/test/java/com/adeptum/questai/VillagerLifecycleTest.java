@@ -1,0 +1,116 @@
+/*
+ * Copyright (C) 2026 Adeptum AB, org nr. 559494-1824
+ *
+ * This file is part of QuestAI.
+ *
+ * QuestAI is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as
+ * published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version.
+ *
+ * QuestAI is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with QuestAI. If not, see
+ * <https://www.gnu.org/licenses/>.
+ */
+
+package com.adeptum.questai;
+
+import com.adeptum.questai.dialogue.ConversationManager;
+import com.adeptum.questai.event.VillageEventManager;
+import com.adeptum.questai.reputation.Standings;
+import com.adeptum.questai.service.QuestGenerationService;
+import com.adeptum.questai.villager.VillagerProfileStore;
+import java.util.ArrayList;
+import java.util.List;
+import org.bukkit.Location;
+import org.bukkit.entity.Villager;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.plugin.PluginMock;
+import org.mockbukkit.mockbukkit.world.WorldMock;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+/**
+ * A named villager's life as the quest side sees it: named once it
+ * spawns, sighted wherever it turns up, and forgotten only once it is gone
+ * for good, and never before the rest of the plugin has heard of its death.
+ */
+class VillagerLifecycleTest {
+
+	private ServerMock server;
+	private PluginMock plugin;
+	private WorldMock world;
+	private VillagerProfileStore profiles;
+
+	@BeforeEach
+	void setUp() {
+		server = MockBukkit.mock();
+		plugin = MockBukkit.createMockPlugin();
+		world = server.addSimpleWorld("village");
+		profiles = new VillagerProfileStore(plugin);
+		final VillageEventManager events =
+			new VillageEventManager(plugin, profiles, mock(Standings.class));
+		final RandomQuestPlugin quests = new RandomQuestPlugin(plugin,
+			mock(ConversationManager.class), mock(QuestGenerationService.class),
+			prompt -> "Edric Stone\ngruff, kind\nBack again?", profiles,
+			events, null);
+		// In the order the plugin registers them
+		server.getPluginManager().registerEvents(quests, plugin);
+		server.getPluginManager().registerEvents(events, plugin);
+	}
+
+	@AfterEach
+	void tearDown() {
+		MockBukkit.unmock();
+	}
+
+	private Location at(final double x, final double z) {
+		return new Location(world, x, 64, z);
+	}
+
+	/** Spawns a villager and lets naming answer and come back. */
+	private Villager namedVillager(final Location location) {
+		final Villager villager = world.spawn(location, Villager.class);
+		server.getScheduler().performOneTick();
+		server.getScheduler().waitAsyncTasksFinished();
+		server.getScheduler().performOneTick();
+		assertTrue(profiles.hasProfile(villager.getUniqueId()));
+		return villager;
+	}
+
+	/**
+	 * Raids, which only blame a death on their defenders while the dead
+	 * villager still has its profile, listen at the default priority and
+	 * are registered after the quest side, as the probe here is.
+	 */
+	@Test
+	void everyDeathHandlerStillFindsTheDeadVillagersProfile() {
+		final Villager villager = namedVillager(at(0, 0));
+		final List<Boolean> profiledAtDeath = new ArrayList<>();
+		server.getPluginManager().registerEvents(new Listener() {
+			@EventHandler
+			public void onEntityDeath(final EntityDeathEvent event) {
+				profiledAtDeath.add(profiles.hasProfile(villager.getUniqueId()));
+			}
+		}, plugin);
+
+		villager.setHealth(0);
+
+		assertEquals(List.of(true), profiledAtDeath);
+		assertFalse(profiles.hasProfile(villager.getUniqueId()),
+			"the dead are forgotten once everyone has heard");
+	}
+}
