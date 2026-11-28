@@ -22,7 +22,9 @@ package com.adeptum.questai.relic;
 
 import com.adeptum.questai.SubPlugin;
 import com.adeptum.questai.WanderingPeasantPlugin;
+import com.adeptum.questai.utility.Cooldowns;
 import com.adeptum.questai.villager.VillagerProfileStore;
+import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -43,7 +45,11 @@ public class RelicListener implements SubPlugin {
 
 	private final VillagerProfileStore profileStore;
 	private final WanderingPeasantPlugin peasants;
-	private final RelicCooldowns cooldowns = new RelicCooldowns();
+	/** Checked and started apart, so a failed activation burns none. */
+	private final Cooldowns<Use> cooldowns = new Cooldowns<>();
+
+	private record Use(UUID playerId, QuestRelic relic) {
+	}
 
 	public RelicListener(final VillagerProfileStore profileStore,
 		final WanderingPeasantPlugin peasants) {
@@ -70,13 +76,11 @@ public class RelicListener implements SubPlugin {
 
 	private void useCompass(final Player player) {
 		final long now = System.currentTimeMillis();
-		if (!cooldowns.isReady(player.getUniqueId(), QuestRelic.WAYFARERS_COMPASS,
-			now, COMPASS_COOLDOWN_MILLIS)) {
+		if (!cooldowns.tryAcquire(new Use(player.getUniqueId(),
+			QuestRelic.WAYFARERS_COMPASS), now, COMPASS_COOLDOWN_MILLIS)) {
 			player.sendActionBar(Component.text("\u00a78The relic is still dormant."));
 			return;
 		}
-		cooldowns.record(player.getUniqueId(), QuestRelic.WAYFARERS_COMPASS,
-			now, COMPASS_COOLDOWN_MILLIS);
 
 		final String line = RelicCompass.pointTo(
 			profileStore.locatedVillagers(player.getWorld().getUID()),
@@ -93,8 +97,8 @@ public class RelicListener implements SubPlugin {
 
 	private void useBell(final Player player) {
 		final long now = System.currentTimeMillis();
-		if (!cooldowns.isReady(player.getUniqueId(), QuestRelic.PEDDLERS_BELL,
-			now, BELL_COOLDOWN_MILLIS)) {
+		final Use use = new Use(player.getUniqueId(), QuestRelic.PEDDLERS_BELL);
+		if (!cooldowns.isReady(use, now)) {
 			player.sendActionBar(Component.text("\u00a78The relic is still dormant."));
 			return;
 		}
@@ -104,8 +108,7 @@ public class RelicListener implements SubPlugin {
 			player.sendActionBar(Component.text("\u00a77The bell rings hollow here."));
 			return;
 		}
-		cooldowns.record(player.getUniqueId(), QuestRelic.PEDDLERS_BELL,
-			now, BELL_COOLDOWN_MILLIS);
+		cooldowns.start(use, now, BELL_COOLDOWN_MILLIS);
 		player.sendMessage("\u00a7dSomewhere, a traveler turns toward the sound.");
 		player.playSound(player.getLocation(), Sound.BLOCK_BELL_USE, 1.0f, 1.0f);
 	}
