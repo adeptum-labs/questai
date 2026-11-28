@@ -121,6 +121,7 @@ public class Plugin extends JavaPlugin {
 		if (fortification.isEnabled()) {
 			conversationManager.setWorksStore(worksStore);
 			conversationManager.setWorkDonationHandler(fortification::donate);
+			conversationManager.setWorksBuildable(fortification::canBuild);
 		}
 		conversationManager.setStandings(standings);
 		final TeleportStoneStore teleportStoneStore = new TeleportStoneStore(this);

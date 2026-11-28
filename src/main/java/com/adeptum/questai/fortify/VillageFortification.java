@@ -243,6 +243,11 @@ public class VillageFortification implements SubPlugin {
 		}
 		final WorkState state = worksStore.get(rowId);
 		final VillageWork work = VillageWork.byTier(worksStore.tierOf(rowId));
+		if (work != null && !canBuild(work)) {
+			player.sendMessage("§7The plans for " + work.getDisplayName()
+				+ " cannot be built, so nothing is taken toward it.");
+			return;
+		}
 		if (!acceptingDonations(work, state)) {
 			return;
 		}
@@ -278,11 +283,15 @@ public class VillageFortification implements SubPlugin {
 	}
 
 	/** Whether this village still wants donations toward its active tier. */
-	private boolean acceptingDonations(final VillageWork work,
+	private static boolean acceptingDonations(final VillageWork work,
 		final WorkState state) {
 
-		return work != null && buildable.contains(work)
-			&& (state == null || state.getSite() == null);
+		return work != null && (state == null || state.getSite() == null);
+	}
+
+	/** Whether the tier's drawings were found writable at the start. */
+	public boolean canBuild(final VillageWork work) {
+		return buildable.contains(work);
 	}
 
 	/** Takes what is still outstanding from the player, and reports it. */

@@ -96,6 +96,7 @@ public class ConversationManager {
 	private QuestGenerationService questService;
 	private BiConsumer<Player, Quest> questAcceptHandler;
 	private VillageWorksStore worksStore;
+	private Predicate<VillageWork> worksBuildable = work -> true;
 	private BiConsumer<Player, String> workDonationHandler;
 	private Standings standings;
 	private VillageRegistry registry;
@@ -135,6 +136,11 @@ public class ConversationManager {
 
 	public void setWorksStore(final VillageWorksStore worksStore) {
 		this.worksStore = worksStore;
+	}
+
+	/** Tells which tiers can be built, and so may be asked materials for. */
+	public void setWorksBuildable(final Predicate<VillageWork> buildable) {
+		this.worksBuildable = buildable;
 	}
 
 	/** Called with the player and the village row id when they donate. */
@@ -404,7 +410,7 @@ public class ConversationManager {
 		}
 		final VillageWork work =
 			VillageWork.byTier(worksStore.tierOf(state.getVillageRowId()));
-		return work != null;
+		return work != null && worksBuildable.test(work);
 	}
 
 	private boolean tradesWith(final Player player, final String villageRowId) {
