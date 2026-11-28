@@ -47,8 +47,6 @@ public final class Starfall {
 	public static final int SMOKE_TICKS = 2400;
 	public static final int SELL_XP = 400;
 	public static final double SELL_RELIC_CHANCE = 0.25;
-	public static final String[] SELL_SKILLS =
-		{"MINING", "WOODCUTTING", "EXCAVATION", "FISHING"};
 
 	private static final long NIGHT_START = 13_000L;
 	private static final long NIGHT_END = 23_000L;

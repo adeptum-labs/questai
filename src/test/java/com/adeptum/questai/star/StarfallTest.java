@@ -139,6 +139,5 @@ class StarfallTest {
 	@Test
 	void sellRewardConstantsHold() {
 		assertEquals(400, Starfall.SELL_XP);
-		assertEquals(4, Starfall.SELL_SKILLS.length);
 	}
 }

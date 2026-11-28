@@ -24,6 +24,7 @@ import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.utility.AiChat;
 import com.adeptum.questai.utility.EnumUtil;
+import com.adeptum.questai.utility.SkillXp;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import org.bukkit.Bukkit;
@@ -49,7 +50,6 @@ public class QuestGenerationService {
 
 	private static final String[] MOBS = {"ZOMBIE", "SKELETON", "SPIDER", "CREEPER"};
 	private static final String[] ITEMS = {"IRON_INGOT", "WHEAT", "CARROT", "BONE"};
-	private static final String[] SKILLS = {"MINING", "WOODCUTTING", "EXCAVATION", "FISHING"};
 
 	/** Types that can be generated without knowing a delivery recipient. */
 	private static final QuestObjective.Type[] CONTEXT_FREE_TYPES = {
@@ -140,7 +140,8 @@ public class QuestGenerationService {
 	public Quest buildQuest(final QuestObjective objective, final UUID npcUuid,
 		final World world) {
 
-		final String rewardSkill = EnumUtil.random(SKILLS);
+		final String rewardSkill =
+			SkillXp.randomRewardSkill(ThreadLocalRandom.current());
 		final int rewardXP = ThreadLocalRandom.current().nextInt(50, 201);
 
 		final Quest quest = new Quest();

@@ -1,7 +1,7 @@
 package com.adeptum.questai.fortify;
 
 import com.adeptum.questai.mob.MobDrops;
-import com.adeptum.questai.star.Starfall;
+import com.adeptum.questai.utility.SkillXp;
 import java.util.Random;
 
 /**
@@ -10,7 +10,7 @@ import java.util.Random;
  * <p>The skill is drawn at award time rather than baked in when the project
  * starts, matching how selling a star fragment works. Deliberately no relic
  * roll: relics stay tied to quests, chains and stars. The skill pool is the
- * same array a star fragment sale draws from, by reference.
+ * one quests and star fragment sales draw from.
  */
 public final class WorkRewards {
 
@@ -19,7 +19,7 @@ public final class WorkRewards {
 
 	/** Which mcMMO skill this award lands in. */
 	public static String pickSkill(final Random rng) {
-		return Starfall.SELL_SKILLS[rng.nextInt(Starfall.SELL_SKILLS.length)];
+		return SkillXp.randomRewardSkill(rng);
 	}
 
 	public static int xpFor(final VillageWork work) {

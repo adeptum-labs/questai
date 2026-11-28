@@ -2,6 +2,7 @@ package com.adeptum.questai.fortify;
 
 import com.adeptum.questai.SubPlugin;
 import com.adeptum.questai.mob.MobForge;
+import com.adeptum.questai.utility.SkillXp;
 import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageCrowd;
 import com.adeptum.questai.village.VillageRegistry;
@@ -1317,9 +1318,9 @@ public class VillageFortification implements SubPlugin {
 	}
 
 	private void reward(final Player player, final VillageWork work) {
-		com.gmail.nossr50.api.ExperienceAPI.addXP(player,
+		SkillXp.award(player,
 			WorkRewards.pickSkill(ThreadLocalRandom.current()),
-			WorkRewards.xpFor(work), "COMMAND");
+			WorkRewards.xpFor(work));
 		player.sendMessage("§6The village raises " + work.getDisplayName()
 			+ ", and remembers who paid for it.");
 

@@ -49,6 +49,7 @@ import com.adeptum.questai.star.StarFragment;
 import com.adeptum.questai.star.Starfall;
 import com.adeptum.questai.utility.AiChat;
 import com.adeptum.questai.utility.EnumUtil;
+import com.adeptum.questai.utility.SkillXp;
 import com.adeptum.questai.villager.AmbientGreetingTask;
 import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.MemorySummarizer;
@@ -56,7 +57,6 @@ import com.adeptum.questai.villager.Relationship;
 import com.adeptum.questai.villager.VillagerPersona;
 import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import com.gmail.nossr50.api.ExperienceAPI;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import java.util.List;
 import java.util.UUID;
@@ -463,8 +463,9 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 		hand.setAmount(hand.getAmount() - 1);
 
-		final String skill = EnumUtil.random(Starfall.SELL_SKILLS);
-		ExperienceAPI.addXP(player, skill, Starfall.SELL_XP, "COMMAND");
+		final String skill =
+			SkillXp.randomRewardSkill(ThreadLocalRandom.current());
+		SkillXp.award(player, skill, Starfall.SELL_XP);
 		player.sendMessage("§b" + profileStore.getName(villager.getUniqueId())
 			+ " turns the fragment over in wonder — §a" + Starfall.SELL_XP
 			+ " MCMMO XP in " + skill + "!");
@@ -716,7 +717,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			xp = WorkRewards.bellBoost(xp);
 		}
 		xp = Reputation.rewardScale(xp, standingBefore);
-		ExperienceAPI.addXP(player, skill, xp, "COMMAND");
+		SkillXp.award(player, skill, xp);
 		player.sendMessage("§aYou earned " + xp + " MCMMO XP in " + skill + "!"
 			+ (quill ? " §6(Elder's Quill +25%)" : "")
 			+ (festival ? " §6(Festival +50%)" : ""));
