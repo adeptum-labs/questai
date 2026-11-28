@@ -38,6 +38,7 @@ import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.utility.AiChat;
 import com.adeptum.questai.utility.ChatClient;
+import com.adeptum.questai.utility.Cooldowns;
 import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageRegistry;
 import com.adeptum.questai.villager.ChainState;
@@ -46,7 +47,6 @@ import com.adeptum.questai.villager.Relationship;
 import com.adeptum.questai.villager.MemorySummarizer;
 import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -89,11 +89,8 @@ public class ConversationManager {
 	private final VillagerProfileStore profileStore;
 	private final LongSupplier clock;
 	private final Map<UUID, ConversationState> conversations = new ConcurrentHashMap<>();
-	/**
-	 * When each player may next be answered by the model; waits that are
-	 * over go as the next one starts. Server thread.
-	 */
-	private final Map<UUID, Long> quietUntil = new HashMap<>();
+	/** When each player may next be answered by the model. Server thread. */
+	private final Cooldowns<UUID> quiet = new Cooldowns<>();
 
 	private QuestManager questManager;
 	private QuestGenerationService questService;
@@ -676,8 +673,7 @@ public class ConversationManager {
 
 	/** Whether the player's last reply is still coming or only just came. */
 	private boolean coolingDown(final Player player) {
-		return clock.getAsLong()
-			< quietUntil.getOrDefault(player.getUniqueId(), Long.MIN_VALUE);
+		return !quiet.isReady(player.getUniqueId(), clock.getAsLong());
 	}
 
 	/**
@@ -702,14 +698,13 @@ public class ConversationManager {
 	}
 
 	private void waitForReply(final Player player) {
-		final long now = clock.getAsLong();
-		quietUntil.values().removeIf(until -> until <= now);
-		quietUntil.put(player.getUniqueId(), now + REPLY_WAIT_LIMIT_MILLIS);
+		quiet.start(player.getUniqueId(), clock.getAsLong(),
+			REPLY_WAIT_LIMIT_MILLIS);
 	}
 
 	private void coolDown(final Player player) {
-		quietUntil.put(player.getUniqueId(),
-			clock.getAsLong() + REPLY_COOLDOWN_MILLIS);
+		quiet.start(player.getUniqueId(), clock.getAsLong(),
+			REPLY_COOLDOWN_MILLIS);
 	}
 
 	private static void show(final Player player, final ConversationState state,
