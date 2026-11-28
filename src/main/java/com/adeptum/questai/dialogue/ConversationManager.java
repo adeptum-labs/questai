@@ -47,12 +47,14 @@ import com.adeptum.questai.villager.Relationship;
 import com.adeptum.questai.villager.MemorySummarizer;
 import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
@@ -67,10 +69,21 @@ import org.bukkit.plugin.java.JavaPlugin;
  */
 public class ConversationManager {
 
+	/**
+	 * How long after a reply a player has to wait for the next one from the
+	 * model, every reply being a paid request: shorter than anyone takes to
+	 * read a line, so only clicking through without reading meets it.
+	 */
+	/* default */ static final long REPLY_COOLDOWN_MILLIS = 2_000L;
+	private static final String PLAIN_GREETING = "Hello there, traveler.";
+
 	private final JavaPlugin plugin;
 	private final ChatClient chatClient;
 	private final VillagerProfileStore profileStore;
+	private final LongSupplier clock;
 	private final Map<UUID, ConversationState> conversations = new ConcurrentHashMap<>();
+	/** When each player may next be answered by the model; server thread. */
+	private final Map<UUID, Long> quietUntil = new HashMap<>();
 
 	private QuestManager questManager;
 	private QuestGenerationService questService;
@@ -88,9 +101,17 @@ public class ConversationManager {
 	public ConversationManager(final JavaPlugin plugin, final ChatClient chatClient,
 		final VillagerProfileStore profileStore) {
 
+		this(plugin, chatClient, profileStore, System::currentTimeMillis);
+	}
+
+	/* default */ ConversationManager(final JavaPlugin plugin,
+		final ChatClient chatClient, final VillagerProfileStore profileStore,
+		final LongSupplier clock) {
+
 		this.plugin = plugin;
 		this.chatClient = chatClient;
 		this.profileStore = profileStore;
+		this.clock = clock;
 	}
 
 	public void setQuestManager(final QuestManager questManager) {
@@ -181,10 +202,24 @@ public class ConversationManager {
 			profileStore.recordConversation(npcUuid, player.getUniqueId());
 		}
 
-		final String prompt = DialoguePrompts.greeting(npcName, profession, context);
-		speak(player, state, prompt, "Hello there, traveler.",
-			ConversationPhase.GREETING,
-			greeting -> DialogueGui.createGreeting(npcName, profession, greeting));
+		final Function<String, Inventory> screen =
+			greeting -> DialogueGui.createGreeting(npcName, profession, greeting);
+		if (coolingDown(player)) {
+			show(player, state, storedGreeting(npcUuid),
+				ConversationPhase.GREETING, screen);
+		} else {
+			speak(player, state,
+				DialoguePrompts.greeting(npcName, profession, context),
+				PLAIN_GREETING, ConversationPhase.GREETING, screen);
+		}
+	}
+
+	/** The greeting the villager was given with its name, if any. */
+	private String storedGreeting(final UUID npcUuid) {
+		final VillagerProfile profile =
+			profileStore == null ? null : profileStore.get(npcUuid);
+		return profile == null || profile.getGreeting() == null
+			? PLAIN_GREETING : profile.getGreeting();
 	}
 
 	public void handleClick(final Player player, final int slot) {
@@ -604,28 +639,50 @@ public class ConversationManager {
 		final String fallback = canOfferHelp
 			? "Things have been difficult lately... I could really use some help."
 			: "Nice weather today, isn't it?";
-		speak(player, state, prompt, fallback, ConversationPhase.CHAT_RESPONSE,
-			chat -> DialogueGui.createChatResponse(npcName, chat, canOfferHelp));
+		final Function<String, Inventory> screen =
+			chat -> DialogueGui.createChatResponse(npcName, chat, canOfferHelp);
+		if (coolingDown(player)) {
+			show(player, state, fallback, ConversationPhase.CHAT_RESPONSE, screen);
+		} else {
+			speak(player, state, prompt, fallback,
+				ConversationPhase.CHAT_RESPONSE, screen);
+		}
+	}
+
+	/** Whether the player's last reply is still coming or only just came. */
+	private boolean coolingDown(final Player player) {
+		return clock.getAsLong()
+			< quietUntil.getOrDefault(player.getUniqueId(), Long.MIN_VALUE);
 	}
 
 	/**
 	 * Asks the model for the villager's next line and shows it on the
 	 * phase's screen once it is back. The reply is dropped when the player
 	 * has meanwhile closed this dialogue, started another or left, so a
-	 * dead dialogue never reopens over whatever they turned to.
+	 * dead dialogue never reopens over whatever they turned to. Until the
+	 * reply is in, and for the cooldown after, the player is cooling down.
 	 */
 	private void speak(final Player player, final ConversationState state,
 		final String prompt, final String fallback, final ConversationPhase phase,
 		final Function<String, Inventory> screen) {
 
+		final UUID playerId = player.getUniqueId();
+		quietUntil.put(playerId, Long.MAX_VALUE);
 		AiChat.askAsync(plugin, chatClient, prompt, fallback, reply -> {
-			if (!isLive(player, state)) {
-				return;
+			quietUntil.put(playerId, clock.getAsLong() + REPLY_COOLDOWN_MILLIS);
+			if (isLive(player, state)) {
+				show(player, state, reply, phase, screen);
 			}
-			state.setPhase(phase);
-			state.setLastAiResponse(reply);
-			player.openInventory(screen.apply(reply));
 		});
+	}
+
+	private static void show(final Player player, final ConversationState state,
+		final String line, final ConversationPhase phase,
+		final Function<String, Inventory> screen) {
+
+		state.setPhase(phase);
+		state.setLastAiResponse(line);
+		player.openInventory(screen.apply(line));
 	}
 
 	private boolean isLive(final Player player, final ConversationState state) {

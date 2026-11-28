@@ -21,7 +21,7 @@
 package com.adeptum.questai.dialogue;
 
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
 import org.junit.jupiter.api.AfterEach;
@@ -37,15 +37,16 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * A villager's reply comes back from the model a while after it was asked
  * for, by when the player may have walked away or started talking to
- * someone else.
+ * someone else, and every one of them is a paid request.
  */
 class ConversationManagerReplyTest {
 
 	private ServerMock server;
 	private PluginMock plugin;
 	private PlayerMock player;
-	/** Holds Edric's replies back until counted down. */
-	private final CountDownLatch edricMayAnswer = new CountDownLatch(1);
+	private final AtomicInteger asked = new AtomicInteger();
+	/** What the conversations take for the time, in milliseconds. */
+	private long now = 1_000_000L;
 
 	@BeforeEach
 	void setUp() {
@@ -56,26 +57,14 @@ class ConversationManagerReplyTest {
 
 	@AfterEach
 	void tearDown() {
-		edricMayAnswer.countDown();
 		MockBukkit.unmock();
 	}
 
 	private ConversationManager manager() {
 		return new ConversationManager(plugin, prompt -> {
-			if (prompt.contains("Edric")) {
-				awaitQuietly(edricMayAnswer);
-				return "Edric speaks";
-			}
+			asked.incrementAndGet();
 			return "Aldric speaks";
-		}, null);
-	}
-
-	private static void awaitQuietly(final CountDownLatch latch) {
-		try {
-			latch.await();
-		} catch (final InterruptedException e) {
-			Thread.currentThread().interrupt();
-		}
+		}, null, () -> now);
 	}
 
 	private static void talk(final ConversationManager manager,
@@ -85,18 +74,34 @@ class ConversationManagerReplyTest {
 			false, false, null);
 	}
 
-	private void letRepliesLand() {
+	/**
+	 * Lets the model be asked until it has been {@code asks} times in all,
+	 * and its replies come back. The mock scheduler may report its pool
+	 * idle before a task it was handed has started, so the count, not the
+	 * scheduler, tells when a call is under way.
+	 */
+	private void letRepliesLand(final int asks) throws InterruptedException {
+		final long giveUpAt = System.currentTimeMillis() + 5_000L;
+		while (asked.get() < asks && System.currentTimeMillis() < giveUpAt) {
+			server.getScheduler().performOneTick();
+			Thread.sleep(1);
+		}
+		// Long enough for a call nobody expected to show up in the count
+		server.getScheduler().performOneTick();
+		Thread.sleep(20);
 		server.getScheduler().waitAsyncTasksFinished();
 		server.getScheduler().performOneTick();
 	}
 
 	@Test
-	void aReplyToAConversationClosedMeanwhileOpensNothing() {
+	void aReplyToAConversationClosedMeanwhileOpensNothing()
+		throws InterruptedException {
+
 		final ConversationManager manager = manager();
 		talk(manager, player, "Aldric Vale");
 		manager.endConversation(player);
 
-		letRepliesLand();
+		letRepliesLand(1);
 
 		assertEquals(InventoryType.CRAFTING, player.getOpenInventory().getType(),
 			"only the player's own inventory is open");
@@ -104,21 +109,87 @@ class ConversationManagerReplyTest {
 	}
 
 	@Test
-	void aReplyToAnOlderConversationLeavesTheNewerOneAlone() {
+	void aReplyToAnOlderConversationLeavesTheNewerOneAlone()
+		throws InterruptedException {
+
 		final ConversationManager manager = manager();
 		talk(manager, player, "Aldric Vale");
-		server.getScheduler().waitAsyncTasksFinished();
 		talk(manager, player, "Edric Stone");
 		final ConversationState edric = manager.getState(player);
-		final Inventory thinking = player.getOpenInventory().getTopInventory();
+		final Inventory greeting = player.getOpenInventory().getTopInventory();
 
-		server.getScheduler().performOneTick();
+		letRepliesLand(1);
 
-		assertTrue(thinking == player.getOpenInventory().getTopInventory(),
+		assertTrue(greeting == player.getOpenInventory().getTopInventory(),
 			"Edric's window must stay open");
-		assertSame(ConversationPhase.THINKING, edric.getPhase());
-		edricMayAnswer.countDown();
-		letRepliesLand();
-		assertEquals("Edric speaks", edric.getLastAiResponse());
+		assertSame(edric, manager.getState(player));
+		assertEquals("Hello there, traveler.", edric.getLastAiResponse());
+	}
+
+	@Test
+	void aGreetingRightAfterAReplyIsAnsweredWithoutTheModel()
+		throws InterruptedException {
+
+		final ConversationManager manager = manager();
+		talk(manager, player, "Aldric Vale");
+		letRepliesLand(1);
+
+		talk(manager, player, "Aldric Vale");
+		letRepliesLand(1);
+
+		assertEquals(1, asked.get());
+		final ConversationState state = manager.getState(player);
+		assertSame(ConversationPhase.GREETING, state.getPhase());
+		assertEquals("Hello there, traveler.", state.getLastAiResponse());
+		assertTrue(DialogueGui.isDialogueInventory(player.getOpenInventory()));
+	}
+
+	@Test
+	void aGreetingWhileAReplyIsStillComingIsAnsweredWithoutTheModel()
+		throws InterruptedException {
+
+		final ConversationManager manager = manager();
+		talk(manager, player, "Aldric Vale");
+		talk(manager, player, "Aldric Vale");
+		letRepliesLand(1);
+
+		assertEquals(1, asked.get());
+		assertEquals("Hello there, traveler.",
+			manager.getState(player).getLastAiResponse());
+	}
+
+	@Test
+	void theModelIsAskedAgainOnceTheCooldownIsOver()
+		throws InterruptedException {
+
+		final ConversationManager manager = manager();
+		talk(manager, player, "Aldric Vale");
+		letRepliesLand(1);
+		now += ConversationManager.REPLY_COOLDOWN_MILLIS;
+
+		talk(manager, player, "Aldric Vale");
+		letRepliesLand(2);
+
+		assertEquals(2, asked.get());
+		assertEquals("Aldric speaks",
+			manager.getState(player).getLastAiResponse());
+	}
+
+	@Test
+	void chatRightAfterAReplyGetsALineWithoutTheModel()
+		throws InterruptedException {
+
+		final ConversationManager manager = manager();
+		talk(manager, player, "Aldric Vale");
+		letRepliesLand(1);
+		manager.handleClick(player, DialogueGui.CENTER_SLOT);
+
+		manager.handleClick(player, DialogueGui.OPTION_1_SLOT);
+		letRepliesLand(1);
+
+		assertEquals(1, asked.get());
+		final ConversationState state = manager.getState(player);
+		assertSame(ConversationPhase.CHAT_RESPONSE, state.getPhase());
+		assertEquals("Nice weather today, isn't it?", state.getLastAiResponse());
 	}
 }
