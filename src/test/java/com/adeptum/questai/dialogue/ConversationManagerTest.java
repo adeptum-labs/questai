@@ -47,7 +47,8 @@ class ConversationManagerTest {
 	void setUp() {
 		mocks = MockitoAnnotations.openMocks(this);
 		when(player.getUniqueId()).thenReturn(UUID.randomUUID());
-		conversationManager = new ConversationManager(null, null, null);
+		conversationManager = new ConversationManager(null, null,
+			mock(com.adeptum.questai.villager.VillagerProfileStore.class));
 	}
 
 	@AfterEach

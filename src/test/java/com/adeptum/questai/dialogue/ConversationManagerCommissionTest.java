@@ -7,6 +7,7 @@ import com.adeptum.questai.craft.CommissionStore;
 import com.adeptum.questai.fortify.VillageWorksStore;
 import com.adeptum.questai.fortify.WorkState;
 import com.adeptum.questai.reputation.Standings;
+import com.adeptum.questai.villager.VillagerProfileStore;
 import java.lang.reflect.Method;
 import java.util.UUID;
 import org.mockbukkit.mockbukkit.MockBukkit;
@@ -42,7 +43,8 @@ class ConversationManagerCommissionTest {
 		store = mock(CommissionStore.class);
 		worksStore = mock(VillageWorksStore.class);
 		standings = mock(Standings.class);
-		manager = new ConversationManager(null, null, null);
+		manager = new ConversationManager(null, null,
+			mock(VillagerProfileStore.class));
 		manager.setCommissionDesk(
 			new CommissionDesk(store, worksStore, standings));
 		manager.setCommissionOrderHandler((p, row, smith, piece) -> { });
@@ -148,7 +150,8 @@ class ConversationManagerCommissionTest {
 	void anUnwiredDeskDrawsNothingAtAll() {
 		village(4, 100);
 		final ConversationManager bare =
-			new ConversationManager(null, null, null);
+			new ConversationManager(null, null,
+				mock(VillagerProfileStore.class));
 		manager = bare;
 
 		assertNull(call("commissionOffer", server.addPlayer(), stateFor(SMITH)));

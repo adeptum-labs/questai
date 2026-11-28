@@ -74,10 +74,11 @@ class ConversationManagerReplyTest {
 			}
 			return "Aldric speaks";
 		};
+		final VillagerProfileStore profiles = new VillagerProfileStore(plugin);
 		final ConversationManager manager =
-			new ConversationManager(plugin, model, null, () -> now);
-		manager.setQuestService(new QuestGenerationService(plugin, model,
-			new VillagerProfileStore(plugin)));
+			new ConversationManager(plugin, model, profiles, () -> now);
+		manager.setQuestService(
+			new QuestGenerationService(plugin, model, profiles));
 		return manager;
 	}
 

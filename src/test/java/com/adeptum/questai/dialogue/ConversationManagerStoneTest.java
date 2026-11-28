@@ -27,6 +27,7 @@ import com.adeptum.questai.teleport.TeleportStoneStore;
 import com.adeptum.questai.teleport.VillageTeleportStone;
 import com.adeptum.questai.teleport.VillageTeleportStones;
 import com.adeptum.questai.village.VillageRegistry;
+import com.adeptum.questai.villager.VillagerProfileStore;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.logging.Logger;
@@ -80,7 +81,8 @@ class ConversationManagerStoneTest {
 		final VillageTeleportStones stones =
 			new VillageTeleportStones(plugin, registry, stoneStore);
 
-		manager = new ConversationManager(null, null, null);
+		manager = new ConversationManager(null, null,
+			mock(VillagerProfileStore.class));
 		manager.setWorksStore(worksStore);
 		manager.setRegistry(mock(VillageRegistry.class));
 		manager.setStoneClaimHandler((player, rowId) -> { });

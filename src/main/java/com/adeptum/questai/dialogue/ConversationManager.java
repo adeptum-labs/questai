@@ -205,9 +205,7 @@ public class ConversationManager {
 			Sound.ENTITY_VILLAGER_AMBIENT, 1.0f, 1.0f);
 
 		final String context = contextFor(npcUuid, player, villageRowId);
-		if (profileStore != null) {
-			profileStore.recordConversation(npcUuid, player.getUniqueId());
-		}
+		profileStore.recordConversation(npcUuid, player.getUniqueId());
 
 		final Function<String, Inventory> screen =
 			greeting -> DialogueGui.createGreeting(npcName, profession, greeting);
@@ -223,8 +221,7 @@ public class ConversationManager {
 
 	/** The greeting the villager was given with its name, if any. */
 	private String storedGreeting(final UUID npcUuid) {
-		final VillagerProfile profile =
-			profileStore == null ? null : profileStore.get(npcUuid);
+		final VillagerProfile profile = profileStore.get(npcUuid);
 		return profile == null || profile.getGreeting() == null
 			? PLAIN_GREETING : profile.getGreeting();
 	}
@@ -373,7 +370,7 @@ public class ConversationManager {
 			questManager.forgetQuestGiven(state.getNpcUuid());
 			recordQuestEvent(state.getNpcUuid(), player,
 				MemoryEvent.Type.QUEST_REJECTED, quest);
-			if (quest.getChainStep() > 0 && profileStore != null) {
+			if (quest.getChainStep() > 0) {
 				profileStore.clearChain(state.getNpcUuid(), player.getUniqueId());
 			}
 			player.sendMessage("\u00a7cYou have rejected the quest: "
@@ -605,8 +602,8 @@ public class ConversationManager {
 
 		final Quest quest = questService.generateQuest(
 			state.getNpcUuid(), player.getWorld(), player.getLocation());
-		final ChainState chain = profileStore == null ? null
-			: profileStore.chainState(state.getNpcUuid(), player.getUniqueId());
+		final ChainState chain =
+			profileStore.chainState(state.getNpcUuid(), player.getUniqueId());
 		applyChain(quest, chain);
 		final String context = chainContext(chain, deliveryContext(quest,
 			contextFor(state.getNpcUuid(), player, state.getVillageRowId())));
@@ -751,8 +748,7 @@ public class ConversationManager {
 	 * talks about who the package is for, without any extra model call.
 	 */
 	private String deliveryContext(final Quest quest, final String context) {
-		if (quest.getObjective().getType() != QuestObjective.Type.DELIVERY
-			|| profileStore == null) {
+		if (quest.getObjective().getType() != QuestObjective.Type.DELIVERY) {
 			return context;
 		}
 		final VillagerProfile recipient = profileStore.get(quest.getRecipientUuid());
@@ -770,9 +766,6 @@ public class ConversationManager {
 	private String contextFor(final UUID npcUuid, final Player player,
 		final String villageRowId) {
 
-		if (profileStore == null) {
-			return "";
-		}
 		final VillagerProfile profile = profileStore.get(npcUuid);
 		if (profile == null) {
 			return "";
@@ -786,10 +779,8 @@ public class ConversationManager {
 	private void recordQuestEvent(final UUID npcUuid, final Player player,
 		final MemoryEvent.Type type, final Quest quest) {
 
-		if (profileStore != null) {
-			profileStore.recordEvent(npcUuid, player.getUniqueId(),
-				type, quest.getTitle());
-		}
+		profileStore.recordEvent(npcUuid, player.getUniqueId(),
+			type, quest.getTitle());
 	}
 
 	private void openVillagerTrade(final Player player, final UUID npcUuid) {
