@@ -126,6 +126,7 @@ public class RandomQuestPlugin implements SubPlugin {
 	 * and each chunk load would otherwise ask for every villager in it.
 	 */
 	/* default */ static final int NAMING_RETRY_TICKS = 20 * 60 * 10;
+	private static final String UNNAMED_VILLAGER = "Villager";
 	private static final Set<EntityRemoveEvent.Cause> VILLAGER_GONE = EnumSet.of(
 		EntityRemoveEvent.Cause.DEATH, EntityRemoveEvent.Cause.DESPAWN,
 		EntityRemoveEvent.Cause.OUT_OF_WORLD,
@@ -231,7 +232,18 @@ public class RandomQuestPlugin implements SubPlugin {
 	 */
 	private void gossipRound() {
 		sightLoadedVillagers();
+		nameLoadedUnnamedVillagers();
 		profileStore.spreadGossip();
+	}
+
+	/** Asks again for a villager the model could not name and still loaded. */
+	private void nameLoadedUnnamedVillagers() {
+		for (World world : Bukkit.getWorlds()) {
+			world.getEntitiesByClass(Villager.class).stream()
+				.filter(villager -> QuestTags.questIdOf(villager) == null
+					&& !profileStore.hasProfile(villager.getUniqueId()))
+				.forEach(this::generateUniqueNameForVillager);
+		}
 	}
 
 	public QuestManager getQuestManager() {
@@ -392,27 +404,25 @@ public class RandomQuestPlugin implements SubPlugin {
 	 * Answers a click on a quest's hidden villager or a named one. A
 	 * sleeping villager, or one trading with someone else, is clicked with
 	 * both hands: only the main hand's click is answered, but the off hand's
-	 * is cancelled too, or the server would trade or interact on it.
+	 * is cancelled too, or the server would trade or interact on it. One
+	 * the model has not named yet talks under a stand-in name meanwhile, so
+	 * its trades still go through the dialogue and the standing it asks.
 	 */
 	@EventHandler
 	public void onVillagerClick(PlayerInteractEntityEvent event) {
 		if (!(event.getRightClicked() instanceof Villager villager)) {
 			return;
 		}
-		final UUID questId = QuestTags.questIdOf(villager);
-		final String uniqueName = questId != null ? null
-			: profileStore.getName(villager.getUniqueId());
-		if (questId == null && uniqueName == null) {
-			return;
-		}
 		event.setCancelled(true);
 		if (event.getHand() != EquipmentSlot.HAND) {
 			return;
 		}
+		final UUID questId = QuestTags.questIdOf(villager);
 		if (questId != null) {
 			findHiddenVillager(event.getPlayer(), villager, questId);
 			return;
 		}
+		final String uniqueName = nameOrStandIn(villager);
 
 		sight(villager);
 		final Player player = event.getPlayer();
@@ -429,6 +439,15 @@ public class RandomQuestPlugin implements SubPlugin {
 		conversationManager.startConversation(player, villager.getUniqueId(),
 			uniqueName, profession.name(), isQuestAvailable(villager, player),
 			tradeable, villageRowId(villager));
+	}
+
+	private String nameOrStandIn(final Villager villager) {
+		final String name = profileStore.getName(villager.getUniqueId());
+		if (name != null) {
+			return name;
+		}
+		generateUniqueNameForVillager(villager);
+		return UNNAMED_VILLAGER;
 	}
 
 	/** Only the player who set out to find the villager finds it. */

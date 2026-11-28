@@ -261,13 +261,16 @@ class WorldQuestTest {
 		assertTrue(hidden.isValid());
 	}
 
+	/** Its trades, too, go through the dialogue and the standing it asks. */
 	@Test
-	void theOffHandOfAClickOnAVillagerThePluginDoesNotKnowIsLeftAlone() {
+	void theOffHandOfAClickOnAVillagerNotYetNamedTradesNothing() {
 		final Player player = server.addPlayer();
 		final Villager stranger = world.spawn(new Location(world, 0, 64, 0),
 			Villager.class);
 
-		assertFalse(offHandClick(player, stranger).isCancelled());
+		assertTrue(offHandClick(player, stranger).isCancelled());
+		verify(conversations, never()).startConversation(any(), any(), any(),
+			any(), anyBoolean(), anyBoolean(), any());
 	}
 
 	private Quest collecting(final Player player, final Material material,

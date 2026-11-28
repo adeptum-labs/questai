@@ -52,11 +52,14 @@ import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.entity.VillagerCareerChangeEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.entity.VillagerMock;
 import org.mockbukkit.mockbukkit.entity.ZombieVillagerMock;
 import org.mockbukkit.mockbukkit.plugin.PluginMock;
@@ -79,6 +82,7 @@ class VillagerLifecycleTest {
 	private WorldMock world;
 	private VillagerProfileStore profiles;
 	private RandomQuestPlugin quests;
+	private ConversationManager conversations;
 	/** The model as naming sees it; a test may swap it for its own. */
 	private ChatClient model = prompt -> "Edric Stone\ngruff, kind\nBack again?";
 	private final AtomicInteger asked = new AtomicInteger();
@@ -94,8 +98,8 @@ class VillagerLifecycleTest {
 	/** Loads the profiles and hooks the quest side up, as on enable. */
 	private void start() {
 		profiles = new VillagerProfileStore(plugin);
-		quests = new RandomQuestPlugin(plugin,
-			mock(ConversationManager.class),
+		conversations = mock(ConversationManager.class);
+		quests = new RandomQuestPlugin(plugin, conversations,
 			prompt -> {
 				asked.incrementAndGet();
 				return model.ask(prompt);
@@ -207,6 +211,53 @@ class VillagerLifecycleTest {
 
 		assertEquals(2, asked.get());
 		assertEquals("§aEdric Stone", villager.getCustomName());
+	}
+
+	/** Leaves a villager unnamed, as an outage would. */
+	private Villager unnamedVillager() {
+		model = prompt -> {
+			throw new IllegalStateException("timed out");
+		};
+		plugin.getLogger().setUseParentHandlers(false);
+		final Villager villager = world.spawn(at(0, 0), Villager.class);
+		settle();
+		model = prompt -> "Edric Stone";
+		return villager;
+	}
+
+	@Test
+	void aVillagerThatStaysLoadedUnnamedIsAskedAgainOnTheGossipRound() {
+		final Villager villager = unnamedVillager();
+		quests.onEnable();
+
+		server.getScheduler().performTicks(12_000L);
+		tickUntil(() -> profiles.hasProfile(villager.getUniqueId()));
+
+		assertEquals(2, asked.get());
+		assertEquals("§aEdric Stone", villager.getCustomName());
+		quests.onDisable();
+	}
+
+	/** Else the click would trade past the dialogue and its standing. */
+	@Test
+	void aClickOnAnUnnamedVillagerOpensTheDialogueAndAsksItsNameAgain() {
+		quests.onEnable();
+		final Villager villager = unnamedVillager();
+		server.getScheduler().performTicks(RandomQuestPlugin.NAMING_RETRY_TICKS);
+		assertEquals(1, asked.get(), "the gossip round came too early to ask");
+		final PlayerMock player = server.addPlayer();
+		final PlayerInteractEntityEvent click = new PlayerInteractEntityEvent(
+			player, villager, EquipmentSlot.HAND);
+
+		server.getPluginManager().callEvent(click);
+		tickUntil(() -> profiles.hasProfile(villager.getUniqueId()));
+
+		assertTrue(click.isCancelled());
+		verify(conversations).startConversation(eq(player),
+			eq(villager.getUniqueId()), anyString(), anyString(), anyBoolean(),
+			anyBoolean(), any());
+		assertEquals(2, asked.get());
+		quests.onDisable();
 	}
 
 	@Test
