@@ -259,23 +259,32 @@ public final class YamlFile {
 	 */
 	private void write(final Snapshot snapshot) {
 		synchronized (writeLock) {
+			if (snapshot.generation() > written) {
+				save(snapshot);
+			}
 			if (snapshot.generation() <= written) {
-				return;
+				// On disk, or overtaken by a newer save: the shutdown flush
+				// no longer needs this copy of the whole file
+				handedOff.compareAndSet(snapshot, null);
 			}
-			final Path target = file.toPath();
-			final Path temp = target.resolveSibling(target.getFileName() + ".tmp");
-			try {
-				Files.createDirectories(target.getParent());
-				writeFully(temp, snapshot.text());
-				moveOver(temp, target);
-				written = snapshot.generation();
-			} catch (final IOException e) {
-				plugin.getLogger().log(Level.SEVERE,
-					"Could not save " + file.getName(), e);
-				// Retried a delay later, or by the shutdown flush once stopping
-				markDirty();
-				deleteQuietly(temp);
-			}
+		}
+	}
+
+	/** Guarded by {@link #writeLock}. */
+	private void save(final Snapshot snapshot) {
+		final Path target = file.toPath();
+		final Path temp = target.resolveSibling(target.getFileName() + ".tmp");
+		try {
+			Files.createDirectories(target.getParent());
+			writeFully(temp, snapshot.text());
+			moveOver(temp, target);
+			written = snapshot.generation();
+		} catch (final IOException e) {
+			plugin.getLogger().log(Level.SEVERE,
+				"Could not save " + file.getName(), e);
+			// Retried a delay later, or by the shutdown flush once stopping
+			markDirty();
+			deleteQuietly(temp);
 		}
 	}
 
