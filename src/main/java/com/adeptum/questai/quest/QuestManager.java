@@ -343,7 +343,8 @@ public class QuestManager {
 
 		final double timerPercent =
 			Math.max(remaining / (double) QuestProgress.DURATION_MILLIS, 0);
-		final String timerTitle = "Time Remaining: " + formatTime(remaining);
+		final String timerTitle = "Time Remaining: "
+			+ QuestProgress.formatDuration(remaining, true);
 
 		final Quest quest = progress.getQuest();
 		final double objectivePercent;
@@ -381,14 +382,6 @@ public class QuestManager {
 
 	private static double clamp(final double value) {
 		return Math.min(Math.max(value, 0.0), 1.0);
-	}
-
-	private String formatTime(final long millis) {
-		final long seconds = millis / 1000;
-		final long hours = seconds / 3600;
-		final long minutes = seconds % 3600 / 60;
-		final long secs = seconds % 60;
-		return String.format("%02dh %02dm %02ds", hours, minutes, secs);
 	}
 
 	public void removeBossBars(final Player player, final QuestProgress progress) {

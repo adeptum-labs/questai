@@ -50,6 +50,15 @@ public class QuestProgress {
 		this.startTime = System.currentTimeMillis();
 	}
 
+	/** A span as hours and minutes, and its seconds when they count: 01h 05m 09s. */
+	public static String formatDuration(final long millis, final boolean withSeconds) {
+		final long seconds = millis / 1000;
+		final String hoursMinutes =
+			"%02dh %02dm".formatted(seconds / 3600, seconds % 3600 / 60);
+		return withSeconds ? hoursMinutes + " %02ds".formatted(seconds % 60)
+			: hoursMinutes;
+	}
+
 	/** Milliseconds until this quest expires, never negative. */
 	public long getRemainingMillis() {
 		return Math.max(DURATION_MILLIS - (System.currentTimeMillis() - startTime), 0);

@@ -89,4 +89,12 @@ class QuestProgressTest {
 
 		assertEquals(0, progress.getRemainingMillis());
 	}
+
+	@Test
+	void aDurationReadsAsHoursAndMinutesAndItsSecondsWhenAsked() {
+		final long millis = ((1 * 60 + 5) * 60 + 9) * 1000L + 999;
+
+		assertEquals("01h 05m 09s", QuestProgress.formatDuration(millis, true));
+		assertEquals("01h 05m", QuestProgress.formatDuration(millis, false));
+	}
 }

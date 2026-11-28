@@ -125,7 +125,8 @@ public final class QuestLogGui {
 				"\u00a77Reward: \u00a7a" + quest.getRewardAmount()
 					+ " MCMMO XP in " + quest.getRewardTarget(),
 				"",
-				"\u00a77" + formatTimeRemaining(progress)
+				"\u00a77Time remaining: "
+					+ QuestProgress.formatDuration(progress.getRemainingMillis(), false)
 			));
 	}
 
@@ -155,12 +156,5 @@ public final class QuestLogGui {
 		for (final int slot : BORDER_SLOTS) {
 			inv.setItem(slot, filler.clone());
 		}
-	}
-
-	private static String formatTimeRemaining(final QuestProgress progress) {
-		final long seconds = progress.getRemainingMillis() / 1000;
-		final long hours = seconds / 3600;
-		final long minutes = seconds % 3600 / 60;
-		return "Time remaining: %02dh %02dm".formatted(hours, minutes);
 	}
 }
