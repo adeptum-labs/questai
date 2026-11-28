@@ -2,6 +2,7 @@ package com.adeptum.questai.fortify;
 
 import com.adeptum.questai.SubPlugin;
 import com.adeptum.questai.mob.MobForge;
+import com.adeptum.questai.utility.Inventories;
 import com.adeptum.questai.utility.Nearby;
 import com.adeptum.questai.utility.SkillXp;
 import com.adeptum.questai.village.NamedVillage;
@@ -10,7 +11,6 @@ import com.adeptum.questai.village.VillageRegistry;
 import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.StoredLocation;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import com.adeptum.questai.utility.Inventories;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;

@@ -21,10 +21,10 @@
 package com.adeptum.questai.teleport;
 
 import com.adeptum.questai.SubPlugin;
+import com.adeptum.questai.utility.Inventories;
 import com.adeptum.questai.utility.SpawnGround;
 import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageRegistry;
-import com.adeptum.questai.utility.Inventories;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
