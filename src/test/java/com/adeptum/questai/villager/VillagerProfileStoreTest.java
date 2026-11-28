@@ -152,30 +152,6 @@ class VillagerProfileStoreTest {
 	}
 
 	@Test
-	void migratesLegacyNamesFromConfigOnce() throws Exception {
-		final UUID villagerId = UUID.randomUUID();
-		final YamlConfiguration cfg = new YamlConfiguration();
-		cfg.set("openai.api-key", "placeholder");
-		cfg.set("villagerUniqueNames." + villagerId, "Old Name");
-		cfg.save(new File(dataFolder, "config.yml"));
-
-		final VillagerProfileStore store = new VillagerProfileStore(plugin);
-		assertEquals("Old Name", store.getName(villagerId));
-		assertTrue(store.get(villagerId).getTraits().isEmpty());
-		assertNull(store.get(villagerId).getGreeting());
-		assertTrue(new File(dataFolder, "villager-profiles.yml").exists());
-
-		final YamlConfiguration updated = YamlConfiguration.loadConfiguration(
-			new File(dataFolder, "config.yml"));
-		assertNull(updated.getConfigurationSection("villagerUniqueNames"));
-		assertEquals("placeholder", updated.getString("openai.api-key"));
-
-		// Second construction sees no legacy section and keeps the profile
-		final VillagerProfileStore again = new VillagerProfileStore(plugin);
-		assertEquals("Old Name", again.getName(villagerId));
-	}
-
-	@Test
 	void malformedProfileEntriesAreSkippedAndKeptOnDisk() throws Exception {
 		final UUID validId = UUID.randomUUID();
 		final UUID namelessId = UUID.randomUUID();

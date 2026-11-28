@@ -23,8 +23,6 @@ package com.adeptum.questai.villager;
 import com.adeptum.questai.quest.QuestChains;
 import com.adeptum.questai.service.DeliveryRecipientPicker;
 import com.adeptum.questai.utility.YamlFile;
-import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -38,14 +36,12 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Level;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * Persists villager profiles (unique name, personality, per-player memory)
- * to villager-profiles.yml. Also migrates the legacy villagerUniqueNames
- * section from config.yml into name-only profiles on first load.
+ * to villager-profiles.yml.
  *
  * <p>Server thread only, except {@link #register}, which naming calls from
  * an async thread; the lock is there for it, not for the live state handed
@@ -65,7 +61,6 @@ public final class VillagerProfileStore {
 		this.plugin = plugin;
 		this.file = new YamlFile(plugin, "villager-profiles.yml", this::writeTo);
 		load();
-		migrateLegacyNames();
 	}
 
 	/** Writes any change still waiting for its save; for shutdown. */
@@ -560,52 +555,6 @@ public final class VillagerProfileStore {
 					"[VillagerProfileStore] Skipping malformed memory event", e);
 			}
 		}
-	}
-
-	private void migrateLegacyNames() {
-		final File configFile = new File(plugin.getDataFolder(), "config.yml");
-		if (!configFile.exists()) {
-			return;
-		}
-		final FileConfiguration cfg = YamlConfiguration.loadConfiguration(configFile);
-		final ConfigurationSection legacy =
-			cfg.getConfigurationSection("villagerUniqueNames");
-		if (legacy == null) {
-			return;
-		}
-
-		int migrated = 0;
-		for (final String key : legacy.getKeys(false)) {
-			migrated += migrateLegacyName(key, legacy.getString(key));
-		}
-
-		// On disk before the names leave config.yml, or a crash loses them
-		file.markDirty();
-		file.flush();
-		cfg.set("villagerUniqueNames", null);
-		try {
-			cfg.save(configFile);
-		} catch (final IOException e) {
-			plugin.getLogger().log(Level.SEVERE,
-				"[VillagerProfileStore] Could not update config.yml", e);
-		}
-		plugin.getLogger().info("[VillagerProfileStore] Migrated " + migrated
-			+ " legacy villager name(s).");
-	}
-
-	private int migrateLegacyName(final String key, final String name) {
-		try {
-			final UUID villagerId = UUID.fromString(key);
-			if (name != null && !profiles.containsKey(villagerId)) {
-				profiles.put(villagerId,
-					VillagerProfile.builder().name(name).build());
-				return 1;
-			}
-		} catch (IllegalArgumentException e) {
-			plugin.getLogger().log(Level.WARNING,
-				"[VillagerProfileStore] Skipping malformed legacy name " + key, e);
-		}
-		return 0;
 	}
 
 	/** Locked: register may change the profiles from an async thread. */

@@ -19,8 +19,7 @@ The plugin runs on Minecraft 26.3 on Paper, builds against the 26.3 API and uses
 ### Living villagers
 
 - Assigns every villager an AI-generated name and personality in a single model call, persisted with the rest of
-  the villager's profile in `villager-profiles.yml` (legacy name mappings in `config.yml` are migrated
-  automatically).
+  the villager's profile in `villager-profiles.yml`.
 - Per-player memory: villagers remember quests you completed, refused or accepted for them, parcels you carried
   and raids you helped break — and their dialogue reflects it.
 - Gossip: villagers near each other exchange memories as hearsay, so a villager you have never met may already
