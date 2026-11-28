@@ -694,6 +694,32 @@ class VillagerProfileStoreTest {
 	}
 
 	@Test
+	void aVillagerLongVanishedIsForgottenThoughItKeepsUnreadableHearsay()
+		throws Exception {
+
+		final UUID villagerId = UUID.randomUUID();
+		final File file = new File(dataFolder, "villager-profiles.yml");
+		Files.writeString(file.toPath(), """
+			villagers:
+			  %s:
+			    name: Edric Dusk
+			    seen: %d
+			    players:
+			      %s:
+			        hearsay:
+			        - scrawl
+			""".formatted(villagerId,
+				System.currentTimeMillis() - FORTY_DAYS_MILLIS, UUID.randomUUID()));
+
+		final VillagerProfileStore store = new VillagerProfileStore(plugin);
+		store.flush();
+
+		assertFalse(store.hasProfile(villagerId));
+		assertFalse(YamlConfiguration.loadConfiguration(file)
+			.contains("villagers." + villagerId));
+	}
+
+	@Test
 	void gossipRoundFormsKinBetweenNearbyNamesakes() {
 		final UUID firstId = UUID.randomUUID();
 		final UUID secondId = UUID.randomUUID();

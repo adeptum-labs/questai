@@ -571,14 +571,16 @@ public final class VillagerProfileStore {
 	 * Forgets villagers neither seen nor remembering anyone inside the
 	 * retention window: they died unnoticed or stand where no one goes. The
 	 * window is widened by the save interval, which the seen time on disk
-	 * may lag the last sighting by, so a villager seen inside it is kept.
+	 * may lag the last sighting by, so a villager seen inside it is kept. A
+	 * memory kept only for its unreadable hearsay remembers no one.
 	 */
 	private void forgetVanishedVillagers() {
 		final long cutoff = System.currentTimeMillis()
 			- PLAYER_MEMORY_TTL_MILLIS - SIGHTING_SAVE_INTERVAL_MILLIS;
 		profiles.entrySet().stream()
 			.filter(entry -> entry.getValue().getSeen() < cutoff
-				&& entry.getValue().getPlayers().isEmpty())
+				&& entry.getValue().getPlayers().values().stream()
+					.allMatch(PlayerMemory::isEmpty))
 			.map(Map.Entry::getKey)
 			.toList()
 			.forEach(this::remove);
