@@ -22,12 +22,12 @@ package com.adeptum.questai.service;
 
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
+import com.adeptum.questai.quest.QuestDestinations;
 import com.adeptum.questai.utility.AiChat;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.EnumUtil;
 import com.adeptum.questai.utility.SkillXp;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -151,8 +151,7 @@ public class QuestGenerationService {
 		// Delivery destinations are the recipient's location, set by the caller
 		if (objective.getType().needsDestination()
 			&& objective.getType() != QuestObjective.Type.DELIVERY) {
-			final Location loc = getLogarithmicLocation(world);
-			quest.setDestination(loc);
+			quest.setDestination(QuestDestinations.choose(world));
 		}
 
 		return quest;
@@ -183,30 +182,5 @@ public class QuestGenerationService {
 	public static void describeAsMysterious(final Quest quest) {
 		quest.setShortTitle("Mysterious Quest");
 		quest.setTitle(MYSTERIOUS_DESCRIPTION);
-	}
-
-	public Location getLogarithmicLocation(final World world) {
-		final Location spawn = world.getSpawnLocation();
-		final double spawnX = spawn.getX();
-		final double spawnZ = spawn.getZ();
-
-		final double rMin = 500;
-		final double rMax = 15000;
-
-		final double lnMin = Math.log(rMin);
-		final double lnMax = Math.log(rMax);
-		final double lnRand = ThreadLocalRandom.current().nextDouble(lnMin, lnMax);
-		final double radius = Math.exp(lnRand);
-
-		final double theta = ThreadLocalRandom.current().nextDouble(0, 2 * Math.PI);
-
-		final int blockX = (int) Math.floor(spawnX + radius * Math.cos(theta));
-		final int blockZ = (int) Math.floor(spawnZ + radius * Math.sin(theta));
-
-		final Chunk chunk = world.getChunkAt(blockX >> 4, blockZ >> 4);
-		chunk.load(true);
-
-		final int y = world.getHighestBlockYAt(blockX, blockZ);
-		return new Location(world, blockX + 0.5, y + 1, blockZ + 0.5);
 	}
 }

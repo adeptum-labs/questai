@@ -27,6 +27,7 @@ import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.quest.QuestTags;
 import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.star.StarFragment;
+import com.adeptum.questai.utility.AsyncChunkWorldMock;
 import com.adeptum.questai.utility.GuiItems;
 import com.adeptum.questai.utility.TickedServerMock;
 import com.adeptum.questai.villager.VillagerPersona;
@@ -59,7 +60,6 @@ import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.map.MapViewMock;
 import org.mockbukkit.mockbukkit.plugin.PluginMock;
-import org.mockbukkit.mockbukkit.world.WorldMock;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
@@ -75,7 +75,7 @@ class WorldQuestTest {
 
 	private TickedServerMock server;
 	private PluginMock plugin;
-	private WorldMock world;
+	private AsyncChunkWorldMock world;
 	private RandomQuestPlugin quests;
 	private VillagerProfileStore profiles;
 	private BiConsumer<Player, Quest> accepted;
@@ -86,7 +86,8 @@ class WorldQuestTest {
 	void setUp() {
 		server = MockBukkit.mock(new MapStandInServer());
 		plugin = MockBukkit.createMockPlugin();
-		world = server.addSimpleWorld("quest");
+		world = new AsyncChunkWorldMock("quest");
+		server.addWorld(world);
 		xp = mockStatic(ExperienceAPI.class);
 		conversations = mock(ConversationManager.class);
 		quests = new RandomQuestPlugin(plugin, conversations,
@@ -319,6 +320,35 @@ class WorldQuestTest {
 		pickUp(player, Material.OAK_LOG, 10, 2);
 
 		assertEquals(2, collected(player, quest));
+	}
+
+	@Test
+	void aTreasureIsPlacedAndMappedOnlyOnceItsGroundHasLoaded() {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		world.holdChunkLoads();
+
+		takeOn(player, QuestObjective.Type.TREASURE, destination);
+		assertNotEquals(Material.CHEST, destination.getBlock().getType());
+		assertEquals(0, count(player, Material.FILLED_MAP));
+		world.finishChunkLoads();
+
+		chestAt(destination);
+		assertEquals(1, count(player, Material.FILLED_MAP));
+	}
+
+	@Test
+	void aSearchGivenUpWhileItsGroundLoadsPlacesNothing() {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		world.holdChunkLoads();
+		takeOn(player, QuestObjective.Type.FIND_NPC, destination);
+
+		quests.getQuestManager().abandonAllQuests(player);
+		world.finishChunkLoads();
+
+		assertTrue(world.getEntitiesByClass(Villager.class).isEmpty());
+		assertEquals(0, count(player, Material.FILLED_MAP));
 	}
 
 	private void entitiesLoad(final Villager villager) {

@@ -172,7 +172,7 @@ class QuestGenerationServiceTest {
 	}
 
 	@Test
-	void buildQuestSetsDestinationForTreasureQuest() {
+	void aTreasureQuestIsGivenADestinationWithoutLoadingIt() {
 		final QuestObjective obj = new QuestObjective();
 		obj.setType(TREASURE);
 		obj.setTarget("NONE");
@@ -183,12 +183,12 @@ class QuestGenerationServiceTest {
 		when(spawn.getX()).thenReturn(0.0);
 		when(spawn.getZ()).thenReturn(0.0);
 
-		final org.bukkit.Chunk chunk = mock(org.bukkit.Chunk.class);
-		when(world.getChunkAt(anyInt(), anyInt())).thenReturn(chunk);
-		when(world.getHighestBlockYAt(anyInt(), anyInt())).thenReturn(64);
 
 		final Quest quest = service.buildQuest(obj, UUID.randomUUID(), world);
 
 		assertNotNull(quest.getDestination());
+		assertSame(world, quest.getDestination().getWorld());
+		verify(world, never()).getChunkAt(anyInt(), anyInt());
+		verify(world, never()).getHighestBlockYAt(anyInt(), anyInt());
 	}
 }

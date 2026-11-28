@@ -34,6 +34,7 @@ import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.quest.DeliveryPackage;
 import com.adeptum.questai.quest.DestinationMarkerRenderer;
 import com.adeptum.questai.quest.PlacedEntityStore;
+import com.adeptum.questai.quest.QuestDestinations;
 import com.adeptum.questai.quest.QuestChains;
 import com.adeptum.questai.quest.QuestManager;
 import com.adeptum.questai.quest.QuestProgress;
@@ -660,17 +661,46 @@ public class RandomQuestPlugin implements SubPlugin {
 	private void onQuestAccepted(Player player, Quest quest) {
 		final QuestObjective.Type type = quest.getObjective().getType();
 
-		if (type == TREASURE) {
-			spawnTreasureChest(quest, player);
-			player.getInventory().addItem(
-				createMapItem(quest, "Treasure Hunt"));
-		} else if (type == FIND_NPC) {
-			spawnHiddenVillager(quest, "Hidden NPC");
-			player.getInventory().addItem(
-				createMapItem(quest, "Find NPC"));
+		if (type == TREASURE || type == FIND_NPC) {
+			QuestDestinations.settle(quest.getDestination(),
+				spot -> placeFind(player, quest, spot),
+				() -> loseTrail(player, quest));
 		} else if (type == DELIVERY) {
 			player.getInventory().addItem(
 				createMapItem(quest, "Delivery"), DeliveryPackage.create(quest));
+		}
+	}
+
+	/**
+	 * Places the treasure or the hidden villager once its ground is loaded,
+	 * and maps the way to it; nothing when the quest is over by then,
+	 * abandoned, expired or its player gone.
+	 */
+	private void placeFind(final Player player, final Quest quest,
+		final Location spot) {
+
+		if (questManager.findQuest(player, quest.getId()) == null) {
+			return;
+		}
+		quest.setDestination(spot);
+		if (quest.getObjective().getType() == TREASURE) {
+			spawnTreasureChest(quest, player);
+			player.getInventory().addItem(createMapItem(quest, "Treasure Hunt"));
+		} else {
+			spawnHiddenVillager(quest, "Hidden NPC");
+			player.getInventory().addItem(createMapItem(quest, "Find NPC"));
+		}
+	}
+
+	/** Gives the quest up when there is nowhere to place its find. */
+	private void loseTrail(final Player player, final Quest quest) {
+		final QuestProgress progress =
+			questManager.findQuest(player, quest.getId());
+		if (progress != null) {
+			player.sendMessage("§cThe trail of your quest '"
+				+ quest.getShortTitle() + "' has gone cold.");
+			questManager.abandonQuest(player,
+				questManager.getActiveQuests(player).indexOf(progress));
 		}
 	}
 	/**
@@ -922,7 +952,6 @@ public class RandomQuestPlugin implements SubPlugin {
 		final ItemStack mapItem = new ItemStack(Material.FILLED_MAP);
 		final MapMeta meta = (MapMeta) mapItem.getItemMeta();
 		final World world = dest.getWorld();
-		world.getChunkAt(dest).load();
 
 		final MapView mapView = Bukkit.createMap(world);
 		mapView.addRenderer(new DestinationMarkerRenderer(dest));
