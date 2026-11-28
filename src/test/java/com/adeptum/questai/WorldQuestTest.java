@@ -24,6 +24,7 @@ import com.adeptum.questai.dialogue.ConversationManager;
 import com.adeptum.questai.event.VillageEventManager;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
+import com.adeptum.questai.quest.QuestTags;
 import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import com.gmail.nossr50.api.ExperienceAPI;
@@ -37,6 +38,7 @@ import org.bukkit.block.Chest;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,13 +55,15 @@ import static org.mockito.Mockito.*;
 
 /**
  * Quests found out in the world: a hidden villager to find, a treasure
- * chest to open, each only for the player who took the quest on.
+ * chest to open, each only for the player who took the quest on, and
+ * gone from the world once the quest is over.
  */
-class QuestObjectiveCompletionTest {
+class WorldQuestTest {
 
 	private ServerMock server;
 	private WorldMock world;
 	private RandomQuestPlugin quests;
+	private VillagerProfileStore profiles;
 	private BiConsumer<Player, Quest> accepted;
 	private MockedStatic<ExperienceAPI> xp;
 
@@ -72,8 +76,8 @@ class QuestObjectiveCompletionTest {
 		final ConversationManager conversations = mock(ConversationManager.class);
 		quests = new RandomQuestPlugin(plugin, conversations,
 			mock(QuestGenerationService.class), prompt -> "Edric Stone",
-			new VillagerProfileStore(plugin), mock(VillageEventManager.class),
-			null);
+			profiles = new VillagerProfileStore(plugin),
+			mock(VillageEventManager.class), null);
 		server.getPluginManager().registerEvents(quests, plugin);
 		quests.onEnable();
 
@@ -153,6 +157,23 @@ class QuestObjectiveCompletionTest {
 			new PlayerInteractEntityEvent(player, villager));
 	}
 
+	/** Gives any naming call the time to come back. */
+	private void settle() {
+		for (int tick = 0; tick < 20; tick++) {
+			server.getScheduler().performOneTick();
+			try {
+				Thread.sleep(10);
+			} catch (final InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		}
+	}
+
+	private void entitiesLoad(final Villager villager) {
+		server.getPluginManager().callEvent(new EntitiesLoadEvent(
+			villager.getLocation().getChunk(), List.of(villager)));
+	}
+
 	private Chest chestAt(final Location destination) {
 		assertEquals(Material.CHEST, destination.getBlock().getType());
 		return (Chest) destination.getBlock().getState();
@@ -228,5 +249,55 @@ class QuestObjectiveCompletionTest {
 		server.addPlayer().openInventory(chestAt(destination).getInventory());
 
 		assertTrue(isActive(hunter, quest));
+	}
+
+	@Test
+	void theHiddenVillagerIsNeverTakenForAVillageOne() {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		takeOn(player, QuestObjective.Type.FIND_NPC, destination);
+		final Villager hidden = hiddenVillagerAt(destination);
+
+		entitiesLoad(hidden);
+		settle();
+
+		assertFalse(profiles.hasProfile(hidden.getUniqueId()));
+		assertEquals("§6Hidden NPC: Hidden NPC", hidden.getCustomName());
+	}
+
+	@Test
+	void anAbandonedSearchTakesItsVillagerAway() {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		takeOn(player, QuestObjective.Type.FIND_NPC, destination);
+		final Villager hidden = hiddenVillagerAt(destination);
+
+		quests.getQuestManager().abandonQuest(player, 0);
+
+		assertFalse(hidden.isValid());
+	}
+
+	/** Left behind where its entities were not loaded when the quest ended. */
+	@Test
+	void aVillagerOfASearchNoLongerOnGoesAsItsEntitiesLoad() {
+		final Villager left = world.spawn(new Location(world, 900, 64, 900),
+			Villager.class, villager -> QuestTags.tag(villager, new Quest()));
+
+		entitiesLoad(left);
+
+		assertFalse(left.isValid());
+		assertFalse(profiles.hasProfile(left.getUniqueId()));
+	}
+
+	@Test
+	void aVillagerOfASearchStillOnStaysAsItsEntitiesLoad() {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		takeOn(player, QuestObjective.Type.FIND_NPC, destination);
+		final Villager hidden = hiddenVillagerAt(destination);
+
+		entitiesLoad(hidden);
+
+		assertTrue(hidden.isValid());
 	}
 }

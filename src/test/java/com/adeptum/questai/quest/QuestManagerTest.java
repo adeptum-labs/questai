@@ -163,6 +163,17 @@ class QuestManagerTest {
 		assertNull(questManager.findQuest(player, UUID.randomUUID()));
 		assertNull(questManager.findQuest(player, (UUID) null));
 	}
+
+	@Test
+	void aQuestIsLiveOnlyWhileSomeoneHasItOn() {
+		final Quest quest = createKillQuest(3, "SKELETON");
+		questManager.assignQuest(player, quest);
+		assertTrue(questManager.isLive(quest.getId()));
+
+		questManager.abandonQuest(player, 0);
+
+		assertFalse(questManager.isLive(quest.getId()));
+	}
 	@Test
 	void incrementProgressReturnsNullWhenNotComplete() {
 		questManager.assignQuest(player, createKillQuest(5, "ZOMBIE"));

@@ -27,15 +27,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Logger;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Villager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -150,5 +153,79 @@ class PlacedEntityStoreTest {
 		final YamlConfiguration saved = YamlConfiguration.loadConfiguration(file);
 		assertTrue(saved.getList("chests").isEmpty());
 		assertTrue(saved.getList("hidden-npcs").isEmpty());
+	}
+
+	private List<?> savedHiddenNpcs(final PlacedEntityStore store) {
+		store.flush();
+		return YamlConfiguration.loadConfiguration(
+			new File(dataFolder, "placed-entities.yml")).getList("hidden-npcs");
+	}
+
+	@Test
+	void aLoadedHiddenVillagerIsRemovedAndForgotten() {
+		final PlacedEntityStore store = new PlacedEntityStore(plugin);
+		final Villager hidden = mock(Villager.class);
+		final UUID hiddenId = UUID.randomUUID();
+		final Location loc = new Location(world, 50.5, 70, 150.5);
+		store.recordHiddenNpc(loc, hiddenId);
+
+		try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+			bukkit.when(() -> Bukkit.getEntity(hiddenId)).thenReturn(hidden);
+			store.removeHiddenNpc(loc);
+		}
+
+		verify(hidden).remove();
+		assertTrue(savedHiddenNpcs(store).isEmpty());
+	}
+
+	/** Its entities load later, and the villager goes then. */
+	@Test
+	void aHiddenVillagerNotLoadedStaysOnRecord() {
+		final PlacedEntityStore store = new PlacedEntityStore(plugin);
+		final UUID hiddenId = UUID.randomUUID();
+		final Location loc = new Location(world, 50.5, 70, 150.5);
+		store.recordHiddenNpc(loc, hiddenId);
+
+		try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+			bukkit.when(() -> Bukkit.getWorld(world.getUID())).thenReturn(world);
+			store.removeHiddenNpc(loc);
+			store.sweepOrphans();
+		}
+
+		final List<?> kept = savedHiddenNpcs(store);
+		assertEquals(1, kept.size());
+		assertEquals(hiddenId.toString(), ((Map<?, ?>) kept.get(0)).get("entity"));
+	}
+
+	@Test
+	void aHiddenVillagerGoneIsForgottenByItsId() {
+		final PlacedEntityStore store = new PlacedEntityStore(plugin);
+		final UUID hiddenId = UUID.randomUUID();
+		store.recordHiddenNpc(new Location(world, 50.5, 70, 150.5), hiddenId);
+
+		store.forgetHiddenNpc(hiddenId);
+
+		assertTrue(savedHiddenNpcs(store).isEmpty());
+	}
+
+	/** Rows from before the villager's id was kept: found by name nearby. */
+	@Test
+	void aHiddenVillagerRecordedWithoutItsIdIsSweptByItsName() throws Exception {
+		final File file = new File(dataFolder, "placed-entities.yml");
+		Files.writeString(file.toPath(), "hidden-npcs:\n- world: "
+			+ world.getUID() + "\n  x: 50\n  y: 70\n  z: 150\n");
+		final Villager hidden = mock(Villager.class);
+		when(hidden.getCustomName()).thenReturn("§6Hidden NPC: Hidden NPC");
+		when(world.getNearbyEntities(any(Location.class), anyDouble(),
+			anyDouble(), anyDouble())).thenReturn(List.of(hidden));
+		final PlacedEntityStore store = new PlacedEntityStore(plugin);
+
+		try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+			bukkit.when(() -> Bukkit.getWorld(world.getUID())).thenReturn(world);
+			assertEquals(1, store.sweepOrphans());
+		}
+
+		verify(hidden).remove();
+		assertTrue(savedHiddenNpcs(store).isEmpty());
 	}
 }

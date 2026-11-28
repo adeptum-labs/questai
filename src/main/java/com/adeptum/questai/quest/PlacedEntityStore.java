@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
@@ -56,7 +57,13 @@ public final class PlacedEntityStore {
 
 	public enum Kind { CHEST, HIDDEN_NPC }
 
-	public record Entry(Kind kind, UUID worldId, int x, int y, int z) {
+	/**
+	 * A placed chest or hidden villager. The villager's entity id is null
+	 * for a chest, and for a villager recorded before the id was kept.
+	 */
+	public record Entry(Kind kind, UUID worldId, int x, int y, int z,
+		UUID entityId) {
+
 		public Location toLocation() {
 			final World world = Bukkit.getWorld(worldId);
 			return world == null ? null
@@ -96,26 +103,64 @@ public final class PlacedEntityStore {
 	}
 
 	public void record(final Kind kind, final Location loc) {
+		record(kind, loc, null);
+	}
+
+	public void recordHiddenNpc(final Location loc, final UUID entityId) {
+		record(Kind.HIDDEN_NPC, loc, entityId);
+	}
+
+	private void record(final Kind kind, final Location loc,
+		final UUID entityId) {
+
 		if (loc == null || loc.getWorld() == null) {
 			return;
 		}
 		entries.add(new Entry(kind, loc.getWorld().getUID(),
-			loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()));
+			loc.getBlockX(), loc.getBlockY(), loc.getBlockZ(), entityId));
 		file.markDirty();
 	}
 
 	public void forget(final Kind kind, final Location loc) {
-		if (loc == null || loc.getWorld() == null) {
-			return;
+		if (loc != null && loc.getWorld() != null) {
+			forgetIf(e -> isAt(e, kind, loc));
 		}
-		final UUID worldId = loc.getWorld().getUID();
-		final int bx = loc.getBlockX();
-		final int by = loc.getBlockY();
-		final int bz = loc.getBlockZ();
-		final boolean removed = entries.removeIf(e -> e.kind() == kind
-			&& e.worldId().equals(worldId) && e.x() == bx && e.y() == by
-			&& e.z() == bz);
-		if (removed) {
+	}
+
+	public void forgetHiddenNpc(final UUID entityId) {
+		forgetIf(e -> entityId.equals(e.entityId()));
+	}
+
+	/**
+	 * Removes the hidden villager recorded here if its entity is loaded,
+	 * and forgets it then. One not loaded stays on record: no lookup finds
+	 * it, so it goes when its entities load.
+	 */
+	public void removeHiddenNpc(final Location loc) {
+		if (loc != null && loc.getWorld() != null) {
+			forgetIf(e -> isAt(e, Kind.HIDDEN_NPC, loc) && removeLoaded(e));
+		}
+	}
+
+	private static boolean isAt(final Entry e, final Kind kind,
+		final Location loc) {
+
+		return e.kind() == kind && e.worldId().equals(loc.getWorld().getUID())
+			&& e.x() == loc.getBlockX() && e.y() == loc.getBlockY()
+			&& e.z() == loc.getBlockZ();
+	}
+
+	private static boolean removeLoaded(final Entry entry) {
+		final Entity entity = Bukkit.getEntity(entry.entityId());
+		if (entity == null) {
+			return false;
+		}
+		entity.remove();
+		return true;
+	}
+
+	private void forgetIf(final Predicate<Entry> condition) {
+		if (entries.removeIf(condition)) {
 			file.markDirty();
 		}
 	}
@@ -123,13 +168,16 @@ public final class PlacedEntityStore {
 	/**
 	 * Removes every persisted chest/hidden NPC from the world. Typically run
 	 * once at onEnable before the player can interact with orphan leftovers.
+	 * A hidden villager whose entities are not loaded stays on record, to
+	 * go when they load.
 	 */
 	public int sweepOrphans() {
 		if (entries.isEmpty()) {
 			return 0;
 		}
 		int swept = 0;
-		for (final Entry entry : new ArrayList<>(entries)) {
+		final List<Entry> unloaded = new ArrayList<>();
+		for (final Entry entry : entries) {
 			final Location loc = entry.toLocation();
 			if (loc == null) {
 				continue;
@@ -139,22 +187,27 @@ public final class PlacedEntityStore {
 					loc.getBlock().setType(Material.AIR);
 					swept++;
 				}
-			} else if (entry.kind() == Kind.HIDDEN_NPC) {
+			} else if (entry.entityId() == null) {
 				swept += removeHiddenNpcsNear(loc);
+			} else if (removeLoaded(entry)) {
+				swept++;
+			} else {
+				unloaded.add(entry);
 			}
 		}
-		entries.clear();
+		entries.retainAll(unloaded);
 		file.markDirty();
 		return swept;
 	}
 
 	/**
 	 * Removes all hidden quest NPC villagers within a small radius of the
-	 * given location.
+	 * given location: the one way to find those recorded before their id
+	 * was kept.
 	 *
 	 * @return the number of removed entities
 	 */
-	public static int removeHiddenNpcsNear(final Location loc) {
+	private static int removeHiddenNpcsNear(final Location loc) {
 		int removed = 0;
 		for (final Entity e : loc.getWorld().getNearbyEntities(loc, 5, 5, 5)) {
 			if (e instanceof Villager && hasHiddenName(e)) {
@@ -171,11 +224,13 @@ public final class PlacedEntityStore {
 	}
 
 	private static Entry entry(final Kind kind, final Map<?, ?> item) {
+		final Object entityId = item.get("entity");
 		return new Entry(kind,
 			UUID.fromString(String.valueOf(item.get("world"))),
 			((Number) item.get("x")).intValue(),
 			((Number) item.get("y")).intValue(),
-			((Number) item.get("z")).intValue());
+			((Number) item.get("z")).intValue(),
+			entityId == null ? null : UUID.fromString(String.valueOf(entityId)));
 	}
 
 	private void writeTo(final YamlConfiguration cfg) {
@@ -194,6 +249,9 @@ public final class PlacedEntityStore {
 			row.put("x", e.x());
 			row.put("y", e.y());
 			row.put("z", e.z());
+			if (e.entityId() != null) {
+				row.put("entity", e.entityId().toString());
+			}
 			out.add(row);
 		}
 		return out;

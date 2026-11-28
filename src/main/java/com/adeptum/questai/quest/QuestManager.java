@@ -160,6 +160,12 @@ public class QuestManager {
 			.findFirst().orElse(null);
 	}
 
+	/** True while any player still has the quest with this id on. */
+	public boolean isLive(final UUID questId) {
+		return playerQuests.values().stream().flatMap(List::stream)
+			.anyMatch(p -> p.getQuest().getId().equals(questId));
+	}
+
 	/**
 	 * Abandons a specific quest by index. Cleans up boss bars and
 	 * spawned quest entities. Removes the quest log book if no quests remain.

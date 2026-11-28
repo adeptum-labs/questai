@@ -432,8 +432,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		final QuestProgress search = questManager.findQuest(player, questId);
 		if (search != null && completeFound(player, search)) {
 			villager.remove();
-			placedEntityStore.forget(PlacedEntityStore.Kind.HIDDEN_NPC,
-				search.getQuest().getDestination());
+			placedEntityStore.forgetHiddenNpc(villager.getUniqueId());
 		}
 	}
 
@@ -695,8 +694,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 
 		if (type == FIND_NPC && dest != null) {
-			PlacedEntityStore.removeHiddenNpcsNear(dest);
-			placedEntityStore.forget(PlacedEntityStore.Kind.HIDDEN_NPC, dest);
+			placedEntityStore.removeHiddenNpc(dest);
 		}
 
 		if (type == DELIVERY) {
@@ -737,7 +735,7 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 	private void assignUniqueNamesToAllVillagers() {
 		for (World world : Bukkit.getWorlds()) {
-			world.getEntitiesByClass(Villager.class).forEach(this::applyVillagerName);
+			world.getEntitiesByClass(Villager.class).forEach(this::admit);
 		}
 	}
 
@@ -748,6 +746,20 @@ public class RandomQuestPlugin implements SubPlugin {
 	private void sightLoadedVillagers() {
 		for (World world : Bukkit.getWorlds()) {
 			world.getEntitiesByClass(Villager.class).forEach(this::sight);
+		}
+	}
+
+	/**
+	 * Names and sights a village's villager. A quest's hidden villager is
+	 * none: it is left nameless, and goes once its quest is over.
+	 */
+	private void admit(final Villager villager) {
+		final UUID questId = QuestTags.questIdOf(villager);
+		if (questId == null) {
+			applyVillagerName(villager);
+		} else if (!questManager.isLive(questId)) {
+			villager.remove();
+			placedEntityStore.forgetHiddenNpc(villager.getUniqueId());
 		}
 	}
 
@@ -768,7 +780,8 @@ public class RandomQuestPlugin implements SubPlugin {
 
 	@EventHandler
 	public void onCreatureSpawn(CreatureSpawnEvent event) {
-		if (!(event.getEntity() instanceof Villager villager)) {
+		if (!(event.getEntity() instanceof Villager villager)
+			|| QuestTags.questIdOf(villager) != null) {
 			return;
 		}
 		if (!profileStore.hasProfile(villager.getUniqueId())) {
@@ -921,14 +934,14 @@ public class RandomQuestPlugin implements SubPlugin {
 
 	private void spawnHiddenVillager(final Quest quest, final String questTitle) {
 		final Location loc = quest.getDestination();
-		loc.getWorld().spawn(loc, Villager.class, v -> {
+		final Villager hidden = loc.getWorld().spawn(loc, Villager.class, v -> {
 			QuestTags.tag(v, quest);
 			v.setPersistent(true);
 			v.customName(Component.text("§6Hidden NPC: " + questTitle));
 			v.setCustomNameVisible(true);
 			v.setProfession(Villager.Profession.NITWIT);
 		});
-		placedEntityStore.record(PlacedEntityStore.Kind.HIDDEN_NPC, loc);
+		placedEntityStore.recordHiddenNpc(loc, hidden.getUniqueId());
 	}
 
 	private ItemStack createMapItem(org.bukkit.Location dest, String title) {
@@ -971,7 +984,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		final Entity entity = event.getEntity();
 		if (!(entity instanceof Villager || entity instanceof ZombieVillager)
 			|| !VILLAGER_GONE.contains(event.getCause())
-			|| isCopyOfAnother(entity)) {
+			|| QuestTags.questIdOf(entity) != null || isCopyOfAnother(entity)) {
 			return;
 		}
 		cancelDeliveriesTo(entity.getUniqueId());
@@ -1069,14 +1082,14 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
-	 * Names, and sights, the villagers of a chunk as its entities load:
-	 * this is the event that carries them.
+	 * Admits the villagers of a chunk as its entities load: this is the
+	 * event that carries them.
 	 */
 	@EventHandler(priority = EventPriority.MONITOR)
 	public void onEntitiesLoad(EntitiesLoadEvent event) {
 		for (final Entity entity : event.getEntities()) {
 			if (entity instanceof Villager villager) {
-				applyVillagerName(villager);
+				admit(villager);
 			}
 		}
 	}
