@@ -26,6 +26,7 @@ import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageRegistry;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -70,6 +71,8 @@ public class VillageTeleportStones implements SubPlugin {
 	private final boolean enabled;
 	private final long cooldownMillis;
 	private final Map<UUID, Long> lastUse = new HashMap<>();
+	/** Players whose stone is waiting on the village ground to load. */
+	private final Set<UUID> travelling = new HashSet<>();
 
 	public VillageTeleportStones(final JavaPlugin plugin,
 		final VillageRegistry registry, final TeleportStoneStore stones) {
@@ -245,11 +248,28 @@ public class VillageTeleportStones implements SubPlugin {
 		}
 
 		final NamedVillage village = registry.byRowId(rowId);
-		final Location target = village == null ? null : landing(village);
-		if (target == null) {
+		final Location centre = village == null ? null
+			: village.centre().toLocation();
+		if (centre == null) {
 			player.sendActionBar(Component.text("\u00a77The bond has faded."));
 			return;
 		}
+		// The village may lie far from anyone: its ground is loaded off the
+		// server thread, and a second use meanwhile is the same journey
+		if (!travelling.add(player.getUniqueId())) {
+			return;
+		}
+		centre.getWorld().getChunkAtAsync(centre.getBlockX() >> 4,
+			centre.getBlockZ() >> 4, true).whenComplete((chunk, failure) -> {
+				travelling.remove(player.getUniqueId());
+				if (failure == null && player.isOnline()) {
+					travel(player, landing(centre), now);
+				}
+			});
+	}
+
+	private void travel(final Player player, final Location target,
+		final long now) {
 
 		final Location origin = player.getLocation();
 		departFrom(origin);
@@ -286,15 +306,13 @@ public class VillageTeleportStones implements SubPlugin {
 			Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1.2f);
 	}
 
-	/** A safe standing spot at the village centre, hugging its surface. */
-	private Location landing(final NamedVillage village) {
-		final Location centre = village.centre().toLocation();
-		if (centre == null) {
-			return null;
-		}
+	/**
+	 * A safe standing spot at the village centre, hugging its surface; its
+	 * chunk is loaded.
+	 */
+	private static Location landing(final Location centre) {
 		final int x = centre.getBlockX();
 		final int z = centre.getBlockZ();
-		centre.getWorld().getChunkAt(x >> 4, z >> 4).load(true);
 
 		final Location near =
 			SpawnGround.findNear(centre.getWorld(), x, centre.getBlockY(), z);

@@ -21,15 +21,20 @@
 package com.adeptum.questai.teleport;
 
 import com.adeptum.questai.event.VillageKey;
+import com.adeptum.questai.utility.AsyncChunkWorldMock;
 import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageRegistry;
 import java.nio.file.Path;
 import java.util.logging.Logger;
 import org.bukkit.Location;
+import org.bukkit.block.BlockFace;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Item;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.junit.jupiter.api.AfterEach;
@@ -39,7 +44,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
-import org.mockbukkit.mockbukkit.world.WorldMock;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -60,7 +64,7 @@ class VillageTeleportStonesTest {
 	private Path tempDir;
 
 	private ServerMock server;
-	private WorldMock world;
+	private AsyncChunkWorldMock world;
 	private VillageRegistry registry;
 	private TeleportStoneStore store;
 	private VillageTeleportStones stones;
@@ -72,7 +76,8 @@ class VillageTeleportStonesTest {
 	@BeforeEach
 	void setUp() {
 		server = MockBukkit.mock();
-		world = server.addSimpleWorld("stone-test");
+		world = new AsyncChunkWorldMock("stone-test");
+		server.addWorld(world);
 
 		final JavaPlugin plugin = mock(JavaPlugin.class);
 		when(plugin.getDataFolder()).thenReturn(tempDir.toFile());
@@ -91,6 +96,33 @@ class VillageTeleportStonesTest {
 
 		store = new TeleportStoneStore(plugin);
 		stones = new VillageTeleportStones(plugin, registry, store);
+	}
+
+	private void use(final PlayerMock player, final ItemStack stone) {
+		stones.onPlayerInteract(new PlayerInteractEvent(player,
+			Action.RIGHT_CLICK_AIR, stone, null, BlockFace.SELF,
+			EquipmentSlot.HAND));
+	}
+
+	@Test
+	void aStoneTakesItsHolderHomeOnceTheVillageGroundHasLoaded() {
+		final PlayerMock player = server.addPlayer();
+		player.teleport(at(900, 900));
+		final ItemStack stone =
+			VillageTeleportStone.create(survivor.id(), "Woldmere Hamlets", 120);
+		world.holdChunkLoads();
+
+		use(player, stone);
+		assertEquals(900, player.getLocation().getBlockX(), "not yet");
+		use(player, stone);
+		world.finishChunkLoads();
+
+		assertEquals(0, player.getLocation().getBlockX());
+		assertEquals(AsyncChunkWorldMock.GROUND_Y + 1,
+			player.getLocation().getBlockY());
+		player.teleport(at(900, 900));
+		use(player, stone);
+		assertEquals(900, player.getLocation().getBlockX(), "the stone is cold");
 	}
 
 	@AfterEach
