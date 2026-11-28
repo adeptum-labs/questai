@@ -826,7 +826,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		if (entity instanceof Villager villager
 			&& profileStore.hasProfile(villager.getUniqueId())) {
 			cancelDeliveriesTo(villager.getUniqueId());
-			profileStore.clearLocation(villager.getUniqueId());
+			profileStore.remove(villager.getUniqueId());
 		}
 
 		final Player killer = entity.getKiller();

@@ -102,13 +102,19 @@ public final class VillagerProfileStore {
 		}
 	}
 
-	/** Forgets a villager's position, e.g. when the villager dies. */
-	public synchronized void clearLocation(final UUID villagerId) {
-		final VillagerProfile profile = profiles.get(villagerId);
-		if (profile != null && profile.getLocation() != null) {
-			profile.setLocation(null);
-			file.markDirty();
+	/**
+	 * Forgets a villager that has died, and every other villager's tie to
+	 * it, so no one speaks of a kin or rival that is no longer there.
+	 */
+	public synchronized void remove(final UUID villagerId) {
+		if (profiles.remove(villagerId) == null) {
+			return;
 		}
+		for (final VillagerProfile profile : profiles.values()) {
+			profile.getRelationships()
+				.removeIf(tie -> tie.otherId().equals(villagerId));
+		}
+		file.markDirty();
 	}
 
 	/**

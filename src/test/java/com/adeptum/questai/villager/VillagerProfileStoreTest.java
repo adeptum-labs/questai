@@ -256,20 +256,24 @@ class VillagerProfileStoreTest {
 	}
 
 	@Test
-	void clearLocationForgetsThePosition() {
-		final UUID villagerId = UUID.randomUUID();
-		final org.bukkit.World world = mock(org.bukkit.World.class);
-		when(world.getUID()).thenReturn(UUID.randomUUID());
-
+	void removeForgetsTheVillagerAndEveryTieToIt() {
+		final UUID deadId = UUID.randomUUID();
+		final UUID kinId = UUID.randomUUID();
+		final UUID rivalId = UUID.randomUUID();
 		final VillagerProfileStore store = new VillagerProfileStore(plugin);
-		store.register(villagerId, persona("Mira Bloom"), "LIBRARIAN");
-		store.updateLocation(villagerId,
-			new org.bukkit.Location(world, 1, 2, 3));
-		store.clearLocation(villagerId);
+		store.register(deadId, persona("Edric Dusk"), "FARMER");
+		store.register(kinId, persona("Mira Dusk"), "LIBRARIAN");
+		store.register(rivalId, persona("Goran Ashe"), "CLERIC");
+		store.addTie(deadId, kinId, Relationship.Type.KIN);
+		store.addTie(rivalId, deadId, Relationship.Type.RIVAL);
+
+		store.remove(deadId);
 		store.flush();
 
 		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
-		assertNull(reloaded.get(villagerId).getLocation());
+		assertFalse(reloaded.hasProfile(deadId));
+		assertTrue(reloaded.tieTargets(kinId).isEmpty());
+		assertTrue(reloaded.tieTargets(rivalId).isEmpty());
 	}
 
 	@Test
