@@ -46,6 +46,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  */
 public final class VillagerProfileStore {
 
+	private static final String VILLAGERS = "villagers";
 	private static final int MAX_EVENTS = 8;
 	private static final int MAX_HEARSAY = 4;
 	private static final long PLAYER_MEMORY_TTL_MILLIS = 30L * 24 * 60 * 60 * 1000;
@@ -113,6 +114,7 @@ public final class VillagerProfileStore {
 	 * it, so no one speaks of a kin or rival that is no longer there.
 	 */
 	public synchronized void remove(final UUID villagerId) {
+		file.forget(VILLAGERS + "." + villagerId);
 		if (profiles.remove(villagerId) == null) {
 			return;
 		}
@@ -456,7 +458,7 @@ public final class VillagerProfileStore {
 	}
 
 	private void load() {
-		file.readRows(file.load(), "villagers", (key, row) ->
+		file.readRows(file.load(), VILLAGERS, (key, row) ->
 			profiles.put(UUID.fromString(key), yaml.read(row)));
 		forgetStaleMemories();
 		forgetVanishedVillagers();
@@ -496,6 +498,6 @@ public final class VillagerProfileStore {
 	/** Locked: register may change the profiles from an async thread. */
 	private synchronized void writeTo(final YamlConfiguration cfg) {
 		profiles.forEach((villagerId, profile) ->
-			yaml.write(cfg.createSection("villagers." + villagerId), profile));
+			yaml.write(cfg.createSection(VILLAGERS + "." + villagerId), profile));
 	}
 }

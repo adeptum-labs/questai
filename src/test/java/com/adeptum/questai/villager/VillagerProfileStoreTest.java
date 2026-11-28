@@ -309,6 +309,21 @@ class VillagerProfileStoreTest {
 	}
 
 	@Test
+	void removeForgetsAnUnreadableProfileOfTheDeadVillager() throws Exception {
+		final UUID deadId = UUID.randomUUID();
+		final File file = new File(dataFolder, "villager-profiles.yml");
+		Files.writeString(file.toPath(),
+			"villagers:\n  " + deadId + ":\n    profession: FARMER\n");
+		final VillagerProfileStore store = new VillagerProfileStore(plugin);
+
+		store.remove(deadId);
+		store.flush();
+
+		assertFalse(YamlConfiguration.loadConfiguration(file)
+			.contains("villagers." + deadId));
+	}
+
+	@Test
 	void profilesWithoutLocationLoadAsNull() {
 		final UUID villagerId = UUID.randomUUID();
 		final VillagerProfileStore store = new VillagerProfileStore(plugin);
