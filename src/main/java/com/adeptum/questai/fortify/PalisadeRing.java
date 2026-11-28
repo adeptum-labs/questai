@@ -23,6 +23,8 @@ public final class PalisadeRing {
 	private static final int GATE_RUN_FILLERS = 2;
 	private static final int CLOSING_RUN_MODULES = 11;
 	private static final int CLOSING_RUN_FILLERS = 1;
+	/** The index of the gate module: by construction, the ring's start. */
+	public static final int GATE_INDEX = 0;
 
 	private PalisadeRing() {
 	}
@@ -50,11 +52,6 @@ public final class PalisadeRing {
 		run(ring, centreX - RADIUS + 1, centreZ + RADIUS, 0,
 			CLOSING_RUN_FILLERS, CLOSING_RUN_MODULES, 0);
 		return List.copyOf(ring);
-	}
-
-	/** The index of the gate module: by construction, the ring's start. */
-	public static int gateIndex(final List<RingModule> ring) {
-		return 0;
 	}
 
 	/** The ring index the forward front builds next. */

@@ -113,7 +113,7 @@ class PalisadeRingTest {
 	@Test
 	void theGateSitsMidSouth() {
 		final PalisadeRing.RingModule gate =
-			RING.get(PalisadeRing.gateIndex(RING));
+			RING.get(PalisadeRing.GATE_INDEX);
 		assertEquals(PalisadeRing.RADIUS, gate.z());
 		assertTrue(Math.abs(gate.x()) <= PalisadeRing.MODULE_LENGTH,
 			"gate module is not centred on the south side: " + gate);
@@ -144,7 +144,7 @@ class PalisadeRingTest {
 	void theFrontsCoverEveryIndexExactlyOnceAndMeetOnce(
 	) {
 		final int size = RING.size();
-		final int gate = PalisadeRing.gateIndex(RING);
+		final int gate = PalisadeRing.GATE_INDEX;
 		final Set<Integer> built = new HashSet<>();
 		int forward = 0;
 		int backward = 0;

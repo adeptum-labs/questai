@@ -523,10 +523,9 @@ public class VillageFortification implements SubPlugin {
 		}
 		final List<PalisadeRing.RingModule> ring = PalisadeRing.ring(
 			(int) palisade.origin().x(), (int) palisade.origin().z());
-		final int gateIndex = PalisadeRing.gateIndex(ring);
 		for (final int offset : GATE_SLOT_OFFSETS) {
-			final PalisadeRing.RingModule slot =
-				ring.get(Math.floorMod(gateIndex + offset, ring.size()));
+			final PalisadeRing.RingModule slot = ring.get(
+				Math.floorMod(PalisadeRing.GATE_INDEX + offset, ring.size()));
 			if (com.adeptum.questai.utility.SpawnGround
 				.findSurface(world, slot.x(), slot.z()) != null) {
 				return slot;
@@ -731,7 +730,7 @@ public class VillageFortification implements SubPlugin {
 			centre.getBlockX(), centre.getBlockZ());
 		final PulseContext context = new PulseContext(rowId, state, centre,
 			new SiteGround(centre.getWorld()), ring,
-			PalisadeRing.gateIndex(ring), ring.size());
+			PalisadeRing.GATE_INDEX, ring.size());
 		final Fronts fronts =
 			new Fronts(state.getFrontForward(), state.getFrontBackward());
 
