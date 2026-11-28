@@ -45,6 +45,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Chest;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
@@ -214,12 +215,45 @@ class WorldQuestTest {
 			villagerNamed("Edric Stone", new Location(world, 0, 64, 0));
 		player.getInventory().setItemInMainHand(StarFragment.create());
 
-		server.getPluginManager().callEvent(new PlayerInteractEntityEvent(
-			player, villager, EquipmentSlot.OFF_HAND));
+		final PlayerInteractEntityEvent offHand =
+			offHandClick(player, villager);
 
+		assertTrue(offHand.isCancelled(), "nor lets the villager trade");
 		assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
 		verify(conversations, never()).startConversation(any(), any(), any(),
 			any(), anyBoolean(), anyBoolean(), any());
+	}
+
+	private PlayerInteractEntityEvent offHandClick(final Player player,
+		final Entity clicked) {
+
+		final PlayerInteractEntityEvent event =
+			new PlayerInteractEntityEvent(player, clicked, EquipmentSlot.OFF_HAND);
+		server.getPluginManager().callEvent(event);
+		return event;
+	}
+
+	@Test
+	void theOffHandOfAClickOnTheHiddenVillagerIsCancelledAndFindsNothing() {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		final Quest search =
+			takeOn(player, QuestObjective.Type.FIND_NPC, destination);
+		final Villager hidden = hiddenVillagerAt(destination);
+
+		assertTrue(offHandClick(player, hidden).isCancelled());
+
+		assertTrue(isActive(player, search));
+		assertTrue(hidden.isValid());
+	}
+
+	@Test
+	void theOffHandOfAClickOnAVillagerThePluginDoesNotKnowIsLeftAlone() {
+		final Player player = server.addPlayer();
+		final Villager stranger = world.spawn(new Location(world, 0, 64, 0),
+			Villager.class);
+
+		assertFalse(offHandClick(player, stranger).isCancelled());
 	}
 
 	private void entitiesLoad(final Villager villager) {

@@ -378,30 +378,32 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
-	 * A sleeping villager, or one trading with someone else, is clicked
-	 * with both hands: only the main hand's click counts.
+	 * Answers a click on a quest's hidden villager or a named one. A
+	 * sleeping villager, or one trading with someone else, is clicked with
+	 * both hands: only the main hand's click is answered, but the off hand's
+	 * is cancelled too, or the server would trade or interact on it.
 	 */
 	@EventHandler
 	public void onVillagerClick(PlayerInteractEntityEvent event) {
-		final Entity clicked = event.getRightClicked();
-		if (event.getHand() != EquipmentSlot.HAND
-			|| !(clicked instanceof Villager villager)) {
+		if (!(event.getRightClicked() instanceof Villager villager)) {
 			return;
 		}
 		final UUID questId = QuestTags.questIdOf(villager);
+		final String uniqueName = questId != null ? null
+			: profileStore.getName(villager.getUniqueId());
+		if (questId == null && uniqueName == null) {
+			return;
+		}
+		event.setCancelled(true);
+		if (event.getHand() != EquipmentSlot.HAND) {
+			return;
+		}
 		if (questId != null) {
-			event.setCancelled(true);
 			findHiddenVillager(event.getPlayer(), villager, questId);
 			return;
 		}
 
-		final String uniqueName = profileStore.getName(villager.getUniqueId());
-		if (uniqueName == null) {
-			return;
-		}
 		sight(villager);
-
-		event.setCancelled(true);
 		final Player player = event.getPlayer();
 		if (tryDeliveryHandover(player, villager)) {
 			return;
