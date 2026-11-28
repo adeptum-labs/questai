@@ -117,6 +117,18 @@ public final class VillagerProfileStore {
 	}
 
 	/**
+	 * Forgets where a profiled villager stands, so nothing that looks for a
+	 * villager at home, such as a delivery's recipient, picks it meanwhile.
+	 */
+	public synchronized void unlocate(final UUID villagerId) {
+		final VillagerProfile profile = profiles.get(villagerId);
+		if (profile != null && profile.getLocation() != null) {
+			profile.setLocation(null);
+			file.markDirty();
+		}
+	}
+
+	/**
 	 * Notes what a profiled villager now works as, saving only on a change:
 	 * the persona prompt and delivery lines name it, yet a villager is
 	 * usually named before it takes up its first job.

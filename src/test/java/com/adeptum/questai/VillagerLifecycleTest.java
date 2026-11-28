@@ -24,6 +24,7 @@ import com.adeptum.questai.dialogue.ConversationManager;
 import com.adeptum.questai.event.VillageEventManager;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
+import com.adeptum.questai.service.DeliveryRecipientPicker;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.TickedServerMock;
 import com.adeptum.questai.villager.StoredLocation;
@@ -468,6 +469,24 @@ class VillagerLifecycleTest {
 		assertEquals(name, profiles.getName(cured.getUniqueId()));
 		assertFalse(profiles.hasProfile(villager.getUniqueId()));
 		assertFalse(profiles.hasProfile(zombie.getUniqueId()));
+	}
+
+	@Test
+	void aZombifiedVillagerIsNoLongerLocatedAndIsAgainOnceCured() {
+		final Villager villager = namedVillager(at(0, 0));
+		final ZombieVillager zombie =
+			new ZombieVillagerMock(server, UUID.randomUUID());
+		final Villager cured = new VillagerMock(server, UUID.randomUUID());
+		cured.teleport(at(8, 8));
+
+		turned(villager, zombie, EntityTransformEvent.TransformReason.INFECTION);
+		assertTrue(profiles.locatedVillagers(world.getUID()).isEmpty(),
+			"no delivery goes to a zombie");
+		turned(zombie, cured, EntityTransformEvent.TransformReason.CURED);
+
+		assertEquals(List.of(cured.getUniqueId()),
+			profiles.locatedVillagers(world.getUID()).stream()
+				.map(DeliveryRecipientPicker.Candidate::uuid).toList());
 	}
 
 	@Test

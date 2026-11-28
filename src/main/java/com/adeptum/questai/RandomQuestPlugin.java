@@ -1022,16 +1022,25 @@ public class RandomQuestPlugin implements SubPlugin {
 	/**
 	 * Carries a villager's profile over to the zombie villager it turns
 	 * into, and back to the villager it is cured into: each takes a new id.
-	 * Runs before the old entity is removed and the new one spawns.
+	 * A zombie stands nowhere a villager is looked for, and the cured one is
+	 * sighted again. Runs before the old entity is removed and the new one
+	 * spawns.
 	 */
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onEntityTransform(EntityTransformEvent event) {
 		final EntityTransformEvent.TransformReason reason =
 			event.getTransformReason();
-		if (reason == EntityTransformEvent.TransformReason.INFECTION
-			|| reason == EntityTransformEvent.TransformReason.CURED) {
-			profileStore.move(event.getEntity().getUniqueId(),
-				event.getTransformedEntity().getUniqueId());
+		if (reason != EntityTransformEvent.TransformReason.INFECTION
+			&& reason != EntityTransformEvent.TransformReason.CURED) {
+			return;
+		}
+		final Entity transformed = event.getTransformedEntity();
+		profileStore.move(event.getEntity().getUniqueId(),
+			transformed.getUniqueId());
+		if (transformed instanceof Villager cured) {
+			sight(cured);
+		} else {
+			profileStore.unlocate(transformed.getUniqueId());
 		}
 	}
 
