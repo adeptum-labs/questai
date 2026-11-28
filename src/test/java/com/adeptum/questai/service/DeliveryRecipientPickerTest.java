@@ -41,7 +41,7 @@ class DeliveryRecipientPickerTest {
 
 	@Test
 	void returnsNullWithoutCandidates() {
-		assertNull(DeliveryRecipientPicker.pick(List.of(), 0, 0));
+		assertNull(DeliveryRecipientPicker.pick(List.of(), Set.of(), 0, 0));
 	}
 
 	@Test
@@ -49,7 +49,7 @@ class DeliveryRecipientPickerTest {
 		final List<Candidate> nearby = List.of(
 			candidate("Close A", 10, 10), candidate("Close B", -30, 20));
 
-		assertNull(DeliveryRecipientPicker.pick(nearby, 0, 0));
+		assertNull(DeliveryRecipientPicker.pick(nearby, Set.of(), 0, 0));
 	}
 
 	@Test
@@ -58,7 +58,7 @@ class DeliveryRecipientPickerTest {
 		final List<Candidate> candidates =
 			List.of(candidate("Close", 10, 0), distant);
 
-		assertSame(distant, DeliveryRecipientPicker.pick(candidates, 0, 0));
+		assertSame(distant, DeliveryRecipientPicker.pick(candidates, Set.of(), 0, 0));
 	}
 
 	@Test
@@ -109,7 +109,7 @@ class DeliveryRecipientPickerTest {
 		final Set<String> farHalf = Set.of("Far", "Farthest");
 		for (int i = 0; i < 200; i++) {
 			final Candidate picked =
-				DeliveryRecipientPicker.pick(candidates, 0, 0);
+				DeliveryRecipientPicker.pick(candidates, Set.of(), 0, 0);
 			assertTrue(farHalf.contains(picked.name()),
 				"Picked " + picked.name() + " outside the farther half");
 		}

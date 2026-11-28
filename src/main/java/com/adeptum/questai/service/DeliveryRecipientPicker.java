@@ -46,18 +46,9 @@ public final class DeliveryRecipientPicker {
 	}
 
 	/**
-	 * Picks a recipient for a delivery starting at the given origin, or
-	 * null when no candidate is far enough away.
-	 */
-	public static Candidate pick(final List<Candidate> candidates,
-		final double originX, final double originZ) {
-
-		return pick(candidates, Set.of(), originX, originZ);
-	}
-
-	/**
-	 * Picks a recipient, usually preferring villagers tied to the giver
-	 * when any qualify; the distance floor applies to them as well.
+	 * Picks a recipient for a delivery starting at the given origin, usually
+	 * preferring villagers tied to the giver when any qualify; null when no
+	 * candidate is far enough away, a floor that applies to the tied too.
 	 */
 	public static Candidate pick(final List<Candidate> candidates,
 		final Set<UUID> tiedIds, final double originX, final double originZ) {
