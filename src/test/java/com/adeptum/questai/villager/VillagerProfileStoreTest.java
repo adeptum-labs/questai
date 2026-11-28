@@ -502,6 +502,26 @@ class VillagerProfileStoreTest {
 	}
 
 	@Test
+	void aMovedProfileKeepsItsTiesUnderItsNewId() {
+		final UUID firstId = UUID.randomUUID();
+		final UUID secondId = UUID.randomUUID();
+		final UUID movedId = UUID.randomUUID();
+		final VillagerProfileStore store = new VillagerProfileStore(plugin);
+		store.register(firstId, persona("Edric Dusk"), "FARMER");
+		store.register(secondId, persona("Mira Dusk"), "LIBRARIAN");
+		store.addTie(firstId, secondId, Relationship.Type.KIN);
+
+		store.move(firstId, movedId);
+		store.flush();
+
+		final VillagerProfileStore reloaded = new VillagerProfileStore(plugin);
+		assertFalse(reloaded.hasProfile(firstId));
+		assertEquals("Edric Dusk", reloaded.getName(movedId));
+		assertEquals(Set.of(secondId), reloaded.tieTargets(movedId));
+		assertEquals(Set.of(movedId), reloaded.tieTargets(secondId));
+	}
+
+	@Test
 	void tiesRespectCapAndDedupe() {
 		final UUID firstId = UUID.randomUUID();
 		final UUID secondId = UUID.randomUUID();

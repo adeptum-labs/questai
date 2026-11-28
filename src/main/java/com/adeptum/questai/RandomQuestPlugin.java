@@ -77,11 +77,13 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
+import org.bukkit.entity.ZombieVillager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.entity.VillagerCareerChangeEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
@@ -901,33 +903,48 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
-	 * Forgets a villager that is gone for good: dead, zombified, struck into
-	 * a witch, or removed by a plugin, but not one whose chunk unloaded. A
-	 * dying villager is removed only once its death has played out, after
-	 * every death handler, such as a raid counting its losses, has looked
-	 * its profile up.
+	 * Forgets a villager that is gone for good: dead, struck into a witch,
+	 * or removed by a plugin, but not one whose chunk unloaded. A dying
+	 * villager is removed only once its death has played out, after every
+	 * death handler, such as a raid counting its losses, has looked its
+	 * profile up. A zombie villager holding a profile is forgotten alike.
 	 */
 	@EventHandler(priority = EventPriority.MONITOR)
 	public void onEntityRemove(EntityRemoveEvent event) {
-		if (!(event.getEntity() instanceof Villager villager)
+		final Entity entity = event.getEntity();
+		if (!(entity instanceof Villager || entity instanceof ZombieVillager)
 			|| !VILLAGER_GONE.contains(event.getCause())
-			|| isCopyOfAnother(villager)) {
+			|| isCopyOfAnother(entity)) {
 			return;
 		}
-		if (profileStore.hasProfile(villager.getUniqueId())) {
-			cancelDeliveriesTo(villager.getUniqueId());
-		}
+		cancelDeliveriesTo(entity.getUniqueId());
 		// Even without a profile read: one kept unreadable is forgotten too
-		profileStore.remove(villager.getUniqueId());
+		profileStore.remove(entity.getUniqueId());
 	}
 
 	/**
-	 * True for a copy loaded under the id of a villager still in the world,
+	 * True for a copy loaded under the id of an entity still in the world,
 	 * which the server discards when it finds the two.
 	 */
-	private static boolean isCopyOfAnother(final Villager villager) {
-		final Entity holder = Bukkit.getEntity(villager.getUniqueId());
-		return holder != null && holder != villager;
+	private static boolean isCopyOfAnother(final Entity entity) {
+		final Entity holder = Bukkit.getEntity(entity.getUniqueId());
+		return holder != null && holder != entity;
+	}
+
+	/**
+	 * Carries a villager's profile over to the zombie villager it turns
+	 * into, and back to the villager it is cured into: each takes a new id.
+	 * Runs before the old entity is removed and the new one spawns.
+	 */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onEntityTransform(EntityTransformEvent event) {
+		final EntityTransformEvent.TransformReason reason =
+			event.getTransformReason();
+		if (reason == EntityTransformEvent.TransformReason.INFECTION
+			|| reason == EntityTransformEvent.TransformReason.CURED) {
+			profileStore.move(event.getEntity().getUniqueId(),
+				event.getTransformedEntity().getUniqueId());
+		}
 	}
 
 	private void cancelDeliveriesTo(UUID recipientId) {

@@ -148,6 +148,25 @@ public final class VillagerProfileStore {
 	}
 
 	/**
+	 * Keeps a villager's profile, and every other villager's tie to it,
+	 * under the new id its entity takes on turning into another, such as
+	 * a zombie villager and back. A part of it kept unreadable is let go.
+	 */
+	public synchronized void move(final UUID fromId, final UUID toId) {
+		final VillagerProfile profile = profiles.remove(fromId);
+		if (profile == null) {
+			return;
+		}
+		file.forget(VILLAGERS + "." + fromId);
+		profiles.put(toId, profile);
+		for (final VillagerProfile other : profiles.values()) {
+			other.getRelationships().replaceAll(tie -> tie.otherId().equals(fromId)
+				? new Relationship(tie.type(), toId, tie.otherName()) : tie);
+		}
+		file.markDirty();
+	}
+
+	/**
 	 * Ties two villagers together symmetrically, re-validating profiles,
 	 * caps and existing ties under the lock. Does not save; callers batch.
 	 *

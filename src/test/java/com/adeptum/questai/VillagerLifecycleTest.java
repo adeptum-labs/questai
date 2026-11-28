@@ -40,12 +40,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.bukkit.Location;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Villager;
+import org.bukkit.entity.ZombieVillager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.entity.VillagerCareerChangeEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
@@ -55,6 +58,7 @@ import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.VillagerMock;
+import org.mockbukkit.mockbukkit.entity.ZombieVillagerMock;
 import org.mockbukkit.mockbukkit.plugin.PluginMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
@@ -116,10 +120,10 @@ class VillagerLifecycleTest {
 		return new Location(world, x, 64, z);
 	}
 
-	private void removed(final Villager villager,
+	private void removed(final Entity entity,
 		final EntityRemoveEvent.Cause cause) {
 
-		server.getPluginManager().callEvent(new EntityRemoveEvent(villager, cause));
+		server.getPluginManager().callEvent(new EntityRemoveEvent(entity, cause));
 	}
 
 	/** Spawns a villager and lets naming answer and come back. */
@@ -410,6 +414,44 @@ class VillagerLifecycleTest {
 		profiles.flush();
 
 		assertFalse(YamlConfiguration.loadConfiguration(saved).contains(row));
+	}
+
+	/** The server fires the change before it removes the old entity. */
+	private void turned(final Entity from, final Entity into,
+		final EntityTransformEvent.TransformReason reason) {
+
+		server.getPluginManager().callEvent(
+			new EntityTransformEvent(from, List.of(into), reason));
+		removed(from, EntityRemoveEvent.Cause.TRANSFORMATION);
+	}
+
+	@Test
+	void aVillagerZombifiedAndCuredIsStillItself() {
+		final Villager villager = namedVillager(at(0, 0));
+		final String name = profiles.getName(villager.getUniqueId());
+		final ZombieVillager zombie =
+			new ZombieVillagerMock(server, UUID.randomUUID());
+		final Villager cured = new VillagerMock(server, UUID.randomUUID());
+
+		turned(villager, zombie, EntityTransformEvent.TransformReason.INFECTION);
+		assertEquals(name, profiles.getName(zombie.getUniqueId()));
+		turned(zombie, cured, EntityTransformEvent.TransformReason.CURED);
+
+		assertEquals(name, profiles.getName(cured.getUniqueId()));
+		assertFalse(profiles.hasProfile(villager.getUniqueId()));
+		assertFalse(profiles.hasProfile(zombie.getUniqueId()));
+	}
+
+	@Test
+	void aZombifiedVillagerThatDiesIsForgotten() {
+		final Villager villager = namedVillager(at(0, 0));
+		final ZombieVillager zombie =
+			new ZombieVillagerMock(server, UUID.randomUUID());
+		turned(villager, zombie, EntityTransformEvent.TransformReason.INFECTION);
+
+		removed(zombie, EntityRemoveEvent.Cause.DEATH);
+
+		assertFalse(profiles.hasProfile(zombie.getUniqueId()));
 	}
 
 	/** The server deletes a copy loaded under a living villager's id. */
