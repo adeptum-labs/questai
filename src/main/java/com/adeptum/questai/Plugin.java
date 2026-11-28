@@ -84,16 +84,9 @@ public class Plugin extends JavaPlugin implements Listener {
 			return;
 		}
 
-		// A player sits in front of an open dialogue for the whole of a call,
-		// so it is bounded to seconds rather than the library's minute, and
-		// given one further go rather than two. Left unbounded, a single hung
-		// request holds the window blank for three minutes before the
-		// fallback line ever shows.
+		final ModelSettings model = modelSettings(config);
 		final ChatClient chatClient = new OpenAiChatClient(apiKey.get(),
-			config.getString("openai.model", "gpt-5.4-nano"),
-			Duration.ofSeconds(
-				Math.max(1L, config.getLong("openai.timeout-seconds", 10))),
-			Math.max(0, config.getInt("openai.max-retries", 1)));
+			model.name(), model.timeout(), model.maxRetries());
 
 		final VillagerProfileStore profileStore = new VillagerProfileStore(this);
 		final QuestGenerationService questService =
@@ -216,6 +209,23 @@ public class Plugin extends JavaPlugin implements Listener {
 				environment.get(API_KEY_VARIABLE))
 			.filter(key -> key != null && !key.isBlank())
 			.findFirst();
+	}
+
+	/**
+	 * A player sits in front of an open dialogue for the whole of a call,
+	 * so the defaults bound it to seconds rather than the library's minute,
+	 * and give it one further go rather than two. Left unbounded, a single
+	 * hung request holds the window blank for three minutes before the
+	 * fallback line ever shows.
+	 */
+	static ModelSettings modelSettings(final FileConfiguration config) {
+		return new ModelSettings(config.getString("openai.model", "gpt-5.4-nano"),
+			Duration.ofSeconds(
+				Math.max(1L, config.getLong("openai.timeout-seconds", 10))),
+			Math.max(0, config.getInt("openai.max-retries", 1)));
+	}
+
+	record ModelSettings(String name, Duration timeout, int maxRetries) {
 	}
 
 	@EventHandler

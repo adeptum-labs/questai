@@ -29,6 +29,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -53,14 +54,13 @@ class PluginConfigTest {
 		final YamlConfiguration config = read("""
 			openai.api-key: "KEY"
 			openai.model: "gpt-test"
-			openai.timeout-seconds: 10
-			openai.max-retries: 1
+			openai.timeout-seconds: 20
+			openai.max-retries: 3
 			""");
 
 		assertEquals("KEY", config.getString("openai.api-key"));
-		assertEquals(10, config.getLong("openai.timeout-seconds", 30));
-		assertEquals(1, config.getInt("openai.max-retries", 9));
-		assertEquals("gpt-test", config.getString("openai.model", "fallback"));
+		assertEquals(new Plugin.ModelSettings("gpt-test",
+			Duration.ofSeconds(20), 3), Plugin.modelSettings(config));
 	}
 
 	@Test
@@ -68,9 +68,8 @@ class PluginConfigTest {
 		final YamlConfiguration config = read("openai.api-key: \"KEY\"\n");
 
 		assertEquals("KEY", config.getString("openai.api-key"));
-		assertEquals(30, config.getLong("openai.timeout-seconds", 30));
-		assertEquals(9, config.getInt("openai.max-retries", 9));
-		assertEquals("fallback", config.getString("openai.model", "fallback"));
+		assertEquals(new Plugin.ModelSettings("gpt-5.4-nano",
+			Duration.ofSeconds(10), 1), Plugin.modelSettings(config));
 	}
 
 	/** The trap: a block at "openai" hides the flat key sitting beside it. */
@@ -83,6 +82,17 @@ class PluginConfigTest {
 			""");
 
 		assertNull(config.getString("openai.api-key"));
+	}
+
+	@Test
+	void outOfRangeSettingsAreClamped() {
+		final YamlConfiguration config = read("""
+			openai.timeout-seconds: 0
+			openai.max-retries: -2
+			""");
+
+		assertEquals(new Plugin.ModelSettings("gpt-5.4-nano",
+			Duration.ofSeconds(1), 0), Plugin.modelSettings(config));
 	}
 
 	@Test
