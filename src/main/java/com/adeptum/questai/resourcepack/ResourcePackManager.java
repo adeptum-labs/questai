@@ -30,6 +30,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -125,12 +126,8 @@ public class ResourcePackManager {
 
 		try {
 			server = HttpServer.create(new InetSocketAddress(port), 0);
-			server.createContext("/questai-pack.zip", exchange -> {
-				exchange.getResponseHeaders().set("Content-Type", "application/zip");
-				exchange.sendResponseHeaders(200, packBytes.length);
-				exchange.getResponseBody().write(packBytes);
-				exchange.getResponseBody().close();
-			});
+			server.createContext("/questai-pack.zip",
+				exchange -> serve(exchange, packBytes));
 			server.setExecutor(null);
 			server.start();
 			plugin.getLogger().info("[ResourcePack] HTTP server started on port "
@@ -148,6 +145,17 @@ public class ResourcePackManager {
 				+ " or through a proxy. Set resourcepack.hostname in config.yml"
 				+ " to the public IP or DNS name where port " + port
 				+ " is reachable.");
+		}
+	}
+
+	/** Answers one download, its exchange closed however it ends. */
+	/* default */ static void serve(final HttpExchange exchange,
+		final byte[] pack) throws IOException {
+
+		try (exchange) {
+			exchange.getResponseHeaders().set("Content-Type", "application/zip");
+			exchange.sendResponseHeaders(200, pack.length);
+			exchange.getResponseBody().write(pack);
 		}
 	}
 

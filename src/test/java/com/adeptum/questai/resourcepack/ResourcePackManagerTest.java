@@ -23,8 +23,11 @@ package com.adeptum.questai.resourcepack;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.sun.net.httpserver.Headers;
+import com.sun.net.httpserver.HttpExchange;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +37,8 @@ import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 /**
  * Verifies the generated pack's structure: parseable JSON, matching
@@ -44,6 +49,20 @@ class ResourcePackManagerTest {
 
 	private static final Map<String, byte[]> ENTRIES =
 		ResourcePackManager.packEntries();
+
+	/** A download cut off part way still gives its connection back. */
+	@Test
+	void aFailedDownloadClosesItsExchange() throws IOException {
+		final HttpExchange exchange = mock(HttpExchange.class);
+		when(exchange.getResponseHeaders()).thenReturn(new Headers());
+		doThrow(new IOException("connection reset")).when(exchange)
+			.sendResponseHeaders(anyInt(), anyLong());
+
+		assertThrows(IOException.class,
+			() -> ResourcePackManager.serve(exchange, new byte[] {1, 2, 3}));
+
+		verify(exchange).close();
+	}
 
 	/** The same pack keeps its hash, so a client downloads it only once. */
 	@Test
