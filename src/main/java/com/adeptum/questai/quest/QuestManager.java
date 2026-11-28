@@ -300,6 +300,10 @@ public class QuestManager {
 		}
 
 		for (final QuestProgress progress : expired) {
+			// Ending one quest may have ended another meanwhile
+			if (!quests.remove(progress)) {
+				continue;
+			}
 			final Quest quest = progress.getQuest();
 			player.sendMessage("§cYour quest '"
 				+ quest.getTitle() + "' has expired.");
@@ -307,7 +311,6 @@ public class QuestManager {
 			if (questCleanup != null) {
 				questCleanup.accept(player, quest);
 			}
-			quests.remove(progress);
 		}
 		if (!expired.isEmpty()) {
 			removePlayerIfEmpty(player, quests);

@@ -22,6 +22,7 @@ package com.adeptum.questai.quest;
 
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -415,6 +416,28 @@ class QuestManagerTest {
 		updates.run();
 
 		assertFalse(questManager.hasActiveQuest(player));
+	}
+
+	/** Ending one quest can end another, such as a chain's next step. */
+	@Test
+	void aQuestEndedWhileAnotherExpiresIsNotExpiredToo() {
+		final Quest first = createKillQuest(5, "ZOMBIE");
+		final Quest second = createKillQuest(5, "SKELETON");
+		final Runnable updates = assignAndCaptureUpdates(first);
+		questManager.assignQuest(player, second);
+		questManager.getActiveQuests(player).forEach(progress -> progress
+			.setStartTime(System.currentTimeMillis()
+				- QuestProgress.DURATION_MILLIS - 1000));
+		final List<Quest> cleaned = new ArrayList<>();
+		questManager.setQuestCleanup((who, quest) -> {
+			cleaned.add(quest);
+			questManager.completeQuest(who, second);
+		});
+
+		updates.run();
+
+		assertEquals(List.of(first), cleaned);
+		verify(player, never()).sendMessage(contains("Kill SKELETON"));
 	}
 
 	private Quest createKillQuest(final int amount, final String target) {
