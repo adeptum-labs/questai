@@ -545,7 +545,11 @@ public class VillageFortification implements SubPlugin {
 
 	private void tick() {
 		final long now = System.currentTimeMillis();
-		worksStore.all().forEach((rowId, state) -> tickRow(rowId, state, now));
+		final Map<String, WorkState> rows = worksStore.all();
+		rows.forEach((rowId, state) -> tickRow(rowId, state, now));
+		// A village taken into another leaves no row to mend
+		mendCursors.keySet().retainAll(rows.keySet());
+		mendRings.keySet().retainAll(rows.keySet());
 	}
 
 	/** One bad row must not stop every other village's works from ticking. */
