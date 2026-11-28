@@ -26,6 +26,7 @@ import com.adeptum.questai.utility.ChatClient;
 import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.WorldBorder;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,6 +54,9 @@ class QuestGenerationServiceTest {
 	@BeforeEach
 	void setUp() {
 		mocks = MockitoAnnotations.openMocks(this);
+		final WorldBorder border = mock(WorldBorder.class);
+		when(border.isInside(any())).thenReturn(true);
+		when(world.getWorldBorder()).thenReturn(border);
 		service = new QuestGenerationService(plugin, chatClient);
 	}
 

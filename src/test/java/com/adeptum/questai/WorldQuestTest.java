@@ -408,7 +408,7 @@ class WorldQuestTest {
 	}
 
 	@Test
-	void aTreasureBeyondTheWorldBorderIsGivenUp() {
+	void aTreasureBeyondTheWorldBorderIsBuriedInsideIt() {
 		final Player player = server.addPlayer();
 		world.getWorldBorder().setCenter(0, 0);
 		world.getWorldBorder().setSize(200);
@@ -417,8 +417,29 @@ class WorldQuestTest {
 		final Quest quest =
 			takeOn(player, QuestObjective.Type.TREASURE, destination);
 
+		assertTrue(isActive(player, quest));
+		assertTrue(world.getWorldBorder().isInside(quest.getDestination()));
+		chestAt(quest.getDestination());
+		assertEquals(1, count(player, Material.FILLED_MAP));
+	}
+
+	/** Takes the player to a world all sea, where no place has ground. */
+	private Location outAtSea(final Player player) {
+		final AsyncChunkWorldMock sea =
+			new AsyncChunkWorldMock("sea", Material.WATER);
+		server.addWorld(sea);
+		player.teleport(sea.getSpawnLocation());
+		return new Location(sea, 5000, 64, 5000);
+	}
+
+	@Test
+	void aTreasureWithNoGroundAnywhereNearOrFarIsGivenUp() {
+		final Player player = server.addPlayer();
+
+		final Quest quest =
+			takeOn(player, QuestObjective.Type.TREASURE, outAtSea(player));
+
 		assertFalse(isActive(player, quest));
-		assertNotEquals(Material.CHEST, destination.getBlock().getType());
 		assertEquals(0, count(player, Material.FILLED_MAP));
 	}
 
@@ -426,14 +447,12 @@ class WorldQuestTest {
 	@Test
 	void aChainStepWhoseTrailIsLostKeepsTheChain() {
 		final Player player = server.addPlayer();
-		world.getWorldBorder().setCenter(0, 0);
-		world.getWorldBorder().setSize(200);
 		final Villager giver =
 			villagerNamed("Edric Stone", new Location(world, 0, 64, 0));
 		profiles.openChain(giver.getUniqueId(), player.getUniqueId(), 3,
 			"Far Away");
-		final Quest step = questTo(QuestObjective.Type.TREASURE,
-			new Location(world, 5000, 64, 5000));
+		final Quest step =
+			questTo(QuestObjective.Type.TREASURE, outAtSea(player));
 		step.setVillagerUuid(giver.getUniqueId());
 		step.setChainStep(2);
 		step.setChainLength(3);

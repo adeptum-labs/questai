@@ -32,7 +32,7 @@ import org.mockbukkit.mockbukkit.world.Coordinate;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
 /**
- * A flat mock world, grass up to y 63, whose blocks tell whether they can
+ * A flat mock world, grass or other ground up to y 63, whose blocks tell whether they can
  * be walked through, and that loads chunks asynchronously as Paper does:
  * at once, or, once a test holds them back, only when it lets them
  * finish, so it can step in while a load is under way.
@@ -47,7 +47,12 @@ public class AsyncChunkWorldMock extends WorldMock {
 	private boolean holding;
 
 	public AsyncChunkWorldMock(final String name) {
-		super(Material.GRASS_BLOCK, GROUND_Y);
+		this(name, Material.GRASS_BLOCK);
+	}
+
+	/** A world of other ground, up to the same height: water for a sea. */
+	public AsyncChunkWorldMock(final String name, final Material ground) {
+		super(ground, GROUND_Y);
 		setName(name);
 	}
 
