@@ -112,7 +112,11 @@ public final class TeleportStoneStore {
 
 	/** Gives up a village's stone, freeing it to issue another. */
 	public void release(final String rowId) {
-		if (rowId != null && issued.remove(rowId) != null) {
+		if (rowId == null) {
+			return;
+		}
+		file.forget(ROOT + "." + rowId);
+		if (issued.remove(rowId) != null) {
 			file.markDirty();
 		}
 	}
@@ -126,6 +130,7 @@ public final class TeleportStoneStore {
 		if (fromId == null || intoId == null || fromId.equals(intoId)) {
 			return;
 		}
+		file.forget(ROOT + "." + fromId);
 		final Entry from = issued.remove(fromId);
 		if (from == null) {
 			return;

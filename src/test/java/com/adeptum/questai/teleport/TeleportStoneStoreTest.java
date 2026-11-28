@@ -26,9 +26,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 import java.util.logging.Logger;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -43,7 +45,11 @@ class TeleportStoneStoreTest {
 	private static JavaPlugin pluginIn(final Path folder) {
 		final JavaPlugin plugin = mock(JavaPlugin.class);
 		when(plugin.getDataFolder()).thenReturn(folder.toFile());
-		when(plugin.getLogger()).thenReturn(Logger.getAnonymousLogger());
+		// Anonymous and detached so the malformed-row warning this suite
+		// deliberately provokes does not land in the build log
+		final Logger quiet = Logger.getAnonymousLogger();
+		quiet.setUseParentHandlers(false);
+		when(plugin.getLogger()).thenReturn(quiet);
 		return plugin;
 	}
 
@@ -75,6 +81,41 @@ class TeleportStoneStoreTest {
 
 		assertFalse(store.issued(ROW));
 		assertEquals(0, store.size());
+	}
+
+	@Test
+	void anUnreadableRecordStaysGoneOnceItsStoneIsReleased(
+		@TempDir final Path folder) throws Exception {
+
+		final Path file = withUnreadableRecord(folder, ROW);
+		final TeleportStoneStore store = store(folder);
+		store.issue(ROW, FIRST_HOLDER);
+		store.release(ROW);
+		store.flush();
+
+		assertFalse(YamlConfiguration.loadConfiguration(file.toFile())
+			.contains("stones." + ROW));
+	}
+
+	@Test
+	void anUnreadableRecordGoesWithTheVillageMergedAway(
+		@TempDir final Path folder) throws Exception {
+
+		final Path file = withUnreadableRecord(folder, "hawthorn");
+		final TeleportStoneStore store = store(folder);
+		store.merge("hawthorn", ROW);
+		store.flush();
+
+		assertFalse(YamlConfiguration.loadConfiguration(file.toFile())
+			.contains("stones.hawthorn"));
+	}
+
+	private static Path withUnreadableRecord(final Path folder,
+		final String rowId) throws Exception {
+
+		final Path file = folder.resolve("teleport-stones.yml");
+		Files.writeString(file, "stones:\n  " + rowId + ": scorched\n");
+		return file;
 	}
 
 	@Test
