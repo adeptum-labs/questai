@@ -45,6 +45,7 @@ class PluginConfigTest {
 	void flatKeysBesideTheApiKeyAllRead() {
 		final YamlConfiguration config = read("""
 			openai.api-key: "KEY"
+			openai.model: "gpt-test"
 			openai.timeout-seconds: 10
 			openai.max-retries: 1
 			""");
@@ -52,6 +53,7 @@ class PluginConfigTest {
 		assertEquals("KEY", config.getString("openai.api-key"));
 		assertEquals(10, config.getLong("openai.timeout-seconds", 30));
 		assertEquals(1, config.getInt("openai.max-retries", 9));
+		assertEquals("gpt-test", config.getString("openai.model", "fallback"));
 	}
 
 	@Test
@@ -61,6 +63,7 @@ class PluginConfigTest {
 		assertEquals("KEY", config.getString("openai.api-key"));
 		assertEquals(30, config.getLong("openai.timeout-seconds", 30));
 		assertEquals(9, config.getInt("openai.max-retries", 9));
+		assertEquals("fallback", config.getString("openai.model", "fallback"));
 	}
 
 	/** The trap: a block at "openai" hides the flat key sitting beside it. */

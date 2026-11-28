@@ -78,7 +78,7 @@ public class Plugin extends JavaPlugin implements Listener {
 
 		final OpenAiChatModel chatModel = OpenAiChatModel.builder()
 			.apiKey(apiKey)
-			.modelName("gpt-5.4-nano")
+			.modelName(config.getString("openai.model", "gpt-5.4-nano"))
 			// A player sits in front of an open dialogue for the whole of
 			// this call, so it is bounded to seconds rather than the
 			// library's minute, and given one further go rather than two.
