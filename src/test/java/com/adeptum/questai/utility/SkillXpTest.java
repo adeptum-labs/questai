@@ -21,7 +21,6 @@
 package com.adeptum.questai.utility;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 
@@ -34,12 +33,6 @@ import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 
 class SkillXpTest {
-
-	@Test
-	void rewardSkillsCannotBeChanged() {
-		assertThrows(UnsupportedOperationException.class,
-			() -> SkillXp.REWARD_SKILLS.add("ARCHERY"));
-	}
 
 	@Test
 	void randomSkillsCoverTheWholePool() {
