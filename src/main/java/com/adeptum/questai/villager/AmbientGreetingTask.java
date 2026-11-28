@@ -21,8 +21,7 @@
 package com.adeptum.questai.villager;
 
 import com.adeptum.questai.dialogue.ConversationManager;
-import java.util.HashMap;
-import java.util.Map;
+import com.adeptum.questai.utility.Cooldowns;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 import net.kyori.adventure.text.Component;
@@ -41,7 +40,6 @@ public final class AmbientGreetingTask implements Runnable {
 	private static final long GREETING_COOLDOWN_MILLIS = 5 * 60 * 1000L;
 	private static final long HINT_COOLDOWN_MILLIS = 30 * 1000L;
 	private static final long RECOGNITION_COOLDOWN_MILLIS = 10 * 60 * 1000L;
-	private static final int PRUNE_THRESHOLD = 256;
 	private static final double RANGE_XZ = 6;
 	private static final double RANGE_Y = 4;
 
@@ -49,9 +47,9 @@ public final class AmbientGreetingTask implements Runnable {
 	private final ConversationManager conversationManager;
 	/** Whether the player holds the parcel a delivery of theirs owes it. */
 	private final BiPredicate<Player, UUID> holdsParcelFor;
-	private final Map<PairKey, Long> lastGreeted = new HashMap<>();
-	private final Map<PairKey, Long> lastHinted = new HashMap<>();
-	private final Map<PairKey, Long> lastRecognized = new HashMap<>();
+	private final Cooldowns<PairKey> greetings = new Cooldowns<>();
+	private final Cooldowns<PairKey> hints = new Cooldowns<>();
+	private final Cooldowns<PairKey> recognitions = new Cooldowns<>();
 
 	/* default */ record PairKey(UUID villager, UUID player) {
 	}
@@ -141,31 +139,14 @@ public final class AmbientGreetingTask implements Runnable {
 	}
 
 	/* default */ boolean shouldGreet(final PairKey key, final long now) {
-		return shouldNotify(lastGreeted, key, now, GREETING_COOLDOWN_MILLIS);
+		return greetings.tryAcquire(key, now, GREETING_COOLDOWN_MILLIS);
 	}
 
 	/* default */ boolean shouldHint(final PairKey key, final long now) {
-		return shouldNotify(lastHinted, key, now, HINT_COOLDOWN_MILLIS);
+		return hints.tryAcquire(key, now, HINT_COOLDOWN_MILLIS);
 	}
 
 	/* default */ boolean shouldRecognize(final PairKey key, final long now) {
-		return shouldNotify(lastRecognized, key, now, RECOGNITION_COOLDOWN_MILLIS);
-	}
-
-	/**
-	 * Checks and records a notification cooldown for a villager-player pair.
-	 */
-	private static boolean shouldNotify(final Map<PairKey, Long> lastShown,
-		final PairKey key, final long now, final long cooldownMillis) {
-
-		final Long last = lastShown.get(key);
-		if (last != null && now - last < cooldownMillis) {
-			return false;
-		}
-		if (lastShown.size() > PRUNE_THRESHOLD) {
-			lastShown.values().removeIf(t -> now - t >= cooldownMillis);
-		}
-		lastShown.put(key, now);
-		return true;
+		return recognitions.tryAcquire(key, now, RECOGNITION_COOLDOWN_MILLIS);
 	}
 }
