@@ -36,6 +36,7 @@ import com.gmail.nossr50.api.ExperienceAPI;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -64,6 +65,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.map.MapViewMock;
 import org.mockbukkit.mockbukkit.plugin.PluginMock;
 import org.mockito.ArgumentCaptor;
@@ -491,6 +493,27 @@ class WorldQuestTest {
 		when(view.getTopInventory()).thenReturn(inventory);
 		when(view.getPlayer()).thenReturn(player);
 		server.getPluginManager().callEvent(new InventoryOpenEvent(view));
+	}
+
+	@Test
+	void aCompletedQuestIsNamedByItsTitle() {
+		final PlayerMock player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		takeOn(player, QuestObjective.Type.TREASURE, destination);
+
+		player.openInventory(chestAt(destination).getInventory());
+
+		assertTrue(messages(player)
+			.contains("§aYou have completed the quest: Far Away"));
+	}
+
+	private static List<String> messages(final PlayerMock player) {
+		final List<String> said = new ArrayList<>();
+		for (String message = player.nextMessage(); message != null;
+			message = player.nextMessage()) {
+			said.add(message);
+		}
+		return said;
 	}
 
 	@Test

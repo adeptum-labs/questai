@@ -368,7 +368,7 @@ public class ConversationManager {
 				questAcceptHandler.accept(player, quest);
 			}
 
-			player.sendMessage("\u00a7aYou have accepted the quest: " + quest.getDescription());
+			player.sendMessage("\u00a7aYou have accepted the quest: " + quest.getTitle());
 			player.playSound(player.getLocation(),
 				Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
 			endConversation(player);

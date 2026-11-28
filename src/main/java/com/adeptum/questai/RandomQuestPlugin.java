@@ -467,7 +467,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		final QuestProgress progress) {
 
 		if (!completeAndReward(player, progress, "§aYou have completed the quest: "
-			+ progress.getQuest().getDescription())) {
+			+ progress.getQuest().getTitle())) {
 			return false;
 		}
 		player.playSound(player.getLocation(),

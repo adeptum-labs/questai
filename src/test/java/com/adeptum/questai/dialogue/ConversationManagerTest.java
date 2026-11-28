@@ -175,9 +175,28 @@ class ConversationManagerTest {
 		verify(store, never()).clearChain(any(), any());
 	}
 
+	@Test
+	void acceptingAQuestNamesItByItsTitle() {
+		conversationManager = new ConversationManager(null, null,
+			mock(com.adeptum.questai.villager.VillagerProfileStore.class));
+		conversationManager.setQuestManager(
+			mock(com.adeptum.questai.quest.QuestManager.class));
+
+		answerQuest(0, 0, DialogueGui.OPTION_1_SLOT);
+
+		verify(player).sendMessage("\u00a7aYou have accepted the quest: Test Quest");
+	}
+
 	private void rejectQuest(final int chainStep, final int chainLength) {
+		answerQuest(chainStep, chainLength, DialogueGui.OPTION_4_SLOT);
+	}
+
+	private void answerQuest(final int chainStep, final int chainLength,
+		final int slot) {
+
 		final var quest = new com.adeptum.questai.model.world.quest.Quest();
 		quest.setTitle("Test Quest");
+		quest.setDescription("A long tale of what is to be done.");
 		quest.setChainStep(chainStep);
 		quest.setChainLength(chainLength);
 
@@ -190,10 +209,10 @@ class ConversationManagerTest {
 			.build();
 		injectConversation(player, state);
 
-		// The chain handling under test runs before the sound plays, and
-		// the Sound registry is unavailable without a server
+		// What is under test runs before the sound plays, and the Sound
+		// registry is unavailable without a server
 		try {
-			conversationManager.handleClick(player, DialogueGui.OPTION_4_SLOT);
+			conversationManager.handleClick(player, slot);
 		} catch (final Throwable ignored) {
 			// Expected off-server
 		}
