@@ -47,11 +47,6 @@ public final class CraftRoles {
 		return ACCEPTED.getOrDefault(role, Set.of());
 	}
 
-	/** Every role a commission price may be written in. */
-	public static Set<String> roles() {
-		return ACCEPTED.keySet();
-	}
-
 	private static Map<String, Set<Material>> roleTable() {
 		final Map<String, Set<Material>> roles = new LinkedHashMap<>();
 		roles.put("iron", materials(Material.IRON_INGOT));

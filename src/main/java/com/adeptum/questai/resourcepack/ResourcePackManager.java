@@ -180,10 +180,6 @@ public class ResourcePackManager {
 		return "0.0.0.0".equals(serverIp) ? "127.0.0.1" : serverIp;
 	}
 
-	public boolean isEnabled() {
-		return packBytes != null && server != null;
-	}
-
 	public void shutdown() {
 		if (server != null) {
 			server.stop(0);

@@ -21,7 +21,6 @@ public final class SiteSearch {
 	/** How broken a footprint may be before levelling it becomes a quarry. */
 	private static final int MAX_LEVEL_SPREAD = 5;
 
-	@Getter
 	private final SiteGround ground;
 	/** Why the ground was refused, for the donor to be told about. */
 	@Getter
