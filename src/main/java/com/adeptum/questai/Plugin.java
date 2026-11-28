@@ -54,6 +54,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -253,11 +255,33 @@ public class Plugin extends JavaPlugin implements Listener {
 	@Override
 	public void onDisable() {
 		HandlerList.unregisterAll((Listener) this);
-		plugins.forEach(SubPlugin::onDisable);
-		// Last, so whatever a sub-plugin changed while stopping is written too
-		storeFlushes.forEach(Runnable::run);
-		if (resourcePackManager != null) {
-			resourcePackManager.shutdown();
+		try {
+			shutDown(plugins, storeFlushes, getLogger());
+		} finally {
+			if (resourcePackManager != null) {
+				resourcePackManager.shutdown();
+			}
+		}
+	}
+
+	/**
+	 * Disables every sub-plugin, then saves every store: last, so whatever a
+	 * sub-plugin changed while stopping is written too, yet even when a
+	 * disable threw, and each on its own, so one failed save costs no other.
+	 */
+	static void shutDown(final List<SubPlugin> plugins,
+		final List<Runnable> flushes, final Logger logger) {
+
+		try {
+			plugins.forEach(SubPlugin::onDisable);
+		} finally {
+			for (final Runnable flush : flushes) {
+				try {
+					flush.run();
+				} catch (final RuntimeException e) {
+					logger.log(Level.SEVERE, "Could not save a store on stop", e);
+				}
+			}
 		}
 	}
 }

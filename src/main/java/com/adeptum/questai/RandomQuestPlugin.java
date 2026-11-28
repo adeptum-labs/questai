@@ -160,11 +160,15 @@ public class RandomQuestPlugin implements SubPlugin {
 
 	@Override
 	public void onDisable() {
-		gossipTask.cancel();
-		ambientGreetingTask.cancel();
-		questManager.cleanupAllQuests();
-		// After the cleanup, which forgets every chest and NPC it removes
-		placedEntityStore.flush();
+		try {
+			gossipTask.cancel();
+			ambientGreetingTask.cancel();
+			questManager.cleanupAllQuests();
+		} finally {
+			// After the cleanup, which forgets every chest and NPC it removes,
+			// and even when it threw, so what is still placed is on record
+			placedEntityStore.flush();
+		}
 	}
 
 	public QuestManager getQuestManager() {
