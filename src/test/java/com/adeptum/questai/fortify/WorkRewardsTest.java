@@ -5,31 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.HashSet;
 import java.util.Random;
-import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class WorkRewardsTest {
-
-	@Test
-	void skillsComeFromTheSharedPool() {
-		final Set<String> seen = new HashSet<>();
-		final Random rng = new Random(42);
-		for (int i = 0; i < 200; i++) {
-			seen.add(WorkRewards.pickSkill(rng));
-		}
-		assertEquals(Set.of("MINING", "WOODCUTTING", "EXCAVATION", "FISHING"),
-			seen);
-	}
-
-	@Test
-	void experienceBeatsAnOrdinaryQuest() {
-		for (final VillageWork work : VillageWork.values()) {
-			assertTrue(WorkRewards.xpFor(work) > 200,
-				work + " should out-reward a normal quest");
-		}
-	}
 
 	@Test
 	void gearNeverRollsWhenTheDrawMisses() {

@@ -44,6 +44,14 @@ class VillageWorkTest {
 	}
 
 	@Test
+	void experienceBeatsAnOrdinaryQuest() {
+		for (final VillageWork work : VillageWork.values()) {
+			assertTrue(work.getXpReward() > 200,
+				work + " should out-reward a normal quest");
+		}
+	}
+
+	@Test
 	void gearChancesStayProbabilities() {
 		for (final VillageWork work : VillageWork.values()) {
 			assertTrue(work.getGearChance() >= 0.0 && work.getGearChance() <= 1.0);

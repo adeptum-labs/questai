@@ -1,7 +1,6 @@
 package com.adeptum.questai.fortify;
 
 import com.adeptum.questai.mob.MobDrops;
-import com.adeptum.questai.utility.SkillXp;
 import java.util.Random;
 
 /**
@@ -15,15 +14,6 @@ import java.util.Random;
 public final class WorkRewards {
 
 	private WorkRewards() {
-	}
-
-	/** Which mcMMO skill this award lands in. */
-	public static String pickSkill(final Random rng) {
-		return SkillXp.randomRewardSkill(rng);
-	}
-
-	public static int xpFor(final VillageWork work) {
-		return work.getXpReward();
 	}
 
 	/** A gear draw at this project's rate, or null when it misses. */

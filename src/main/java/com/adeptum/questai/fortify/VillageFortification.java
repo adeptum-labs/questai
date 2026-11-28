@@ -1319,8 +1319,8 @@ public class VillageFortification implements SubPlugin {
 
 	private void reward(final Player player, final VillageWork work) {
 		SkillXp.award(player,
-			WorkRewards.pickSkill(ThreadLocalRandom.current()),
-			WorkRewards.xpFor(work));
+			SkillXp.randomRewardSkill(ThreadLocalRandom.current()),
+			work.getXpReward());
 		player.sendMessage("§6The village raises " + work.getDisplayName()
 			+ ", and remembers who paid for it.");
 
