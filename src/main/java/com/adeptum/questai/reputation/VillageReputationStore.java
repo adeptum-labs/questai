@@ -100,6 +100,7 @@ public final class VillageReputationStore {
 		if (fromId == null || intoId == null || fromId.equals(intoId)) {
 			return;
 		}
+		file.forget(ROOT + "." + fromId);
 		final Map<UUID, Entry> from = villages.remove(fromId);
 		if (from == null || from.isEmpty()) {
 			return;

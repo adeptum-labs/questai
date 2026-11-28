@@ -1,6 +1,7 @@
 package com.adeptum.questai.reputation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -160,6 +161,23 @@ class VillageReputationStoreTest {
 			saved.getString("reputation.broken." + broken + ".value"));
 		assertEquals(4,
 			saved.getInt("reputation." + ROW + "." + PLAYER + ".value"));
+	}
+
+	@Test
+	void aBadEntryGoesWithTheVillageMergedAway(@TempDir final Path folder)
+		throws Exception {
+
+		final Path file = folder.resolve("village-reputation.yml");
+		Files.writeString(file, "reputation:\n  hawthorn:\n    "
+			+ UUID.randomUUID() + ":\n      value: not-a-number\n");
+		final VillageReputationStore store =
+			new VillageReputationStore(pluginIn(folder));
+
+		store.mergeAt("hawthorn", ROW, NOON);
+		store.flush();
+
+		assertFalse(YamlConfiguration.loadConfiguration(file.toFile())
+			.contains("reputation.hawthorn"));
 	}
 
 	@Test
