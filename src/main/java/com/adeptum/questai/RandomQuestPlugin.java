@@ -70,6 +70,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -264,7 +265,12 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 		final double relicChance = progressChain(player, quest);
 		player.sendMessage(completionMessage);
-		rewardPlayer(player, quest, standingBefore);
+		try {
+			rewardPlayer(player, quest, standingBefore);
+		} catch (final RuntimeException e) {
+			plugin.getLogger().log(Level.WARNING, "[RandomQuestPlugin] Could not"
+				+ " reward " + player.getName() + " for " + quest.getTitle(), e);
+		}
 		maybeAwardRelic(player, relicChance);
 		return true;
 	}
@@ -553,21 +559,30 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
-	 * Buys a star fragment held in the player's main hand: consumes it,
-	 * pays a hefty reward, remembers the sale and rolls a boosted relic.
+	 * Buys a star fragment held in the player's main hand: pays a hefty
+	 * reward, consumes it, remembers the sale and rolls a boosted relic. The
+	 * fragment is taken only once paid for, so a payment that fails leaves
+	 * the player holding it and nothing to give back.
 	 *
-	 * @return true when a fragment was sold
+	 * @return true when the click was a fragment offered
 	 */
 	private boolean trySellFragment(Player player, Villager villager) {
 		final ItemStack hand = player.getInventory().getItemInMainHand();
 		if (!StarFragment.isFragment(hand)) {
 			return false;
 		}
-		hand.setAmount(hand.getAmount() - 1);
-
 		final String skill =
 			SkillXp.randomRewardSkill(ThreadLocalRandom.current());
-		SkillXp.award(player, skill, Starfall.SELL_XP);
+		try {
+			SkillXp.award(player, skill, Starfall.SELL_XP);
+		} catch (final RuntimeException e) {
+			plugin.getLogger().log(Level.WARNING, "[RandomQuestPlugin] Could not"
+				+ " pay " + player.getName() + " for a star fragment", e);
+			player.sendMessage("§eThe villager cannot take the fragment just now.");
+			return true;
+		}
+		hand.setAmount(hand.getAmount() - 1);
+
 		player.sendMessage("§b" + profileStore.getName(villager.getUniqueId())
 			+ " turns the fragment over in wonder — §a" + Starfall.SELL_XP
 			+ " MCMMO XP in " + skill + "!");

@@ -467,6 +467,49 @@ class WorldQuestTest {
 	}
 
 	@Test
+	void aRewardThatFailsStillSendsTheFoundVillagerHome() {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		takeOn(player, QuestObjective.Type.FIND_NPC, destination);
+		final Villager hidden = hiddenVillagerAt(destination);
+		failingXp();
+
+		click(player, hidden);
+
+		assertFalse(hidden.isValid());
+	}
+
+	private void failingXp() {
+		xp.when(() -> ExperienceAPI.addXP(any(Player.class), anyString(),
+			anyInt(), anyString())).thenThrow(new IllegalStateException("no profile"));
+	}
+
+	@Test
+	void aFragmentIsKeptWhenItsRewardFails() {
+		final Player player = server.addPlayer();
+		final Villager buyer =
+			villagerNamed("Edric Stone", new Location(world, 0, 64, 0));
+		player.getInventory().setItemInMainHand(StarFragment.create());
+		failingXp();
+
+		click(player, buyer);
+
+		assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
+	}
+
+	@Test
+	void aFragmentSoldIsTaken() {
+		final Player player = server.addPlayer();
+		final Villager buyer =
+			villagerNamed("Edric Stone", new Location(world, 0, 64, 0));
+		player.getInventory().setItemInMainHand(StarFragment.create());
+
+		click(player, buyer);
+
+		assertTrue(player.getInventory().getItemInMainHand().isEmpty());
+	}
+
+	@Test
 	void anotherPlayerFindingTheVillagerCompletesNothing() {
 		final Player seeker = server.addPlayer();
 		final Location destination = new Location(world, 900, 64, 900);
