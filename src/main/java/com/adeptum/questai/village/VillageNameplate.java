@@ -102,7 +102,7 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 	private final VillageMerger merger;
 	private final boolean enabled;
 
-	/** The village name each player was last greeted in. */
+	/** The id of the village each player was last greeted in. */
 	private final Map<UUID, String> inside = new HashMap<>();
 	private final Map<UUID, Integer> misses = new HashMap<>();
 	private final Set<VillageKey> naming = new HashSet<>();
@@ -214,9 +214,10 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 	}
 
 	/**
-	 * Shows the title once per stay. A different name while already greeted
-	 * means the player walked straight from one village into another, which
-	 * greets again without requiring a spell outside.
+	 * Shows the title once per stay. A different village while already
+	 * greeted means the player walked straight from one into another, which
+	 * greets again without requiring a spell outside, even when both bear
+	 * the same name.
 	 *
 	 * <p>The standing rides in the subtitle, which the client already draws
 	 * smaller than the name it sits under. It is read at the moment of the
@@ -225,10 +226,10 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 	 */
 	private void greet(final Player player, final NamedVillage village) {
 		misses.remove(player.getUniqueId());
-		if (village.name().equals(inside.get(player.getUniqueId()))) {
+		if (village.id().equals(inside.get(player.getUniqueId()))) {
 			return;
 		}
-		inside.put(player.getUniqueId(), village.name());
+		inside.put(player.getUniqueId(), village.id());
 		final int rep = standingIn(village, player.getUniqueId());
 		player.showTitle(Title.title(
 			Component.text(village.name(), NamedTextColor.GOLD),
@@ -275,7 +276,7 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 		}
 	}
 
-	/** The name the player is currently greeted under, or null when outside. */
+	/** The village the player is currently greeted in, or null when outside. */
 	/* default */ String insideOf(final UUID playerId) {
 		return inside.get(playerId);
 	}

@@ -123,8 +123,10 @@ class VillageNameplateTest {
 			"Ravenhollow");
 	}
 
+	/** The name of the village the player is greeted in, or null. */
 	private String stateOf(final PlayerMock player) {
-		return nameplate.insideOf(player.getUniqueId());
+		final String id = nameplate.insideOf(player.getUniqueId());
+		return id == null ? null : registry.byRowId(id).name();
 	}
 
 	@Test
@@ -244,6 +246,21 @@ class VillageNameplateTest {
 		player.setLocation(at(200, 0));
 		nameplate.tick();
 		assertEquals("Frostmere", stateOf(player));
+	}
+
+	@Test
+	void crossingBetweenVillagesOfOneNameGreetsAgain() {
+		claimRavenhollow();
+		final NamedVillage twin = registry.claim(
+			VillageKey.from(world.getUID(), 200, 0), at(200, 0), "Ravenhollow");
+		final PlayerMock player = server.addPlayer();
+		player.setLocation(at(0, 0));
+		nameplate.tick();
+
+		player.setLocation(at(200, 0));
+		nameplate.tick();
+
+		assertEquals(twin.id(), nameplate.insideOf(player.getUniqueId()));
 	}
 
 	@Test
