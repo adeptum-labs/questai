@@ -22,8 +22,10 @@ package com.adeptum.questai.mob;
 
 import com.adeptum.questai.SubPlugin;
 import com.adeptum.questai.utility.SpawnGround;
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -58,7 +60,7 @@ public class MobForge implements SubPlugin {
 	private static final long VOICE_INTERVAL_TICKS = 60L;
 
 	private static final Map<GearEnchant, Enchantment> ENCHANTMENTS =
-		Map.ofEntries(
+		everyOneMapped(Map.ofEntries(
 			Map.entry(GearEnchant.SHARPNESS, Enchantment.SHARPNESS),
 			Map.entry(GearEnchant.FIRE_ASPECT, Enchantment.FIRE_ASPECT),
 			Map.entry(GearEnchant.KNOCKBACK, Enchantment.KNOCKBACK),
@@ -70,7 +72,7 @@ public class MobForge implements SubPlugin {
 				Enchantment.PROJECTILE_PROTECTION),
 			Map.entry(GearEnchant.THORNS, Enchantment.THORNS),
 			Map.entry(GearEnchant.QUICK_CHARGE, Enchantment.QUICK_CHARGE),
-			Map.entry(GearEnchant.PIERCING, Enchantment.PIERCING));
+			Map.entry(GearEnchant.PIERCING, Enchantment.PIERCING)));
 
 	private final Random random = new Random();
 	private final JavaPlugin plugin;
@@ -269,5 +271,18 @@ public class MobForge implements SubPlugin {
 				ENCHANTMENTS.get(entry.getKey()), entry.getValue());
 		}
 		return item;
+	}
+
+	/** Fails at the start, not once a roll comes up an unmapped one. */
+	private static Map<GearEnchant, Enchantment> everyOneMapped(
+		final Map<GearEnchant, Enchantment> mapped) {
+
+		final Set<GearEnchant> unmapped = EnumSet.allOf(GearEnchant.class);
+		unmapped.removeAll(mapped.keySet());
+		if (!unmapped.isEmpty()) {
+			throw new IllegalStateException(
+				"No enchantment for gear enchants " + unmapped);
+		}
+		return mapped;
 	}
 }
