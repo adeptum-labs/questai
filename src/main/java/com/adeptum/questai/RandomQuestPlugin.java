@@ -149,8 +149,9 @@ public class RandomQuestPlugin implements SubPlugin {
 	private Standings standings;
 	/**
 	 * Villagers asked or waiting to be named. Like the queue and the count,
-	 * server thread only, as every trigger (the enable sweep, spawns and
-	 * entity loads) and every model reply runs there: no lock needed. Both
+	 * server thread only, as every trigger (the enable sweep, spawns,
+	 * entity loads, the gossip round and a click) and every model reply
+	 * runs there: no lock needed. Both
 	 * hold ids: a chunk loaded again brings each villager back as a new
 	 * entity, which is looked up when its turn or its name comes.
 	 */
