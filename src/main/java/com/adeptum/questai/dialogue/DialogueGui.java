@@ -82,7 +82,8 @@ public final class DialogueGui {
 	 * their marker holder rather than by parsing the view title.
 	 */
 	public static boolean isDialogueInventory(final InventoryView view) {
-		return view.getTopInventory().getHolder() instanceof DialogueHolder;
+		final Inventory top = view.getTopInventory();
+		return top != null && top.getHolder() instanceof DialogueHolder;
 	}
 
 	/** Marker holder identifying dialogue inventories. */

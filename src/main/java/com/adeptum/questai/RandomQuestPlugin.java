@@ -29,6 +29,7 @@ import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.quest.DeliveryPackage;
 import com.adeptum.questai.quest.PlacedEntityStore;
+import com.adeptum.questai.quest.QuestLogGui;
 import com.adeptum.questai.quest.QuestManager;
 import com.adeptum.questai.quest.QuestProgress;
 import com.adeptum.questai.quest.QuestRewards;
@@ -166,6 +167,7 @@ public class RandomQuestPlugin implements SubPlugin {
 				ambientGreetingTask.cancel();
 			}
 			questManager.cleanupAllQuests();
+			closeWindows();
 		} finally {
 			try {
 				namer.sightLoaded();
@@ -174,6 +176,24 @@ public class RandomQuestPlugin implements SubPlugin {
 				// removes, and even when it threw, so what is still placed
 				// is on record
 				placedEntityStore.flush();
+			}
+		}
+	}
+
+	/**
+	 * Closes the dialogue and quest log windows: once this plugin's
+	 * listeners are gone, as after a reload, they are plain chests whose
+	 * buttons can be taken. Run after the quests are cleaned up, and each
+	 * dialogue ended first, so closing schedules nothing more.
+	 */
+	private void closeWindows() {
+		for (final Player player : Bukkit.getOnlinePlayers()) {
+			if (DialogueGui.isDialogueInventory(player.getOpenInventory())) {
+				conversationManager.endConversation(player);
+			}
+			if (DialogueGui.isDialogueInventory(player.getOpenInventory())
+				|| QuestLogGui.isQuestLogInventory(player.getOpenInventory())) {
+				player.closeInventory();
 			}
 		}
 	}

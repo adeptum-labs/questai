@@ -73,7 +73,8 @@ public final class QuestLogGui {
 	 * their marker holder rather than by parsing the view title.
 	 */
 	public static boolean isQuestLogInventory(final InventoryView view) {
-		return view.getTopInventory().getHolder() instanceof QuestLogHolder;
+		final Inventory top = view.getTopInventory();
+		return top != null && top.getHolder() instanceof QuestLogHolder;
 	}
 
 	/** Marker holder identifying quest log inventories. */

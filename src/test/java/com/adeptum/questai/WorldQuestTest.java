@@ -21,10 +21,12 @@
 package com.adeptum.questai;
 
 import com.adeptum.questai.dialogue.ConversationManager;
+import com.adeptum.questai.dialogue.DialogueGui;
 import com.adeptum.questai.event.VillageEventManager;
 import com.adeptum.questai.fortify.VillageFortification;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
+import com.adeptum.questai.quest.QuestLogGui;
 import com.adeptum.questai.quest.QuestSystem;
 import com.adeptum.questai.quest.QuestTags;
 import com.adeptum.questai.reputation.Standings;
@@ -59,6 +61,7 @@ import org.bukkit.entity.Villager;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
@@ -1000,6 +1003,20 @@ class WorldQuestTest {
 		file.getParentFile().mkdirs();
 		Files.writeString(file.toPath(), placed);
 		questsOn(questSystem(), prompt -> "Edric Stone").onEnable();
+	}
+
+	/** After a reload their buttons would be items anyone could take. */
+	@Test
+	void aStopClosesTheDialogueAndQuestLogWindows() {
+		final PlayerMock talking = server.addPlayer();
+		final PlayerMock reading = server.addPlayer();
+		talking.openInventory(DialogueGui.createThinking("Edric Stone", "FARMER"));
+		reading.openInventory(QuestLogGui.create(List.of()));
+
+		quests.onDisable();
+
+		assertEquals(InventoryType.CRAFTING, talking.getOpenInventory().getType());
+		assertEquals(InventoryType.CRAFTING, reading.getOpenInventory().getType());
 	}
 
 	/** As after a start that threw before its quests were set up. */
