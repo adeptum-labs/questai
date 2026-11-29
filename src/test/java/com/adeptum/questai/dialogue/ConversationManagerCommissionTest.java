@@ -6,6 +6,7 @@ import com.adeptum.questai.craft.CommissionOrder;
 import com.adeptum.questai.craft.CommissionStore;
 import com.adeptum.questai.fortify.VillageWorksStore;
 import com.adeptum.questai.fortify.WorkState;
+import com.adeptum.questai.quest.QuestManager;
 import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import java.lang.reflect.Method;
@@ -43,12 +44,17 @@ class ConversationManagerCommissionTest {
 		store = mock(CommissionStore.class);
 		worksStore = mock(VillageWorksStore.class);
 		standings = mock(Standings.class);
-		manager = new ConversationManager(null, null,
-			mock(VillagerProfileStore.class));
-		manager.setCommissionDesk(
-			new CommissionDesk(store, worksStore, standings));
-		manager.setCommissionOrderHandler((p, row, smith, piece) -> { });
-		manager.setCommissionCollectHandler((p, row) -> { });
+		manager = managerWith(new DialogueFeatures(null, null,
+			new DialogueFeatures.Commissions(
+				new CommissionDesk(store, worksStore, standings),
+				(p, row, smith, piece) -> { }, (p, row) -> { })));
+	}
+
+	private ConversationManager managerWith(final DialogueFeatures features) {
+		return new ConversationManager(null, null,
+			mock(VillagerProfileStore.class),
+			new QuestGiving(mock(QuestManager.class), null, (who, quest) -> { }),
+			standings, features);
 	}
 
 	@AfterEach
@@ -149,10 +155,7 @@ class ConversationManagerCommissionTest {
 	@Test
 	void anUnwiredDeskDrawsNothingAtAll() {
 		village(4, 100);
-		final ConversationManager bare =
-			new ConversationManager(null, null,
-				mock(VillagerProfileStore.class));
-		manager = bare;
+		manager = managerWith(DialogueFeatures.NONE);
 
 		assertNull(call("commissionOffer", server.addPlayer(), stateFor(SMITH)));
 		assertEquals(false, call("canCollectCommission", server.addPlayer(),

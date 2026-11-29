@@ -21,6 +21,8 @@
 package com.adeptum.questai;
 
 import com.adeptum.questai.dialogue.ConversationManager;
+import com.adeptum.questai.dialogue.DialogueFeatures;
+import com.adeptum.questai.dialogue.QuestGiving;
 import com.adeptum.questai.event.VillageEventManager;
 import com.adeptum.questai.fortify.VillageFortification;
 import com.adeptum.questai.fortify.VillageWorksStore;
@@ -94,12 +96,6 @@ public class Plugin extends JavaPlugin {
 
 		final VillagerProfileStore profileStore = new VillagerProfileStore(this);
 		storeFlushes.add(profileStore::flush);
-		final QuestGenerationService questService =
-			new QuestGenerationService(this, chatClient, profileStore);
-		final ConversationManager conversationManager =
-			new ConversationManager(this, chatClient, profileStore);
-		conversationManager.setQuestService(questService);
-
 		final PluginManager pm = getServer().getPluginManager();
 
 		// Wider than EVENT_RADIUS: the stored centre is wherever the
@@ -118,23 +114,10 @@ public class Plugin extends JavaPlugin {
 		storeFlushes.add(worksStore::flush);
 		final VillageFortification fortification = new VillageFortification(
 			this, registry, worksStore, profileStore, mobForge);
-		// A disabled fortify keeps its donation entry out of the dialogue GUI
-		if (fortification.isEnabled()) {
-			conversationManager.setWorksStore(worksStore);
-			conversationManager.setWorkDonationHandler(fortification::donate);
-			conversationManager.setWorksBuildable(fortification::canBuild);
-		}
-		conversationManager.setStandings(standings);
 		final TeleportStoneStore teleportStoneStore = new TeleportStoneStore(this);
 		storeFlushes.add(teleportStoneStore::flush);
 		final VillageTeleportStones teleportStones = new VillageTeleportStones(
 			this, registry, teleportStoneStore);
-		// A disabled teleport feature keeps its claim entry out of the GUI
-		if (teleportStones.isEnabled()) {
-			conversationManager.setRegistry(registry);
-			conversationManager.setStoneClaimHandler(teleportStones::grant);
-			conversationManager.setStoneIssuedCheck(teleportStones::stoneIssued);
-		}
 		final CommissionStore commissionStore = new CommissionStore(this);
 		storeFlushes.add(commissionStore::flush);
 		final CommissionDesk commissionDesk =
@@ -142,17 +125,21 @@ public class Plugin extends JavaPlugin {
 		final VillageCommissions commissions = new VillageCommissions(this,
 			commissionStore, commissionDesk, new VillageCommissions.Parties(
 				registry, profileStore, mobForge, standings));
-		// A disabled commissions feature keeps the craftsman's entry out of
-		// the dialogue GUI
-		if (commissions.isEnabled()) {
-			conversationManager.setCommissionDesk(commissionDesk);
-			conversationManager.setCommissionOrderHandler(commissions::order);
-			conversationManager.setCommissionCollectHandler(commissions::collect);
-		}
+		// A feature turned off keeps its entry out of the dialogue GUI
+		final DialogueFeatures features = new DialogueFeatures(
+			fortification.isEnabled() ? new DialogueFeatures.Works(worksStore,
+				fortification::canBuild, fortification::donate) : null,
+			teleportStones.isEnabled() ? new DialogueFeatures.Stones(registry,
+				teleportStones::stoneIssued, teleportStones::grant) : null,
+			commissions.isEnabled() ? new DialogueFeatures.Commissions(
+				commissionDesk, commissions::order, commissions::collect) : null);
 		final QuestSystem quests = QuestSystem.create(this, profileStore,
 			standings, eventManager, fortification);
-		conversationManager.setQuestManager(quests.manager());
-		conversationManager.setQuestAcceptHandler(quests.staging()::accept);
+		final ConversationManager conversationManager = new ConversationManager(
+			this, chatClient, profileStore, new QuestGiving(quests.manager(),
+				new QuestGenerationService(this, chatClient, profileStore),
+				quests.staging()::accept),
+			standings, features);
 		final RandomQuestPlugin randomQuestPlugin = new RandomQuestPlugin(this,
 			conversationManager, chatClient, profileStore, standings, quests);
 		final WanderingPeasantPlugin peasantPlugin = new WanderingPeasantPlugin(

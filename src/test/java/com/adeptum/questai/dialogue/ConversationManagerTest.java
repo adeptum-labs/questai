@@ -20,8 +20,13 @@
 
 package com.adeptum.questai.dialogue;
 
+import com.adeptum.questai.model.world.quest.Quest;
+import com.adeptum.questai.quest.QuestManager;
+import com.adeptum.questai.reputation.Standings;
+import com.adeptum.questai.villager.VillagerProfileStore;
 import java.lang.reflect.Method;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,8 +52,17 @@ class ConversationManagerTest {
 	void setUp() {
 		mocks = MockitoAnnotations.openMocks(this);
 		when(player.getUniqueId()).thenReturn(UUID.randomUUID());
-		conversationManager = new ConversationManager(null, null,
-			mock(com.adeptum.questai.villager.VillagerProfileStore.class));
+		conversationManager = managerWith(mock(VillagerProfileStore.class),
+			(who, quest) -> { });
+	}
+
+	private static ConversationManager managerWith(
+		final VillagerProfileStore store,
+		final BiConsumer<Player, Quest> onAccepted) {
+
+		return new ConversationManager(null, null, store,
+			new QuestGiving(mock(QuestManager.class), null, onAccepted),
+			mock(Standings.class), DialogueFeatures.NONE);
 	}
 
 	@AfterEach
@@ -151,12 +165,8 @@ class ConversationManagerTest {
 
 	@Test
 	void rejectingChainStepClearsTheChain() {
-		final com.adeptum.questai.villager.VillagerProfileStore store =
-			mock(com.adeptum.questai.villager.VillagerProfileStore.class);
-		final com.adeptum.questai.quest.QuestManager questManager =
-			mock(com.adeptum.questai.quest.QuestManager.class);
-		conversationManager = new ConversationManager(null, null, store);
-		conversationManager.setQuestManager(questManager);
+		final VillagerProfileStore store = mock(VillagerProfileStore.class);
+		conversationManager = managerWith(store, (who, quest) -> { });
 
 		final UUID playerId = player.getUniqueId();
 		rejectQuest(2, 3);
@@ -165,12 +175,8 @@ class ConversationManagerTest {
 
 	@Test
 	void rejectingPlainQuestLeavesChainsAlone() {
-		final com.adeptum.questai.villager.VillagerProfileStore store =
-			mock(com.adeptum.questai.villager.VillagerProfileStore.class);
-		final com.adeptum.questai.quest.QuestManager questManager =
-			mock(com.adeptum.questai.quest.QuestManager.class);
-		conversationManager = new ConversationManager(null, null, store);
-		conversationManager.setQuestManager(questManager);
+		final VillagerProfileStore store = mock(VillagerProfileStore.class);
+		conversationManager = managerWith(store, (who, quest) -> { });
 
 		rejectQuest(0, 0);
 		verify(store, never()).clearChain(any(), any());
@@ -178,11 +184,6 @@ class ConversationManagerTest {
 
 	@Test
 	void acceptingAQuestNamesItByItsTitle() {
-		conversationManager = new ConversationManager(null, null,
-			mock(com.adeptum.questai.villager.VillagerProfileStore.class));
-		conversationManager.setQuestManager(
-			mock(com.adeptum.questai.quest.QuestManager.class));
-
 		answerQuest(0, 0, DialogueGui.OPTION_1_SLOT);
 
 		verify(player).sendMessage("\u00a7aYou have accepted the quest: Test Quest");
@@ -191,12 +192,8 @@ class ConversationManagerTest {
 	/** A quest's find whose ground is loaded may be lost at once. */
 	@Test
 	void aQuestIsToldAcceptedBeforeAnythingItsAcceptingSays() {
-		conversationManager = new ConversationManager(null, null,
-			mock(com.adeptum.questai.villager.VillagerProfileStore.class));
-		conversationManager.setQuestManager(
-			mock(com.adeptum.questai.quest.QuestManager.class));
-		conversationManager.setQuestAcceptHandler((who, quest) ->
-			who.sendMessage("The trail has gone cold."));
+		conversationManager = managerWith(mock(VillagerProfileStore.class),
+			(who, quest) -> who.sendMessage("The trail has gone cold."));
 
 		answerQuest(0, 0, DialogueGui.OPTION_1_SLOT);
 
@@ -213,7 +210,7 @@ class ConversationManagerTest {
 	private void answerQuest(final int chainStep, final int chainLength,
 		final int slot) {
 
-		final var quest = new com.adeptum.questai.model.world.quest.Quest();
+		final var quest = new Quest();
 		quest.setTitle("Test Quest");
 		quest.setDescription("A long tale of what is to be done.");
 		quest.setChainStep(chainStep);

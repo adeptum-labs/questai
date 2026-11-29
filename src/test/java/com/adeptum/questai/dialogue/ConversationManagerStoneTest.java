@@ -23,6 +23,8 @@ package com.adeptum.questai.dialogue;
 import com.adeptum.questai.fortify.VillageWork;
 import com.adeptum.questai.fortify.VillageWorksStore;
 import com.adeptum.questai.fortify.WorkState;
+import com.adeptum.questai.quest.QuestManager;
+import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.teleport.TeleportStoneStore;
 import com.adeptum.questai.teleport.VillageTeleportStone;
 import com.adeptum.questai.teleport.VillageTeleportStones;
@@ -82,11 +84,14 @@ class ConversationManagerStoneTest {
 			new VillageTeleportStones(plugin, registry, stoneStore);
 
 		manager = new ConversationManager(null, null,
-			mock(VillagerProfileStore.class));
-		manager.setWorksStore(worksStore);
-		manager.setRegistry(mock(VillageRegistry.class));
-		manager.setStoneClaimHandler((player, rowId) -> { });
-		manager.setStoneIssuedCheck(stones::stoneIssued);
+			mock(VillagerProfileStore.class),
+			new QuestGiving(mock(QuestManager.class), null, (who, quest) -> { }),
+			mock(Standings.class), new DialogueFeatures(
+				new DialogueFeatures.Works(worksStore, work -> true,
+					(player, rowId) -> { }),
+				new DialogueFeatures.Stones(mock(VillageRegistry.class),
+					stones::stoneIssued, (player, rowId) -> { }),
+				null));
 	}
 
 	@AfterEach

@@ -21,13 +21,10 @@
 package com.adeptum.questai.dialogue;
 
 import com.adeptum.questai.craft.Commission;
-import com.adeptum.questai.craft.CommissionDesk;
 import com.adeptum.questai.craft.CommissionGate;
 import com.adeptum.questai.craft.CommissionOrder;
-import com.adeptum.questai.craft.CommissionOrders;
 import com.adeptum.questai.fortify.MaterialTally;
 import com.adeptum.questai.fortify.VillageWork;
-import com.adeptum.questai.fortify.VillageWorksStore;
 import com.adeptum.questai.fortify.WorkState;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
@@ -40,7 +37,6 @@ import com.adeptum.questai.utility.AiChat;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.Cooldowns;
 import com.adeptum.questai.village.NamedVillage;
-import com.adeptum.questai.village.VillageRegistry;
 import com.adeptum.questai.villager.ChainState;
 import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.Relationship;
@@ -54,7 +50,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
-import java.util.function.Predicate;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -92,98 +87,38 @@ public class ConversationManager {
 	/** When each player may next be answered by the model. Server thread. */
 	private final Cooldowns<UUID> quiet = new Cooldowns<>();
 
-	private QuestManager questManager;
-	private QuestGenerationService questService;
-	private BiConsumer<Player, Quest> questAcceptHandler;
-	private VillageWorksStore worksStore;
-	private Predicate<VillageWork> worksBuildable = work -> true;
-	private BiConsumer<Player, String> workDonationHandler;
-	private Standings standings;
-	private VillageRegistry registry;
-	private BiConsumer<Player, String> stoneClaimHandler;
-	private Predicate<String> stoneIssuedCheck;
-	private CommissionDesk commissionDesk;
-	private CommissionOrders commissionOrderHandler;
-	private BiConsumer<Player, String> commissionCollectHandler;
+	private final QuestManager questManager;
+	private final QuestGenerationService questService;
+	private final BiConsumer<Player, Quest> questAccepted;
+	private final Standings standings;
+	private final DialogueFeatures.Works works;
+	private final DialogueFeatures.Stones stones;
+	private final DialogueFeatures.Commissions commissions;
 
 	public ConversationManager(final JavaPlugin plugin, final ChatClient chatClient,
-		final VillagerProfileStore profileStore) {
+		final VillagerProfileStore profileStore, final QuestGiving quests,
+		final Standings standings, final DialogueFeatures features) {
 
-		this(plugin, chatClient, profileStore, System::currentTimeMillis);
+		this(plugin, chatClient, profileStore, quests, standings, features,
+			System::currentTimeMillis);
 	}
 
 	/* default */ ConversationManager(final JavaPlugin plugin,
 		final ChatClient chatClient, final VillagerProfileStore profileStore,
-		final LongSupplier clock) {
+		final QuestGiving quests, final Standings standings,
+		final DialogueFeatures features, final LongSupplier clock) {
 
 		this.plugin = plugin;
 		this.chatClient = chatClient;
 		this.profileStore = profileStore;
-		this.clock = clock;
-	}
-
-	public void setQuestManager(final QuestManager questManager) {
-		this.questManager = questManager;
-	}
-
-	public void setQuestService(final QuestGenerationService questService) {
-		this.questService = questService;
-	}
-
-	public void setQuestAcceptHandler(final BiConsumer<Player, Quest> handler) {
-		this.questAcceptHandler = handler;
-	}
-
-	public void setWorksStore(final VillageWorksStore worksStore) {
-		this.worksStore = worksStore;
-	}
-
-	/** Tells which tiers can be built, and so may be asked materials for. */
-	public void setWorksBuildable(final Predicate<VillageWork> buildable) {
-		this.worksBuildable = buildable;
-	}
-
-	/** Called with the player and the village row id when they donate. */
-	public void setWorkDonationHandler(
-		final BiConsumer<Player, String> handler) {
-
-		this.workDonationHandler = handler;
-	}
-
-	public void setStandings(final Standings standings) {
+		this.questManager = quests.manager();
+		this.questService = quests.generator();
+		this.questAccepted = quests.onAccepted();
 		this.standings = standings;
-	}
-
-	public void setRegistry(final VillageRegistry registry) {
-		this.registry = registry;
-	}
-
-	/** Called with the player and village row id when they claim a stone. */
-	public void setStoneClaimHandler(
-		final BiConsumer<Player, String> handler) {
-
-		this.stoneClaimHandler = handler;
-	}
-
-	/** Answers whether a village's stone is already out in the world. */
-	public void setStoneIssuedCheck(final Predicate<String> check) {
-		this.stoneIssuedCheck = check;
-	}
-
-	public void setCommissionDesk(final CommissionDesk desk) {
-		this.commissionDesk = desk;
-	}
-
-	/** Called when the player agrees to a piece the craftsman named. */
-	public void setCommissionOrderHandler(final CommissionOrders handler) {
-		this.commissionOrderHandler = handler;
-	}
-
-	/** Called with the player and village row id when they collect. */
-	public void setCommissionCollectHandler(
-		final BiConsumer<Player, String> handler) {
-
-		this.commissionCollectHandler = handler;
+		this.works = features.works();
+		this.stones = features.stones();
+		this.commissions = features.commissions();
+		this.clock = clock;
 	}
 
 	public void startConversation(final Player player, final UUID npcUuid,
@@ -365,9 +300,7 @@ public class ConversationManager {
 				MemoryEvent.Type.QUEST_ACCEPTED, quest);
 
 			player.sendMessage("\u00a7aYou have accepted the quest: " + quest.getTitle());
-			if (questAcceptHandler != null) {
-				questAcceptHandler.accept(player, quest);
-			}
+			questAccepted.accept(player, quest);
 			player.playSound(player.getLocation(),
 				Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
 			endConversation(player);
@@ -402,28 +335,26 @@ public class ConversationManager {
 	private boolean hasOpenWorks(final Player player,
 		final ConversationState state) {
 
-		if (worksStore == null || state.getVillageRowId() == null) {
-			return false;
-		}
-		if (!tradesWith(player, state.getVillageRowId())) {
+		if (works == null || state.getVillageRowId() == null
+			|| !tradesWith(player, state.getVillageRowId())) {
 			return false;
 		}
 		final VillageWork work =
-			VillageWork.byTier(worksStore.tierOf(state.getVillageRowId()));
-		return work != null && worksBuildable.test(work);
+			VillageWork.byTier(works.store().tierOf(state.getVillageRowId()));
+		return work != null && works.buildable().test(work);
 	}
 
 	private boolean tradesWith(final Player player, final String villageRowId) {
-		return standings == null || Reputation.tradesWith(
+		return Reputation.tradesWith(
 			standings.of(villageRowId, player.getUniqueId()));
 	}
 
 	private void startWorkOffer(final Player player,
 		final ConversationState state, final String npcName) {
 
-		final WorkState works = worksStore.get(state.getVillageRowId());
+		final WorkState progress = works.store().get(state.getVillageRowId());
 		final VillageWork work =
-			VillageWork.byTier(worksStore.tierOf(state.getVillageRowId()));
+			VillageWork.byTier(works.store().tierOf(state.getVillageRowId()));
 		if (work == null) {
 			return;
 		}
@@ -431,8 +362,8 @@ public class ConversationManager {
 		final Map<String, Integer> outstanding = new LinkedHashMap<>();
 		final Map<String, Integer> carried = new LinkedHashMap<>();
 		work.getRequirements().forEach((role, needed) -> {
-			final int have = works == null ? 0
-				: works.getTally().getOrDefault(role, 0);
+			final int have = progress == null ? 0
+				: progress.getTally().getOrDefault(role, 0);
 			outstanding.put(role, Math.max(0, needed - have));
 			carried.put(role, MaterialTally.count(
 				player.getInventory().getContents(), work.accepted(role)));
@@ -446,8 +377,8 @@ public class ConversationManager {
 	private void handleWorkOffer(final Player player, final int slot,
 		final ConversationState state) {
 
-		if (slot == DialogueGui.OPTION_1_SLOT && workDonationHandler != null) {
-			workDonationHandler.accept(player, state.getVillageRowId());
+		if (slot == DialogueGui.OPTION_1_SLOT) {
+			works.donate().accept(player, state.getVillageRowId());
 			endConversation(player);
 		} else if (slot == DialogueGui.OPTION_4_SLOT) {
 			endConversation(player);
@@ -462,20 +393,19 @@ public class ConversationManager {
 	private boolean canClaimStone(final Player player,
 		final ConversationState state) {
 
-		if (stoneClaimHandler == null || stoneIssuedCheck == null
-			|| registry == null || worksStore == null
-			|| state.getVillageRowId() == null
+		if (stones == null || works == null || state.getVillageRowId() == null
 			|| !tradesWith(player, state.getVillageRowId())) {
 			return false;
 		}
-		return worksStore.tierOf(state.getVillageRowId()) >= VillageWork.count()
-			&& !stoneIssuedCheck.test(state.getVillageRowId());
+		return works.store().tierOf(state.getVillageRowId()) >= VillageWork.count()
+			&& !stones.issued().test(state.getVillageRowId());
 	}
 
 	private void startStoneOffer(final Player player,
 		final ConversationState state, final String npcName) {
 
-		final NamedVillage village = registry.byRowId(state.getVillageRowId());
+		final NamedVillage village =
+			stones.registry().byRowId(state.getVillageRowId());
 		if (village == null) {
 			return;
 		}
@@ -488,19 +418,17 @@ public class ConversationManager {
 	private Commission commissionOffer(final Player player,
 		final ConversationState state) {
 
-		if (commissionDesk == null || commissionOrderHandler == null) {
-			return null;
-		}
-		return commissionDesk.offerFor(state.getNpcProfession(),
-			state.getVillageRowId(), player.getUniqueId());
+		return commissions == null ? null
+			: commissions.desk().offerFor(state.getNpcProfession(),
+				state.getVillageRowId(), player.getUniqueId());
 	}
 
 	/** The work this village already has in hand for the player, or null. */
 	private CommissionOrder openCommission(final Player player,
 		final ConversationState state) {
 
-		return commissionDesk == null ? null
-			: commissionDesk.openOrder(state.getVillageRowId(),
+		return commissions == null ? null
+			: commissions.desk().openOrder(state.getVillageRowId(),
 				player.getUniqueId());
 	}
 
@@ -508,8 +436,8 @@ public class ConversationManager {
 	private boolean canCollectCommission(final Player player,
 		final ConversationState state) {
 
-		return commissionDesk != null && commissionCollectHandler != null
-			&& commissionDesk.collectable(state.getNpcProfession(),
+		return commissions != null
+			&& commissions.desk().collectable(state.getNpcProfession(),
 				state.getVillageRowId(), player.getUniqueId(),
 				System.currentTimeMillis());
 	}
@@ -523,7 +451,7 @@ public class ConversationManager {
 		}
 		final Map<String, Integer> carried = new LinkedHashMap<>();
 		commission.getRequirements().forEach((role, needed) -> carried.put(role,
-			commissionDesk.carried(player.getInventory().getContents(),
+			commissions.desk().carried(player.getInventory().getContents(),
 				commission, role)));
 
 		state.setPhase(ConversationPhase.COMMISSION_OFFER);
@@ -536,7 +464,7 @@ public class ConversationManager {
 
 		final Commission commission = commissionOffer(player, state);
 		if (slot == DialogueGui.OPTION_1_SLOT && commission != null) {
-			commissionOrderHandler.place(player, state.getVillageRowId(),
+			commissions.order().place(player, state.getVillageRowId(),
 				state.getNpcUuid(), commission.name());
 			endConversation(player);
 		} else if (slot == DialogueGui.OPTION_4_SLOT) {
@@ -575,10 +503,8 @@ public class ConversationManager {
 	private void handleCommissionCollect(final Player player, final int slot,
 		final ConversationState state) {
 
-		if (slot == DialogueGui.OPTION_1_SLOT
-			&& commissionCollectHandler != null) {
-
-			commissionCollectHandler.accept(player, state.getVillageRowId());
+		if (slot == DialogueGui.OPTION_1_SLOT) {
+			commissions.collect().accept(player, state.getVillageRowId());
 			endConversation(player);
 		} else if (slot == DialogueGui.OPTION_4_SLOT) {
 			endConversation(player);
@@ -588,8 +514,8 @@ public class ConversationManager {
 	private void handleStoneOffer(final Player player, final int slot,
 		final ConversationState state) {
 
-		if (slot == DialogueGui.OPTION_1_SLOT && stoneClaimHandler != null) {
-			stoneClaimHandler.accept(player, state.getVillageRowId());
+		if (slot == DialogueGui.OPTION_1_SLOT) {
+			stones.claim().accept(player, state.getVillageRowId());
 			endConversation(player);
 		} else if (slot == DialogueGui.OPTION_4_SLOT) {
 			endConversation(player);
@@ -776,9 +702,8 @@ public class ConversationManager {
 		if (profile == null) {
 			return "";
 		}
-		final String clause = standings == null ? null
-			: Reputation.standingClause(
-				standings.of(villageRowId, player.getUniqueId()));
+		final String clause = Reputation.standingClause(
+			standings.of(villageRowId, player.getUniqueId()));
 		return MemorySummarizer.context(profile, player.getUniqueId(), clause);
 	}
 

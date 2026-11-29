@@ -20,6 +20,8 @@
 
 package com.adeptum.questai.dialogue;
 
+import com.adeptum.questai.quest.QuestManager;
+import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.TickedServerMock;
@@ -36,6 +38,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.plugin.PluginMock;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 /**
  * A villager's reply comes back from the model a while after it was asked
@@ -75,11 +78,11 @@ class ConversationManagerReplyTest {
 			return "Aldric speaks";
 		};
 		final VillagerProfileStore profiles = new VillagerProfileStore(plugin);
-		final ConversationManager manager =
-			new ConversationManager(plugin, model, profiles, () -> now);
-		manager.setQuestService(
-			new QuestGenerationService(plugin, model, profiles));
-		return manager;
+		return new ConversationManager(plugin, model, profiles,
+			new QuestGiving(mock(QuestManager.class),
+				new QuestGenerationService(plugin, model, profiles),
+				(who, quest) -> { }),
+			mock(Standings.class), DialogueFeatures.NONE, () -> now);
 	}
 
 	/** Greets a villager with a quest to give and lets the greeting land. */
