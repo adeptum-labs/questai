@@ -78,7 +78,6 @@ import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.entity.VillagerCareerChangeEvent;
-import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
@@ -87,9 +86,7 @@ import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -445,46 +442,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			reaction -> player.sendMessage(
 				"§a" + recipientName + "§7: §f" + reaction));
 	}
-	@EventHandler
-	public void onInventoryClick(InventoryClickEvent event) {
-		if (!DialogueGui.isDialogueInventory(event.getView())) {
-			return;
-		}
 
-		event.setCancelled(true);
-
-		final Inventory clickedInventory = event.getClickedInventory();
-		if (clickedInventory == null) {
-			return;
-		}
-
-		final ItemStack clickedItem = event.getCurrentItem();
-		if (clickedItem == null || clickedItem.getType() == Material.AIR) {
-			return;
-		}
-
-		final Player player = (Player) event.getWhoClicked();
-		conversationManager.handleClick(player, event.getRawSlot());
-	}
-
-	@EventHandler
-	public void onInventoryClose(InventoryCloseEvent event) {
-		if (!DialogueGui.isDialogueInventory(event.getView())) {
-			return;
-		}
-
-		final Player player = (Player) event.getPlayer();
-		if (conversationManager.isInConversation(player)) {
-			Bukkit.getScheduler().runTask(plugin, () -> {
-				if (conversationManager.isInConversation(player)) {
-					final var view = player.getOpenInventory();
-					if (!DialogueGui.isDialogueInventory(view)) {
-						conversationManager.endConversation(player);
-					}
-				}
-			});
-		}
-	}
 	private void assignUniqueNamesToAllVillagers() {
 		for (World world : Bukkit.getWorlds()) {
 			world.getEntitiesByClass(Villager.class).forEach(this::admit);

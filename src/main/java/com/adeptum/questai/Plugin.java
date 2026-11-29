@@ -22,6 +22,7 @@ package com.adeptum.questai;
 
 import com.adeptum.questai.dialogue.ConversationManager;
 import com.adeptum.questai.dialogue.DialogueFeatures;
+import com.adeptum.questai.dialogue.DialogueWindowListener;
 import com.adeptum.questai.dialogue.QuestGiving;
 import com.adeptum.questai.event.VillageEventManager;
 import com.adeptum.questai.fortify.VillageFortification;
@@ -173,6 +174,8 @@ public class Plugin extends JavaPlugin {
 		startUp(plugins, started, p -> pm.registerEvents(p, this));
 
 		pm.registerEvents(new QuestLogListener(quests.manager()), this);
+		pm.registerEvents(
+			new DialogueWindowListener(this, conversationManager), this);
 	}
 
 	/**
