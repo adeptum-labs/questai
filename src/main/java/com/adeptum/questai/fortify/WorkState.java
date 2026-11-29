@@ -5,13 +5,15 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
 /**
  * How far one village has got: which project is active, how much has been
  * donated toward it, and how much of it physically stands.
  */
-@Data
+@Getter
+@Setter
 public class WorkState {
 
 	/** Index into the tier ladder; equal to the ladder size when finished. */
