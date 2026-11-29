@@ -4,7 +4,11 @@
 
 # QuestAI
 
-[![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0)
+[![Latest release](https://img.shields.io/github/release/adeptum-labs/questai.svg?style=flat-square)](https://github.com/adeptum-labs/questai/releases/latest)
+[![Tests](https://img.shields.io/github/actions/workflow/status/adeptum-labs/questai/tests.yml?branch=master&label=tests&style=flat-square)](https://github.com/adeptum-labs/questai/actions/workflows/tests.yml)
+[![License](https://img.shields.io/github/license/adeptum-labs/questai.svg?style=flat-square)](https://github.com/adeptum-labs/questai/blob/master/LICENSE)
+[![Paper](https://img.shields.io/badge/paper-26.3-blue.svg?style=flat-square)](https://papermc.io/software/paper)
+[![Java](https://img.shields.io/badge/java-25-orange.svg?style=flat-square)](https://adoptium.net/)
 
 A Paper plugin that turns villagers and wandering peasants into AI-driven quest givers with names,
 personalities and memories. Villagers remember what each player did for them, gossip about it, defend their
@@ -125,6 +129,9 @@ mvn package
 
 Tests run on JUnit 5, Mockito and MockBukkit, without a server. MockBukkit ships one artifact per Minecraft
 version, so moving the Paper API means moving to the matching `mockbukkit-v*` artifact.
+
+Every push runs the tests on GitHub Actions. Pushing a tag such as `v1.0.0` builds that version and
+publishes its jar as a GitHub release; a released jar carries no API key.
 
 The jar holds only the plugin's classes. Paper downloads the OpenAI client (`langchain4j-open-ai`, listed under
 `libraries:` in `plugin.yml`) on first start.

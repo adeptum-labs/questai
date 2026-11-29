@@ -1,0 +1,56 @@
+name: Release
+
+# Pushing a tag such as v1.2.0 builds the plugin at that version, runs the test suite and
+# publishes the jar on a GitHub release of the same name. The jar carries a blank API key:
+# servers set their own in plugins/questai/config.yml or QUESTAI_OPENAI_API_KEY.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Set the version from the tag
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          mvn --batch-mode --no-transfer-progress versions:set \
+            -DnewVersion="$version" -DgenerateBackupFiles=false
+
+      # The key is set blank on the command line, which outranks any profile that would bake one in.
+      - name: Build and test
+        run: >
+          mvn --batch-mode --no-transfer-progress package
+          -Dquestai.openai.api-key=
+
+      - name: Refuse a jar that carries a secret
+        run: |
+          jar="target/questai-$VERSION.jar"
+          if ! unzip -p "$jar" config.yml | grep -qx 'openai.api-key: ""'; then
+            echo "::error::config.yml in the jar does not carry a blank openai.api-key"
+            exit 1
+          fi
+          if unzip -p "$jar" | grep -aqE 'sk-[A-Za-z0-9_-]{20,}'; then
+            echo "::error::the jar holds what looks like an OpenAI key"
+            exit 1
+          fi
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "target/questai-$VERSION.jar" \
+            --title "QuestAI $VERSION" --generate-notes
