@@ -139,6 +139,7 @@ public class Plugin extends JavaPlugin {
 				commissionDesk, commissions::order, commissions::collect) : null);
 		final QuestSystem quests = QuestSystem.create(this, profileStore,
 			standings, eventManager, fortification);
+		storeFlushes.add(quests.placed()::flush);
 		final ConversationManager conversationManager = new ConversationManager(
 			this, chatClient, profileStore, new QuestGiving(quests.manager(),
 				new QuestGenerationService(this, chatClient, profileStore),

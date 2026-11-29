@@ -943,7 +943,7 @@ class WorldQuestTest {
 		hidden.remove();
 		server.getPluginManager().callEvent(
 			new EntityRemoveEvent(hidden, EntityRemoveEvent.Cause.DEATH));
-		quests.onDisable();
+		questSystem.placed().flush();
 
 		assertFalse(Files.readString(placedFile().toPath())
 			.contains(hidden.getUniqueId().toString()));
