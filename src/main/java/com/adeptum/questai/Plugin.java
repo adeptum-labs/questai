@@ -127,8 +127,8 @@ public class Plugin extends JavaPlugin {
 		final CommissionDesk commissionDesk =
 			new CommissionDesk(commissionStore, worksStore, standings);
 		final VillageCommissions commissions = new VillageCommissions(this,
-			commissionStore, commissionDesk, new VillageCommissions.Parties(
-				registry, profileStore, mobForge, standings));
+			commissionStore, commissionDesk, registry, profileStore, mobForge,
+			standings);
 		// A feature turned off keeps its entry out of the dialogue GUI
 		final DialogueFeatures features = new DialogueFeatures(
 			fortification.isEnabled() ? new DialogueFeatures.Works(worksStore,

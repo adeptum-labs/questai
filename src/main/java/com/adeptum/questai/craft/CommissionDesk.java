@@ -85,15 +85,13 @@ public class CommissionDesk {
 
 	/**
 	 * How far the village has built. The works are the gate on the better
-	 * pieces, so an unwired or unbuilt village keeps the trade to its
-	 * plainest work.
+	 * pieces, so an unbuilt village keeps the trade to its plainest work.
 	 */
 	private int tierAt(final String rowId) {
-		return worksStore == null ? 0 : worksStore.tierOf(rowId);
+		return worksStore.tierOf(rowId);
 	}
 
-	/** How the village feels; a village with no ledger feels nothing. */
 	private int standingOf(final String rowId, final UUID playerId) {
-		return standings == null ? 0 : standings.of(rowId, playerId);
+		return standings.of(rowId, playerId);
 	}
 }

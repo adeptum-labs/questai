@@ -227,12 +227,11 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 			TITLE_TIMES));
 	}
 
-	/** What this village thinks of this player; nothing when unwired. */
+	/** What this village thinks of this player. */
 	/* default */ int standingIn(final NamedVillage village,
 		final UUID playerId) {
 
-		return standings == null ? 0
-			: standings.of(village.id(), playerId);
+		return standings.of(village.id(), playerId);
 	}
 
 	/** The line under the name: how the village feels, and by how much. */

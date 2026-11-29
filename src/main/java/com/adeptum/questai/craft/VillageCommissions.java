@@ -26,7 +26,6 @@ import com.adeptum.questai.mob.MobDrops;
 import com.adeptum.questai.mob.MobForge;
 import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.utility.Inventories;
-import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageRegistry;
 import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.VillagerProfileStore;
@@ -58,16 +57,23 @@ public class VillageCommissions implements SubPlugin {
 	private final boolean enabled;
 	private final double speed;
 
+	/**
+	 * @param registry     names the village whose opinion moves
+	 * @param profileStore keeps the craftsman's memory of the work
+	 * @param forge        builds enchanted gear
+	 * @param standings    records what filling the order was worth
+	 */
 	public VillageCommissions(final JavaPlugin plugin,
 		final CommissionStore store, final CommissionDesk desk,
-		final Parties parties) {
+		final VillageRegistry registry, final VillagerProfileStore profileStore,
+		final MobForge forge, final Standings standings) {
 
 		this.store = store;
 		this.desk = desk;
-		this.registry = parties.registry();
-		this.profileStore = parties.profileStore();
-		this.forge = parties.forge();
-		this.standings = parties.standings();
+		this.registry = registry;
+		this.profileStore = profileStore;
+		this.forge = forge;
+		this.standings = standings;
 		this.enabled = plugin.getConfig()
 			.getBoolean("villages.commissions.enabled", true);
 		this.speed = plugin.getConfig()
@@ -125,10 +131,12 @@ public class VillageCommissions implements SubPlugin {
 			return;
 		}
 
+		// Cleared first: a failure partway through the hand-over must not
+		// leave the order on the bench to be collected again
+		store.clear(rowId, player.getUniqueId());
 		for (final CommissionOutput output : commission.getOutputs()) {
 			Inventories.giveOrDrop(player, build(output));
 		}
-		store.clear(rowId, player.getUniqueId());
 		remember(player, order, commission, rowId);
 
 		player.sendMessage("\u00a7b" + commission.getDisplayName()
@@ -174,28 +182,8 @@ public class VillageCommissions implements SubPlugin {
 	private void remember(final Player player, final CommissionOrder order,
 		final Commission commission, final String rowId) {
 
-		if (profileStore != null) {
-			profileStore.recordEvent(order.craftsman(), player.getUniqueId(),
-				MemoryEvent.Type.COMMISSION_FILLED,
-				commission.getMemoryTitle());
-		}
-		if (standings != null && registry != null) {
-			final NamedVillage village = registry.byRowId(rowId);
-			standings.change(player, village, STANDING_REWARD);
-		}
-	}
-
-	/**
-	 * The collaborators the payout needs, bundled so the constructor stays
-	 * inside the parameter limit.
-	 *
-	 * @param registry names the village whose opinion moves
-	 * @param profileStore keeps the craftsman's memory of the work
-	 * @param forge builds enchanted gear without exposing the registry
-	 * @param standings records what filling the order was worth
-	 */
-	public record Parties(VillageRegistry registry,
-		VillagerProfileStore profileStore, MobForge forge,
-		Standings standings) {
+		profileStore.recordEvent(order.craftsman(), player.getUniqueId(),
+			MemoryEvent.Type.COMMISSION_FILLED, commission.getMemoryTitle());
+		standings.change(player, registry.byRowId(rowId), STANDING_REWARD);
 	}
 }
