@@ -76,12 +76,15 @@ import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.event.entity.ItemSpawnEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
@@ -90,14 +93,19 @@ import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.vehicle.VehicleDestroyEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.BlockInventoryHolder;
 import org.bukkit.inventory.CraftingInventory;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.Recipe;
+import org.bukkit.inventory.ShapedRecipe;
+import org.bukkit.inventory.ShapelessRecipe;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -317,15 +325,33 @@ public class RandomQuestPlugin implements SubPlugin {
 			event.getBlock().getLocation());
 	}
 
-	/** Calls off the hunts whose chest an explosion took. */
+	/**
+	 * Calls off the hunts whose chest an explosion took, and expects what
+	 * the stores it breaks held to spawn as had, not gathered.
+	 */
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onEntityExplode(EntityExplodeEvent event) {
 		event.blockList().forEach(this::treasureBlownUp);
+		expectBlockSpills(event.blockList());
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onBlockExplode(BlockExplodeEvent event) {
 		event.blockList().forEach(this::treasureBlownUp);
+		expectBlockSpills(event.blockList());
+	}
+
+	/** What an exploding chest or other store held was stored, not gathered. */
+	private void expectBlockSpills(final List<Block> blocks) {
+		for (final Block block : blocks) {
+			if (block.getState() instanceof BlockInventoryHolder holder) {
+				collects.expectSpill(block.getLocation(), contentsOf(holder));
+			}
+		}
+	}
+
+	private static List<ItemStack> contentsOf(final InventoryHolder holder) {
+		return Arrays.asList(holder.getInventory().getContents());
 	}
 
 	private void treasureBlownUp(final Block block) {
@@ -484,10 +510,19 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 	}
 
-	/** Only a death that happens: one another plugin cancelled is none. */
+	/**
+	 * Counts the kills a death made, and expects the contents of a dead
+	 * chest-carrying animal or other inventory-holding entity to spawn as
+	 * had, not gathered. Ordinary mobs drop loot no inventory held.
+	 * Only a death that happens: one another plugin cancelled is none.
+	 */
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onEntityDeath(EntityDeathEvent event) {
 		final LivingEntity entity = event.getEntity();
+		if (entity instanceof InventoryHolder holder
+			&& !(entity instanceof Player)) {
+			collects.expectSpill(entity.getLocation(), contentsOf(holder));
+		}
 		final Player killer = entity.getKiller();
 		if (killer == null) {
 			return;
@@ -572,6 +607,39 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 	}
 
+	/** What a dying player drops was had, not gathered. */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onPlayerDeath(PlayerDeathEvent event) {
+		collects.expectSpill(event.getEntity().getLocation(), event.getDrops());
+	}
+
+	/**
+	 * Marks an item the server spawns as had when a death, an explosion,
+	 * a dispenser or a destroyed store was expected to let it go.
+	 */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onItemSpawn(ItemSpawnEvent event) {
+		if (collects.claimSpill(event.getEntity())) {
+			CollectCounter.markSpilled(event.getEntity());
+		}
+	}
+
+	/** What a dispenser or dropper lets go was its store's, not gathered. */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onBlockDispense(BlockDispenseEvent event) {
+		collects.expectSpill(event.getBlock().getLocation(),
+			List.of(event.getItem()));
+	}
+
+	/** What a destroyed storage or hopper minecart held was not gathered. */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onVehicleDestroy(VehicleDestroyEvent event) {
+		if (event.getVehicle() instanceof InventoryHolder holder) {
+			collects.expectSpill(event.getVehicle().getLocation(),
+				contentsOf(holder));
+		}
+	}
+
 	/**
 	 * Counts what is crafted or smelted as it is taken out: a shift click
 	 * crafts as often as the fewest of the grid's ingredients allow, and a
@@ -587,18 +655,51 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 		if (event instanceof CraftItemEvent craft) {
 			final CraftingInventory grid = craft.getInventory();
-			measure(player, grid.getResult(),
-				event.isShiftClick() ? fewest(grid.getMatrix()) : 1);
+			if (!reversible(grid)) {
+				measure(player, grid.getResult(),
+					event.isShiftClick() ? fewest(grid.getMatrix()) : 1,
+					event.getView().getTopInventory(), event.getRawSlot());
+			}
 		} else if (SMELTERS.contains(event.getView().getTopInventory().getType())) {
-			measure(player, event.getCurrentItem(), 1);
+			measure(player, event.getCurrentItem(), 1,
+				event.getView().getTopInventory(), event.getRawSlot());
 		}
 	}
 
+	/**
+	 * True when the grid holds a material that can itself be made from the
+	 * result, as a stored block taken apart again into the ingots it was
+	 * made of: those were had, not made.
+	 */
+	private static boolean reversible(final CraftingInventory grid) {
+		final ItemStack result = grid.getResult();
+		if (result == null || result.isEmpty()) {
+			return false;
+		}
+		final ItemStack sample = new ItemStack(result.getType());
+		return Arrays.stream(grid.getMatrix())
+			.filter(item -> item != null && !item.isEmpty())
+			.map(ItemStack::getType).distinct()
+			.anyMatch(ingredient -> Bukkit.getRecipesFor(new ItemStack(ingredient))
+				.stream().anyMatch(recipe -> madeFrom(recipe, sample)));
+	}
+
+	private static boolean madeFrom(final Recipe recipe, final ItemStack sample) {
+		if (recipe instanceof ShapedRecipe shaped) {
+			return shaped.getChoiceMap().values().stream()
+				.anyMatch(choice -> choice.test(sample));
+		}
+		return recipe instanceof ShapelessRecipe shapeless
+			&& shapeless.getChoiceList().stream()
+				.anyMatch(choice -> choice.test(sample));
+	}
+
 	private void measure(final Player player, final ItemStack result,
-		final int times) {
+		final int times, final Inventory top, final int resultSlot) {
 
 		if (result != null && !result.isEmpty()) {
-			collects.measure(player, result.getType(), result.getAmount() * times);
+			collects.measure(player, result.getType(), result.getAmount() * times,
+				top, resultSlot);
 		}
 	}
 

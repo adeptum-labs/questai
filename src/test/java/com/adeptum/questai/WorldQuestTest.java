@@ -73,11 +73,16 @@ import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockDropItemEvent;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.event.entity.ItemSpawnEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryAction;
@@ -95,7 +100,10 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.MerchantRecipe;
+import org.bukkit.inventory.RecipeChoice;
+import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.inventory.ShapelessRecipe;
+import org.bukkit.util.Vector;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -550,6 +558,93 @@ class WorldQuestTest {
 	}
 
 	@Test
+	void whatAPlayerDroppedOnDyingDoesNotCount() {
+		final Player player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_LOG, 5);
+		final ItemStack stock = new ItemStack(Material.OAK_LOG, 5);
+
+		call(new PlayerDeathEvent(player, DamageSource.builder(
+			DamageType.GENERIC).build(), new ArrayList<>(List.of(stock)), 0,
+			(String) null));
+		final Item dropped = world.dropItem(player.getLocation(), stock);
+		call(new ItemSpawnEvent(dropped));
+		pickUp(player, dropped, 5);
+
+		assertEquals(0, collected(player, quest));
+	}
+
+	@Test
+	void whatAnExplodedChestHeldDoesNotCount() {
+		final Player player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_LOG, 5);
+		final Block block = world.getBlockAt(5, 64, 5);
+		block.setType(Material.CHEST);
+		final Chest chest = (Chest) block.getState();
+		chest.getInventory().addItem(new ItemStack(Material.OAK_LOG, 5));
+
+		call(new EntityExplodeEvent(world.spawn(block.getLocation(),
+			Creeper.class), block.getLocation(),
+			new ArrayList<>(List.of(block)), 1.0f, ExplosionResult.DESTROY));
+		final Item spilled = world.dropItem(block.getLocation(),
+			new ItemStack(Material.OAK_LOG, 5));
+		call(new ItemSpawnEvent(spilled));
+		pickUp(player, spilled, 5);
+
+		assertEquals(0, collected(player, quest));
+	}
+
+	@Test
+	void whatADispenserLetsGoDoesNotCount() {
+		final Player player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_LOG, 3);
+		final Block dispenser = world.getBlockAt(5, 64, 5);
+		dispenser.setType(Material.DISPENSER);
+		final ItemStack shot = new ItemStack(Material.OAK_LOG, 3);
+
+		call(new BlockDispenseEvent(dispenser, shot, new Vector(0, 1, 0)));
+		final Item spilled = world.dropItem(dispenser.getLocation(), shot);
+		call(new ItemSpawnEvent(spilled));
+		pickUp(player, spilled, 3);
+
+		assertEquals(0, collected(player, quest));
+	}
+
+	@Test
+	void whatAnOrdinaryMobDropsCounts() {
+		final Player player = server.addPlayer();
+		final Quest quest = collecting(player, Material.ROTTEN_FLESH, 5);
+		final Zombie zombie = world.spawn(new Location(world, 5, 64, 5),
+			Zombie.class);
+		final ItemStack loot = new ItemStack(Material.ROTTEN_FLESH, 3);
+
+		call(new EntityDeathEvent(zombie, DamageSource.builder(
+			DamageType.GENERIC).build(), List.of(loot)));
+		final Item dropped = world.dropItem(zombie.getLocation(), loot);
+		call(new ItemSpawnEvent(dropped));
+		pickUp(player, dropped, 3);
+
+		assertEquals(3, collected(player, quest));
+	}
+
+	@Test
+	void anExpectedSpillNeverSpawnedIsForgottenAfterATick() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_LOG, 10);
+		final ItemStack stock = new ItemStack(Material.OAK_LOG, 5);
+
+		call(new PlayerDeathEvent(player, DamageSource.builder(
+			DamageType.GENERIC).build(), new ArrayList<>(List.of(stock)), 0,
+			(String) null));
+		server.getScheduler().performOneTick();
+
+		final Item dropped = world.dropItem(player.getLocation(), stock);
+		call(new ItemSpawnEvent(dropped));
+		pickUp(player, dropped, 5);
+
+		assertEquals(5, collected(player, quest));
+	}
+
+	@Test
 	void whatABrokenLogDropsCounts() {
 		final Player player = server.addPlayer();
 		final Quest quest = collecting(player, Material.OAK_LOG, 5);
@@ -611,8 +706,8 @@ class WorldQuestTest {
 	}
 
 	/** A workbench with one slot of its grid filled, its result ready. */
-	private void workbench(final PlayerMock player, final ItemStack ingredient,
-		final ItemStack result) {
+	private CraftingInventory workbench(final PlayerMock player,
+		final ItemStack ingredient, final ItemStack result) {
 
 		final CraftingInventory bench = (CraftingInventory)
 			server.createInventory(null, InventoryType.WORKBENCH);
@@ -621,6 +716,27 @@ class WorldQuestTest {
 		bench.setMatrix(grid);
 		bench.setResult(result);
 		player.openInventory(bench);
+		return bench;
+	}
+
+	/** The shaped recipe that makes a block of its nine ingots. */
+	private void blockFromIngots() {
+		final ShapedRecipe block = new ShapedRecipe(
+			new NamespacedKey("test", "iron_block_from_ingots"),
+			new ItemStack(Material.IRON_BLOCK));
+		block.shape("III", "III", "III");
+		block.setIngredient('I',
+			new RecipeChoice.MaterialChoice(Material.IRON_INGOT));
+		server.addRecipe(block);
+	}
+
+	/** The shapeless recipe that makes planks from a log. */
+	private void planksFromLogs() {
+		final ShapelessRecipe planks = new ShapelessRecipe(
+			new NamespacedKey("test", "oak_planks_from_log"),
+			new ItemStack(Material.OAK_PLANKS, 4));
+		planks.addIngredient(new RecipeChoice.MaterialChoice(Material.OAK_LOG));
+		server.addRecipe(planks);
 	}
 
 	private void craft(final PlayerMock player, final boolean shift) {
@@ -675,6 +791,57 @@ class WorldQuestTest {
 		server.getScheduler().performOneTick();
 
 		assertEquals(8, collected(player, quest));
+	}
+
+	/** A shift click whose craft fits only once, as in a nearly full inventory. */
+	@Test
+	void aStashMovedOutOfTheGridDuringAResultClickDoesNotCount() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_PLANKS, 20);
+		final CraftingInventory bench = workbench(player,
+			new ItemStack(Material.OAK_LOG, 5),
+			new ItemStack(Material.OAK_PLANKS, 4));
+		final ItemStack[] grid = bench.getMatrix();
+		grid[1] = new ItemStack(Material.OAK_PLANKS, 6);
+		bench.setMatrix(grid);
+
+		craft(player, true);
+		// The stash leaves the grid with the click, the craft fits once
+		bench.setMatrix(new ItemStack[9]);
+		player.getInventory().addItem(new ItemStack(Material.OAK_PLANKS, 10));
+		server.getScheduler().performOneTick();
+
+		assertEquals(4, collected(player, quest));
+	}
+
+	@Test
+	void craftingABlockBackIntoIngotsCreditsNothing() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.IRON_INGOT, 9);
+		blockFromIngots();
+		workbench(player, new ItemStack(Material.IRON_BLOCK),
+			new ItemStack(Material.IRON_INGOT, 9));
+
+		craft(player, false);
+		player.setItemOnCursor(new ItemStack(Material.IRON_INGOT, 9));
+		server.getScheduler().performOneTick();
+
+		assertEquals(0, collected(player, quest));
+	}
+
+	@Test
+	void craftingPlanksFromLogsStillCounts() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_PLANKS, 8);
+		planksFromLogs();
+		workbench(player, new ItemStack(Material.OAK_LOG),
+			new ItemStack(Material.OAK_PLANKS, 4));
+
+		craft(player, false);
+		player.setItemOnCursor(new ItemStack(Material.OAK_PLANKS, 4));
+		server.getScheduler().performOneTick();
+
+		assertEquals(4, collected(player, quest));
 	}
 
 	@Test

@@ -25,13 +25,18 @@ import static com.adeptum.questai.model.world.quest.QuestObjective.Type.COLLECT;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.utility.Inventories;
 import com.adeptum.questai.utility.Keys;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -49,10 +54,12 @@ import org.bukkit.plugin.java.JavaPlugin;
 public class CollectCounter {
 
 	private static final NamespacedKey SPILLED = Keys.of("spilled");
+	private static final int SPILL_RADIUS = 8;
 
 	private final JavaPlugin plugin;
 	private final QuestManager questManager;
 	private final QuestRewards rewards;
+	private final List<ExpectedSpill> spills = new ArrayList<>();
 
 	public CollectCounter(final JavaPlugin plugin,
 		final QuestManager questManager, final QuestRewards rewards) {
@@ -62,16 +69,76 @@ public class CollectCounter {
 		this.rewards = rewards;
 	}
 
-	/** Marks an item a broken store spilled: it was had, not gathered. */
+	/**
+	 * Marks an item a dying player, an exploding or broken chest or other
+	 * store, a dispenser or dropper, a destroyed storage minecart or a
+	 * dead chest-carrying animal let go: it was had, not gathered.
+	 */
 	public static void markSpilled(final Item item) {
 		item.getPersistentDataContainer()
 			.set(SPILLED, PersistentDataType.BOOLEAN, true);
 	}
 
-	/** True when a player threw the item or a broken store spilled it. */
+	/**
+	 * True when the item was had already: a player threw it, or a dying
+	 * player, an explosion, a dispenser, a storage minecart or a dead
+	 * chest-carrying animal let it go.
+	 */
 	public static boolean wasHad(final Item item) {
 		return item.getThrower() != null
 			|| item.getPersistentDataContainer().has(SPILLED);
+	}
+
+	/** Something let go of at a place, as it will spawn there this tick. */
+	private record ExpectedSpill(Location where, ItemStack stack) {
+
+		private boolean matches(final Location there, final ItemStack spawned) {
+			return where.getWorld() == there.getWorld()
+				&& where.distanceSquared(there) <= SPILL_RADIUS * SPILL_RADIUS
+				&& stack.getAmount() == spawned.getAmount()
+				&& stack.isSimilar(spawned);
+		}
+	}
+
+	/**
+	 * Expects these items to be let go at a place within the tick, so the
+	 * items that spawn there are known to have been had, not gathered.
+	 * What does not spawn within the tick was not spilled, so the
+	 * expectation lapses.
+	 */
+	public void expectSpill(final Location where,
+		final Collection<ItemStack> items) {
+
+		final Location spot = where.clone();
+		final List<ExpectedSpill> batch = items.stream()
+			.filter(Objects::nonNull).filter(item -> !item.isEmpty())
+			.map(item -> new ExpectedSpill(spot, item.clone())).toList();
+		if (batch.isEmpty()) {
+			return;
+		}
+		spills.addAll(batch);
+		Bukkit.getScheduler().runTask(plugin, () -> spills.removeAll(batch));
+	}
+
+	/**
+	 * Takes the expectation this spawned item answers, if any: one let go
+	 * within eight blocks and as the same stack.
+	 *
+	 * @return true when the item was expected, so it was had already
+	 */
+	public boolean claimSpill(final Item item) {
+		if (spills.isEmpty()) {
+			return false;
+		}
+		final ItemStack spawned = item.getItemStack();
+		final Iterator<ExpectedSpill> expected = spills.iterator();
+		while (expected.hasNext()) {
+			if (expected.next().matches(item.getLocation(), spawned)) {
+				expected.remove();
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -91,17 +158,20 @@ public class CollectCounter {
 	 * Counts what a click on a result slot brings in, at most what it can
 	 * make. Measured a tick on, as the server moves it into the inventory
 	 * or onto the cursor only after the click is announced, and a shift
-	 * click makes as many as fit.
+	 * click makes as many as fit. The top inventory counts too, but not
+	 * the clicked result slot: what leaves a crafting grid or furnace in
+	 * the same click was had, so it nets nothing.
 	 */
 	public void measure(final Player player, final Material material,
-		final int most) {
+		final int most, final Inventory top, final int resultSlot) {
 
 		if (most <= 0 || collecting(player, material).isEmpty()) {
 			return;
 		}
-		final int before = carried(player, material);
+		final int before = carried(player, material, top, resultSlot);
 		Bukkit.getScheduler().runTask(plugin, () -> credit(player, material,
-			Math.clamp(carried(player, material) - before, 0, most)));
+			Math.clamp(carried(player, material, top, resultSlot) - before, 0,
+				most)));
 	}
 
 	/**
@@ -116,10 +186,20 @@ public class CollectCounter {
 		}
 	}
 
-	private static int carried(final Player player, final Material material) {
+	private static int carried(final Player player, final Material material,
+		final Inventory top, final int resultSlot) {
+
 		final ItemStack cursor = player.getItemOnCursor();
-		return Inventories.count(player, material)
+		int count = Inventories.count(player, material)
 			+ (cursor.getType() == material ? cursor.getAmount() : 0);
+		for (int slot = 0; slot < top.getSize(); slot++) {
+			final ItemStack item = top.getItem(slot);
+			if (slot != resultSlot && item != null
+				&& item.getType() == material) {
+				count += item.getAmount();
+			}
+		}
+		return count;
 	}
 
 	private void credit(final Player player, final Material material,
