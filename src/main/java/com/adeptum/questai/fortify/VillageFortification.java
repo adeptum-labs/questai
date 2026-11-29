@@ -364,6 +364,7 @@ public class VillageFortification implements SubPlugin {
 		final Map<String, WorkState> rows = worksStore.all();
 		rows.forEach((rowId, state) -> tickRow(rowId, state, now));
 		palisade.forgetMendsBut(rows.keySet());
+		hatches.forgetBut(rows.keySet());
 	}
 
 	/** One bad row must not stop every other village's works from ticking. */

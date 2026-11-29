@@ -21,6 +21,7 @@
 
 package com.adeptum.questai.fortify;
 
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +41,11 @@ class WatchtowerHatchRepair {
 	private final JavaPlugin plugin;
 	/** Rows whose watchtower hatch has been looked at since the start. */
 	private final Set<String> hatchesSettled = new HashSet<>();
+
+	/** Forgets the rows gone, taken into another village. */
+	/* default */ void forgetBut(final Collection<String> rowIds) {
+		hatchesSettled.retainAll(rowIds);
+	}
 
 	/**
 	 * Earlier watchtowers rose with their roof hatch a cell off the ladder,
