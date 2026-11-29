@@ -80,6 +80,60 @@ class ResourcePackManagerTest {
 		}
 	}
 
+	/**
+	 * One entry of each kind, byte for byte: a client reads them as they
+	 * are written, so a change in how they are written must be meant.
+	 */
+	@Test
+	void eachKindOfJsonEntryIsWrittenAsItWas() {
+		assertEquals("{\"pack\":{\"pack_format\":34,\"supported_formats\":"
+			+ "{\"min_inclusive\":34,\"max_inclusive\":88},\"min_format\":[34,0],"
+			+ "\"max_format\":[88,0],\"description\":\"QuestAI dialogue UI, relic"
+			+ " and star fragment sprites\"}}", text("pack.mcmeta"));
+		assertEquals("{\"model\":{\"type\":\"minecraft:range_dispatch\","
+			+ "\"property\":\"minecraft:custom_model_data\",\"entries\":"
+			+ "[{\"threshold\":100001,\"model\":{\"type\":\"minecraft:model\","
+			+ "\"model\":\"questai:item/btn_trade\"}}],\"fallback\":{\"type\":"
+			+ "\"minecraft:model\",\"model\":\"minecraft:item/emerald\"}}}",
+			text("assets/minecraft/items/emerald.json"));
+		assertEquals("{\"parent\":\"minecraft:item/generated\",\"textures\":"
+			+ "{\"layer0\":\"minecraft:item/emerald\"},\"overrides\":"
+			+ "[{\"predicate\":{\"custom_model_data\":100001},"
+			+ "\"model\":\"questai:item/btn_trade\"}]}",
+			text("assets/minecraft/models/item/emerald.json"));
+		assertEquals("{\"parent\":\"minecraft:item/generated\",\"textures\":"
+			+ "{\"layer0\":\"questai:item/btn_chat\"}}",
+			text("assets/questai/models/item/btn_chat.json"));
+		assertEquals("{\"providers\":[{\"type\":\"bitmap\",\"file\":"
+			+ "\"questai:font/dialogue_banner.png\",\"ascent\":9,\"height\":10,"
+			+ "\"chars\":[\"\uE000\"]}]}",
+			text("assets/questai/font/dialogue.json"));
+		assertEquals("{\"textures\":{\"0\":\"questai:item/pig_wing\","
+			+ "\"particle\":\"questai:item/pig_wing\"},\"elements\":["
+			+ wingElement("[0,7,6]", "[5,8,12]", "[0,0,5,6]", "[0,8,5,10]") + ","
+			+ wingElement("[5,6.5,7]", "[10,7.5,12]", "[5,0,10,5]", "[5,8,10,10]")
+			+ "," + wingElement("[10,6,8]", "[14,7,12]", "[10,0,14,4]",
+				"[10,8,14,10]") + "]}",
+			text("assets/questai/models/item/pig_wing.json"));
+	}
+
+	private static String wingElement(final String from, final String to,
+		final String northUv, final String edgeUv) {
+
+		final StringBuilder faces = new StringBuilder("{\"north\":{\"uv\":")
+			.append(northUv).append(",\"texture\":\"#0\"}");
+		for (final String face : List.of("east", "south", "west", "up", "down")) {
+			faces.append(",\"").append(face).append("\":{\"uv\":").append(edgeUv)
+				.append(",\"texture\":\"#0\"}");
+		}
+		return "{\"from\":" + from + ",\"to\":" + to + ",\"faces\":" + faces
+			+ "}}";
+	}
+
+	private static String text(final String key) {
+		return new String(ENTRIES.get(key), StandardCharsets.UTF_8);
+	}
+
 	private static JsonObject json(final String key) {
 		final byte[] bytes = ENTRIES.get(key);
 		assertNotNull(bytes, "Missing pack entry: " + key);
