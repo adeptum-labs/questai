@@ -149,7 +149,7 @@ flowchart TD
 | Wandering peasants | `WanderingPeasantPlugin` | Spawns roaming quest NPCs using Wandering Trader entities. |
 | Map rendering | `DestinationMarkerRenderer` | Draws destination markers on quest maps for destination-based quests. |
 | Placed entity safety | `PlacedEntityStore` | Persists quest-placed chests and hidden NPCs so orphans are swept after a crash. |
-| Utility | `EnumUtil`, `ChatClient`, `OpenAiChatClient`, `AiChat`, `GuiItems` | Random picks, the chat model behind its own interface and its OpenAI implementation, one-shot chat model calls, and GUI ItemStack building. |
+| Utility | `Pick`, `ChatClient`, `OpenAiChatClient`, `AiChat`, `GuiItems` | Random picks, the chat model behind its own interface and its OpenAI implementation, one-shot chat model calls, and GUI ItemStack building. |
 
 ## Quest Flow
 
