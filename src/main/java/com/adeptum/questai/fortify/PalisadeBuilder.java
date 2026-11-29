@@ -322,7 +322,7 @@ class PalisadeBuilder {
 		final PalisadeRing.RingCell cell =
 			PalisadeRing.terminus(slot, forwards);
 		standPost(world, cell, slot.rotation(),
-			() -> ringBase(ground, world, cell));
+			() -> RingGround.base(ground, world, cell));
 	}
 
 	/**
@@ -410,7 +410,7 @@ class PalisadeBuilder {
 		final int[] heights = new int[length];
 		for (int i = 0; i < length; i++) {
 			final Integer base =
-				ringBase(ground, world, PalisadeRing.cell(slot, i));
+				RingGround.base(ground, world, PalisadeRing.cell(slot, i));
 			if (base == null) {
 				return null;
 			}
@@ -439,7 +439,7 @@ class PalisadeBuilder {
 		}
 		for (int i = 0; i < PalisadeRing.length(slot.kind()); i++) {
 			final PalisadeRing.RingCell cell = PalisadeRing.cell(slot, i);
-			final Integer cellBase = ringBase(ground, world, cell);
+			final Integer cellBase = RingGround.base(ground, world, cell);
 			for (int y = cellBase == null ? baseY : cellBase - 1;
 				y < baseY - 1; y++) {
 
@@ -450,56 +450,6 @@ class PalisadeBuilder {
 				}
 			}
 		}
-	}
-
-	/**
-	 * Where the wall would stand in one cell of the ring line, or null when
-	 * the ground refuses it.
-	 *
-	 * <p>The wall's own work is looked past rather than read as somebody's
-	 * build: a terminus post an earlier pass stood in a skipped slot caps
-	 * the column, and taking that at face value would freeze for good the
-	 * very slot the mend pass keeps offering back. Its lowest course went in
-	 * where the ground block was, so reading from there gives the same
-	 * answer every time and nothing creeps up or sinks.
-	 */
-	private static Integer ringBase(final SiteGround ground,
-		final World world, final PalisadeRing.RingCell cell) {
-
-		final int footing = ownFooting(world, cell);
-		if (footing > world.getMinHeight()) {
-			return footing + 1;
-		}
-		final SiteGround.Column column = ground.columnAt(cell.x(), cell.z());
-		return column == null || !column.verdict().footable()
-			? null : column.groundY() + 1;
-	}
-
-	/**
-	 * The lowest course of the village's own wall standing in this column,
-	 * or the world floor when there is none. Only a column that bottoms out
-	 * on natural ground counts, so a player's cobbled build along the line
-	 * is never read through.
-	 */
-	private static int ownFooting(final World world,
-		final PalisadeRing.RingCell cell) {
-
-		final int top = world.getHighestBlockYAt(cell.x(), cell.z());
-		int y = top;
-		while (y > world.getMinHeight()
-			&& isRingWork(world.getBlockAt(cell.x(), y, cell.z()))) {
-
-			y--;
-		}
-		return y < top
-			&& WorkBlocks.replaceable(world.getBlockAt(cell.x(), y, cell.z()))
-			? y + 1 : world.getMinHeight();
-	}
-
-	/** Wall stock that is not also ordinary ground the wall stands on. */
-	private static boolean isRingWork(final Block block) {
-		return BuiltBlocks.ringMaterial(block.getType())
-			&& !NaturalTerrain.isSurface(block.getType());
 	}
 
 	/** The filler columns reuse the corner post — a lone braced post reads

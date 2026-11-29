@@ -21,11 +21,9 @@
 
 package com.adeptum.questai.fortify;
 
-import com.adeptum.questai.utility.SpawnGround;
 import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.village.VillageCrowd;
 import java.util.List;
-import org.bukkit.Location;
 import org.bukkit.World;
 
 /**
@@ -71,20 +69,46 @@ final class WorkSiting {
 			village.centre().x(), village.centre().z());
 	}
 
+	/** The ring slot a gate is cut into, and where the gate then stands. */
+	record GateSite(PalisadeRing.RingModule slot, WorkSite.Candidate site) {
+	}
+
+	/**
+	 * Where the gate goes, or null when no palisade stands yet or no slot
+	 * near the recorded opening has ground. Tries the gate slot first, then
+	 * the slots bracketing it outward. A slot is read the way the wall was
+	 * laid on it, so one the wall already stands in still takes the gate.
+	 */
+	static GateSite gateSite(final World world, final WorkState state) {
+		final WorkState.BuiltSite palisade = state == null ? null
+			: state.getBuiltSites().get(VillageWork.PALISADE.ordinal());
+		if (palisade == null) {
+			return null;
+		}
+		final List<PalisadeRing.RingModule> ring = PalisadeRing.ring(
+			(int) palisade.origin().x(), (int) palisade.origin().z());
+		final SiteGround ground = new SiteGround(world);
+		for (final int offset : GATE_SLOT_OFFSETS) {
+			final PalisadeRing.RingModule slot = ring.get(
+				Math.floorMod(PalisadeRing.GATE_INDEX + offset, ring.size()));
+			world.getChunkAt(slot.x() >> 4, slot.z() >> 4);
+			final Integer baseY =
+				RingGround.base(ground, world, PalisadeRing.cell(slot, 0));
+			if (baseY != null) {
+				return new GateSite(slot, gateAt(slot, baseY));
+			}
+		}
+		return null;
+	}
+
 	/**
 	 * The gate stands on the ring line at the given slot, opening toward the
 	 * road. Its rotation is the ring slot's plus a half turn, because point
 	 * structures are drawn with the outside on row one where ring pieces put
 	 * it on their last row.
 	 */
-	static WorkSite.Candidate gateSite(final World world,
-		final PalisadeRing.RingModule slot) {
-
-		final Location ground =
-			SpawnGround.findSurface(world, slot.x(), slot.z());
-		if (ground == null) {
-			return null;
-		}
+	private static WorkSite.Candidate gateAt(final PalisadeRing.RingModule slot,
+		final int baseY) {
 
 		final int rotation = Math.floorMod(slot.rotation() + 2, 4);
 		final WorkSchematic gate = WorkSchematics.of(VillageWork.GATE);
@@ -93,32 +117,7 @@ final class WorkSiting {
 			new SchematicEntry(5, 0, 3, PaletteRole.AIR, null,
 				BuildStage.SHELL),
 			rotation, gate.getWidth(), gate.getDepth());
-		return new WorkSite.Candidate(slot.x() + 2 - anchor.x(),
-			ground.getBlockY(), slot.z() - anchor.z(), rotation);
-	}
-
-	/**
-	 * The ring slot the palisade recorded as the gate opening, or null when
-	 * no palisade stands yet. Tries that slot first, then the slots
-	 * bracketing it outward, keeping the first one whose ground resolves.
-	 */
-	static PalisadeRing.RingModule gateRingSlot(final World world,
-		final WorkState state) {
-
-		final WorkState.BuiltSite palisade = state == null ? null
-			: state.getBuiltSites().get(VillageWork.PALISADE.ordinal());
-		if (palisade == null) {
-			return null;
-		}
-		final List<PalisadeRing.RingModule> ring = PalisadeRing.ring(
-			(int) palisade.origin().x(), (int) palisade.origin().z());
-		for (final int offset : GATE_SLOT_OFFSETS) {
-			final PalisadeRing.RingModule slot = ring.get(
-				Math.floorMod(PalisadeRing.GATE_INDEX + offset, ring.size()));
-			if (SpawnGround.findSurface(world, slot.x(), slot.z()) != null) {
-				return slot;
-			}
-		}
-		return null;
+		return new WorkSite.Candidate(slot.x() + 2 - anchor.x(), baseY,
+			slot.z() - anchor.z(), rotation);
 	}
 }

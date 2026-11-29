@@ -276,17 +276,14 @@ public class VillageFortification implements SubPlugin {
 	private void startGate(final Player player, final String rowId,
 		final VillageWork work, final WorkState state) {
 
-		final World world = player.getWorld();
-		final PalisadeRing.RingModule slot =
-			WorkSiting.gateRingSlot(world, state);
-		final WorkSite.Candidate site =
-			slot == null ? null : WorkSiting.gateSite(world, slot);
-		if (site == null) {
+		final WorkSiting.GateSite gate =
+			WorkSiting.gateSite(player.getWorld(), state);
+		if (gate == null) {
 			player.sendMessage("§7They have what they need, but the wall gives "
 				+ "them nowhere to hang a gate.");
 			return;
 		}
-		beginPointStructure(player, rowId, work, site, slot);
+		beginPointStructure(player, rowId, work, gate.site(), gate.slot());
 	}
 
 	/**
