@@ -3,9 +3,7 @@ package com.adeptum.questai.fortify;
 import com.adeptum.questai.SubPlugin;
 import com.adeptum.questai.mob.MobForge;
 import com.adeptum.questai.utility.Nearby;
-import com.adeptum.questai.utility.SpawnGround;
 import com.adeptum.questai.village.NamedVillage;
-import com.adeptum.questai.village.VillageCrowd;
 import com.adeptum.questai.village.VillageRegistry;
 import com.adeptum.questai.villager.StoredLocation;
 import com.adeptum.questai.villager.VillagerProfileStore;
@@ -32,11 +30,6 @@ import org.bukkit.scheduler.BukkitTask;
 public class VillageFortification implements SubPlugin {
 
 	private static final long TICK_INTERVAL = 40L;
-	// Tried in this order from the recorded gate index: the line itself,
-	// then the slots bracketing it outward, so a puddle at the exact gate
-	// line does not block the gate forever
-	private static final int[] GATE_SLOT_OFFSETS =
-		{0, 1, -1, 2, -2, 3, -3, 4, -4};
 
 	private final JavaPlugin plugin;
 	private final VillageRegistry registry;
@@ -247,8 +240,8 @@ public class VillageFortification implements SubPlugin {
 		final VillageWork work, final NamedVillage village) {
 
 		final SiteSearch search = new SiteSearch(player.getWorld());
-		final WorkSite.Candidate site =
-			findSite(search, measureExtent(village), work);
+		final WorkSite.Candidate site = WorkSiting.findSite(search,
+			WorkSiting.measureExtent(village), work);
 		if (site == null) {
 			player.sendMessage(search.getReport().describe());
 			return;
@@ -281,9 +274,10 @@ public class VillageFortification implements SubPlugin {
 		final VillageWork work, final WorkState state) {
 
 		final World world = player.getWorld();
-		final PalisadeRing.RingModule slot = gateRingSlot(world, state);
+		final PalisadeRing.RingModule slot =
+			WorkSiting.gateRingSlot(world, state);
 		final WorkSite.Candidate site =
-			slot == null ? null : gateSite(world, slot);
+			slot == null ? null : WorkSiting.gateSite(world, slot);
 		if (site == null) {
 			player.sendMessage("§7They have what they need, but the wall gives "
 				+ "them nowhere to hang a gate.");
@@ -348,94 +342,13 @@ public class VillageFortification implements SubPlugin {
 				+ "say where the village ends.");
 			return;
 		}
-		final VillageExtent.Extent extent = measureExtent(village);
+		final VillageExtent.Extent extent = WorkSiting.measureExtent(village);
 		final StoredLocation centre = new StoredLocation(
 			player.getWorld().getUID(), extent.centreX(),
 			village.centre().y(), extent.centreZ());
 		worksStore.beginBuild(rowId, centre, 0);
 		player.sendMessage("§6Work begins on " + work.getDisplayName() + ".");
 		palisade.placeStakeRing(player.getWorld(), centre);
-	}
-
-	/**
-	 * Searches the band around the village for a footprint worth levelling.
-	 * Returns null rather than forcing a bad site, the same way the raid
-	 * spawner skips a spawn it cannot ground.
-	 */
-	private static WorkSite.Candidate findSite(final SiteSearch search,
-		final VillageExtent.Extent extent, final VillageWork work) {
-
-		final WorkSchematic schematic = WorkSchematics.of(work);
-		final int[] band = VillageExtent.band(extent, work);
-		if (schematic == null || band == null) {
-			return null;
-		}
-		return search.find(extent, band, schematic.getWidth());
-	}
-
-	/**
-	 * The village as its people describe it. A stored centre is only where
-	 * its finder happened to stand, so everything sited around a village is
-	 * measured from the villagers themselves where enough are about.
-	 */
-	private static VillageExtent.Extent measureExtent(
-		final NamedVillage village) {
-
-		return VillageExtent.measure(
-			VillageCrowd.points(village.centre().toLocation(),
-				VillageCrowd.CROWD_RADIUS),
-			village.centre().x(), village.centre().z());
-	}
-
-	/**
-	 * The gate stands on the ring line at the given slot, opening toward the
-	 * road. Its rotation is the ring slot's plus a half turn, because point
-	 * structures are drawn with the outside on row one where ring pieces put
-	 * it on their last row.
-	 */
-	private WorkSite.Candidate gateSite(final World world,
-		final PalisadeRing.RingModule slot) {
-
-		final Location ground =
-			SpawnGround.findSurface(world, slot.x(), slot.z());
-		if (ground == null) {
-			return null;
-		}
-
-		final int rotation = Math.floorMod(slot.rotation() + 2, 4);
-		final WorkSchematic gate = WorkSchematics.of(VillageWork.GATE);
-		// The passage centre, grid (5, 3), lands on the ring at the slot
-		final SchematicEntry anchor = WorkSchematic.rotate(
-			new SchematicEntry(5, 0, 3, PaletteRole.AIR, null,
-				BuildStage.SHELL),
-			rotation, gate.getWidth(), gate.getDepth());
-		return new WorkSite.Candidate(slot.x() + 2 - anchor.x(),
-			ground.getBlockY(), slot.z() - anchor.z(), rotation);
-	}
-
-	/**
-	 * The ring slot the palisade recorded as the gate opening, or null when
-	 * no palisade stands yet. Tries that slot first, then the slots
-	 * bracketing it outward, keeping the first one whose ground resolves.
-	 */
-	private PalisadeRing.RingModule gateRingSlot(final World world,
-		final WorkState state) {
-
-		final WorkState.BuiltSite palisade = state == null ? null
-			: state.getBuiltSites().get(VillageWork.PALISADE.ordinal());
-		if (palisade == null) {
-			return null;
-		}
-		final List<PalisadeRing.RingModule> ring = PalisadeRing.ring(
-			(int) palisade.origin().x(), (int) palisade.origin().z());
-		for (final int offset : GATE_SLOT_OFFSETS) {
-			final PalisadeRing.RingModule slot = ring.get(
-				Math.floorMod(PalisadeRing.GATE_INDEX + offset, ring.size()));
-			if (SpawnGround.findSurface(world, slot.x(), slot.z()) != null) {
-				return slot;
-			}
-		}
-		return null;
 	}
 
 	private void tick() {
