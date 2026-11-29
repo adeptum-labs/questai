@@ -991,6 +991,28 @@ class VillagerProfileStoreTest {
 	}
 
 	@Test
+	void aMemoryPrunedOnLoadIsGoneFromTheFileOnTheNextFlush() throws Exception {
+		final UUID villagerId = UUID.randomUUID();
+		final UUID playerId = UUID.randomUUID();
+		final File file = new File(dataFolder, "villager-profiles.yml");
+		Files.writeString(file.toPath(), """
+			villagers:
+			  %s:
+			    name: Edric Stone
+			    seen: %d
+			    players:
+			      %s:
+			        lastSeen: %d
+			""".formatted(villagerId, System.currentTimeMillis(), playerId,
+				System.currentTimeMillis() - FORTY_DAYS_MILLIS));
+
+		new VillagerProfileStore(plugin).flush();
+
+		assertFalse(YamlConfiguration.loadConfiguration(file)
+			.contains("villagers." + villagerId + ".players." + playerId));
+	}
+
+	@Test
 	void oldPlayerMemoryIsPrunedOnLoad() {
 		final UUID villagerId = UUID.randomUUID();
 		final UUID playerId = UUID.randomUUID();

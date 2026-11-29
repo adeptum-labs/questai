@@ -536,7 +536,9 @@ public final class VillagerProfileStore {
 		file.readRows(cfg, VILLAGERS, (key, row) ->
 			profiles.put(UUID.fromString(key), yaml.read(row)));
 		stampNeverSeen();
-		forgetStaleMemories();
+		if (forgetStaleMemories()) {
+			file.markDirty();
+		}
 		forgetVanishedVillagers();
 	}
 
