@@ -111,7 +111,7 @@ final class VillagerProfileYaml {
 		final String lastTitle = sec.getString("lastTitle");
 		if (step < 2 || step > length || length > QuestChains.MAX_LENGTH
 			|| lastTitle == null) {
-			logger.warning("[VillagerProfileStore] Skipping malformed chain state");
+			logger.warning("Skipping malformed chain state");
 			return null;
 		}
 		return new ChainState(step, length, lastTitle);
@@ -133,7 +133,7 @@ final class VillagerProfileYaml {
 
 	private void warn(final String what, final RuntimeException e) {
 		logger.log(Level.WARNING,
-			"[VillagerProfileStore] Skipping malformed " + what, e);
+			"Skipping malformed " + what, e);
 	}
 
 	void write(final ConfigurationSection row, final VillagerProfile profile) {

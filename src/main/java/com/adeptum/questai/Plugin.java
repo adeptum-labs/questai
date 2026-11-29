@@ -161,7 +161,7 @@ public class Plugin extends JavaPlugin {
 		// sub-plugin has had a chance to read a ledger under a doomed id
 		final int absorbed = merger.sweep();
 		if (absorbed > 0) {
-			getLogger().info("[VillageMerger] Took in " + absorbed
+			getLogger().info("Took in " + absorbed
 				+ " village row(s) that named one settlement twice.");
 		}
 		final VillageNameplate nameplate = new VillageNameplate(this, chatClient,

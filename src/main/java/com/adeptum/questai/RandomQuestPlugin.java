@@ -132,11 +132,10 @@ public class RandomQuestPlugin implements SubPlugin {
 	@Override
 	public void onEnable() {
 		final Logger logger = plugin.getLogger();
-		logger.info("[RandomQuestPlugin] onEnable() start");
 
 		final int swept = placedEntityStore.sweepOrphans();
 		if (swept > 0) {
-			logger.info("[RandomQuestPlugin] Swept " + swept
+			logger.info("Swept " + swept
 				+ " orphaned quest block(s)/entity(ies) from previous session.");
 		}
 
@@ -147,7 +146,6 @@ public class RandomQuestPlugin implements SubPlugin {
 		this.ambientGreetingTask = Bukkit.getScheduler().runTaskTimer(plugin,
 			new AmbientGreetingTask(profileStore, conversationManager,
 				this::holdsParcelFor), 100L, 100L);
-		logger.info("[RandomQuestPlugin] onEnable() end -> plugin fully enabled.");
 	}
 
 	@Override

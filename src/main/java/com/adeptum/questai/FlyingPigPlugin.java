@@ -129,17 +129,11 @@ public class FlyingPigPlugin implements SubPlugin {
 
 	@Override
 	public void onEnable() {
-		plugin.getLogger().info("[FlyingPigPlugin] Enabled.");
 		fittedWings.admitLoaded();
 		for (final World world : Bukkit.getWorlds()) {
 			admitPigs(world.getEntitiesByClass(Pig.class));
 		}
 		new FlightTask().runTaskTimer(plugin, FLIGHT_INTERVAL, FLIGHT_INTERVAL);
-	}
-
-	@Override
-	public void onDisable() {
-		plugin.getLogger().info("[FlyingPigPlugin] Disabled.");
 	}
 
 	/** Takes up a chunk's flying pigs and their wings as its entities load. */

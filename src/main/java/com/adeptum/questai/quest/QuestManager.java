@@ -80,7 +80,7 @@ public class QuestManager {
 	 * player has a quest log book.
 	 */
 	public void assignQuest(final Player player, final Quest quest) {
-		logger.info("[QuestManager] assignQuest() -> Assigning quest '"
+		logger.info("Assigning quest '"
 			+ quest.getTitle() + "' to player: " + player.getName());
 
 		final QuestProgress progress = new QuestProgress(quest);
@@ -188,7 +188,7 @@ public class QuestManager {
 		removeBossBars(player, progress);
 		giveUp(player, quest);
 
-		logger.info("[QuestManager] abandonQuest() -> Player "
+		logger.info("Player "
 			+ player.getName() + " abandoned quest: " + quest.getTitle());
 
 		removePlayerIfEmpty(player, quests);
@@ -223,7 +223,7 @@ public class QuestManager {
 			return false;
 		}
 		removeBossBars(player, progress);
-		logger.info("[QuestManager] withdrawQuest() -> Player "
+		logger.info("Player "
 			+ player.getName() + " lost quest: " + progress.getQuest().getTitle());
 		removePlayerIfEmpty(player, quests);
 		return true;
@@ -240,7 +240,7 @@ public class QuestManager {
 		final List<Quest> abandoned = endAllQuests(player);
 		if (!abandoned.isEmpty()) {
 			abandoned.forEach(quest -> breakChain(player, quest));
-			logger.info("[QuestManager] abandonAllQuests() -> Player "
+			logger.info("Player "
 				+ player.getName() + " abandoned " + abandoned.size() + " quest(s).");
 		}
 		return abandoned;
@@ -303,7 +303,7 @@ public class QuestManager {
 		quests.remove(progress);
 		removeBossBars(player, progress);
 
-		logger.info("[QuestManager] completeQuest() -> Player "
+		logger.info("Player "
 			+ player.getName() + " completed quest: " + quest.getTitle());
 
 		removePlayerIfEmpty(player, quests);

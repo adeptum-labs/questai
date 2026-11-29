@@ -112,7 +112,7 @@ public class ResourcePackManager implements SubPlugin {
 		final var config = plugin.getConfig();
 		final boolean enabled = config.getBoolean("resourcepack.enabled", true);
 		if (!enabled) {
-			plugin.getLogger().info("[ResourcePack] Disabled in config.");
+			plugin.getLogger().info("Disabled in config.");
 			return;
 		}
 
@@ -127,11 +127,11 @@ public class ResourcePackManager implements SubPlugin {
 			final var packFile = new java.io.File(
 				plugin.getDataFolder(), "questai-pack.zip");
 			java.nio.file.Files.write(packFile.toPath(), packBytes);
-			plugin.getLogger().info("[ResourcePack] Saved pack to "
+			plugin.getLogger().info("Saved pack to "
 				+ packFile.getAbsolutePath());
 		} catch (final IOException e) {
 			plugin.getLogger().log(Level.WARNING,
-				"[ResourcePack] Could not save pack to disk", e);
+				"Could not save pack to disk", e);
 		}
 
 		try {
@@ -142,16 +142,16 @@ public class ResourcePackManager implements SubPlugin {
 			server.start();
 			// Port 0 binds whatever port is free; players need the one bound
 			port = server.getAddress().getPort();
-			plugin.getLogger().info("[ResourcePack] HTTP server started on port "
+			plugin.getLogger().info("HTTP server started on port "
 				+ port + " (" + packBytes.length / 1024 + " KB, hash="
 				+ HexFormat.of().formatHex(packHash) + ")");
 		} catch (final IOException e) {
 			plugin.getLogger().log(Level.SEVERE,
-				"[ResourcePack] Failed to start HTTP server on port " + port, e);
+				"Failed to start HTTP server on port " + port, e);
 		}
 
 		if (configuredHostname == null || configuredHostname.isBlank()) {
-			plugin.getLogger().warning("[ResourcePack] resourcepack.hostname is"
+			plugin.getLogger().warning("resourcepack.hostname is"
 				+ " empty. Auto-detection works for direct LAN/localhost but"
 				+ " will usually fail for players connecting from the internet"
 				+ " or through a proxy. Set resourcepack.hostname in config.yml"
@@ -200,7 +200,7 @@ public class ResourcePackManager implements SubPlugin {
 		final String host = resolveHostname(player);
 		final String url = "http://" + host + ":" + port + "/questai-pack.zip";
 		if (loggedRecipients.add(player.getUniqueId())) {
-			player.getServer().getLogger().info("[ResourcePack] Sending pack to "
+			plugin.getLogger().info("Sending pack to "
 				+ player.getName() + " at " + url);
 		}
 		player.setResourcePack(url, packHash,
@@ -233,7 +233,7 @@ public class ResourcePackManager implements SubPlugin {
 
 	private byte[] buildPack(final Logger logger) {
 		final Map<String, byte[]> files = packEntries();
-		logger.info("[ResourcePack] Built pack with " + files.size() + " entries.");
+		logger.info("Built pack with " + files.size() + " entries.");
 		return zip(files);
 	}
 

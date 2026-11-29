@@ -100,7 +100,7 @@ public final class QuestRewards {
 		try {
 			rewardPlayer(player, quest, standingBefore);
 		} catch (final RuntimeException e) {
-			logger.log(Level.WARNING, "[RandomQuestPlugin] Could not"
+			logger.log(Level.WARNING, "Could not"
 				+ " reward " + player.getName() + " for " + quest.getTitle(), e);
 		}
 		offerRelic(player, relicChance);

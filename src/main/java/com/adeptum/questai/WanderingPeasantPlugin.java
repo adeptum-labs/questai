@@ -78,8 +78,6 @@ public class WanderingPeasantPlugin implements SubPlugin {
 
 	@Override
 	public void onEnable() {
-		plugin.getLogger().info("[WanderingPeasantPlugin] Enabled.");
-
 		Bukkit.getScheduler().runTaskTimer(plugin, () -> {
 			for (Player player : Bukkit.getOnlinePlayers()) {
 				trySpawnPeasant(player);
@@ -97,7 +95,6 @@ public class WanderingPeasantPlugin implements SubPlugin {
 		}
 		peasantIds.clear();
 		peasantNames.clear();
-		plugin.getLogger().info("[WanderingPeasantPlugin] Disabled.");
 	}
 	private void trySpawnPeasant(Player player) {
 		if (ThreadLocalRandom.current().nextDouble() > SPAWN_CHANCE) {

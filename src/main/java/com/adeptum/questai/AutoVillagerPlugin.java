@@ -80,9 +80,7 @@ public class AutoVillagerPlugin implements SubPlugin, VillageScanner {
 
 	@Override
 	public void onEnable() {
-		Logger logger = plugin.getLogger();
-		logger.info("AutoVillagerPlugin enabled. Will repopulate villages around players!");
-
+		final Logger logger = plugin.getLogger();
 		new BukkitRunnable() {
 			@Override
 			public void run() {
@@ -91,11 +89,6 @@ public class AutoVillagerPlugin implements SubPlugin, VillageScanner {
 				}
 			}
 		}.runTaskTimer(plugin, RECHECK_INTERVAL, RECHECK_INTERVAL);
-	}
-
-	@Override
-	public void onDisable() {
-		plugin.getLogger().info("AutoVillagerPlugin disabled.");
 	}
 
 	/** Surveys the ground the player stands on, unless they are deep below it. */

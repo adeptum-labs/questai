@@ -70,7 +70,7 @@ public final class FragmentBuyer {
 		try {
 			SkillXp.award(player, skill, Starfall.SELL_XP);
 		} catch (final RuntimeException e) {
-			logger.log(Level.WARNING, "[RandomQuestPlugin] Could not"
+			logger.log(Level.WARNING, "Could not"
 				+ " pay " + player.getName() + " for a star fragment", e);
 			Inventories.giveOrDrop(player, fragment);
 			player.sendMessage("§eThe villager cannot take the fragment just now"
