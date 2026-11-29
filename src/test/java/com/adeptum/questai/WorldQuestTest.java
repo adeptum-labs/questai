@@ -61,6 +61,11 @@ import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.entity.Zombie;
+import org.bukkit.event.Cancellable;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
@@ -1182,6 +1187,40 @@ class WorldQuestTest {
 		assertFalse(isActive(player, quest));
 		xp.verify(() -> ExperienceAPI.addXP(eq(player), eq("MINING"), eq(100),
 			anyString()));
+	}
+
+	/** Cancels every event of the type, as a plugin with its own say would. */
+	private <T extends Event & Cancellable> void cancelling(final Class<T> type) {
+		server.getPluginManager().registerEvent(type, new Listener() { },
+			EventPriority.HIGHEST, (listener, event) -> {
+				if (type.isInstance(event)) {
+					type.cast(event).setCancelled(true);
+				}
+			}, plugin);
+	}
+
+	@Test
+	void aDeathAnotherPluginCancelledCountsNoKill() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = takeOn(player, killing("ZOMBIE"));
+		cancelling(EntityDeathEvent.class);
+
+		killed(player, world.spawn(new Location(world, 5, 64, 5), Zombie.class));
+
+		assertEquals(0, collected(player, quest));
+	}
+
+	@Test
+	void aTreasureOpenAnotherPluginCancelledCompletesNothing() {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		final Quest quest = takeOn(player, QuestObjective.Type.TREASURE,
+			destination);
+		cancelling(InventoryOpenEvent.class);
+
+		player.openInventory(chestAt(destination).getInventory());
+
+		assertTrue(isActive(player, quest));
 	}
 
 	@Test

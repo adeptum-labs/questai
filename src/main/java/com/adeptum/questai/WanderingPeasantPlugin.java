@@ -220,7 +220,8 @@ public class WanderingPeasantPlugin implements SubPlugin {
 		}
 	}
 
-	@EventHandler
+	/** Only a death that happens: one another plugin cancelled is none. */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onEntityDeath(EntityDeathEvent event) {
 		final UUID entityId = event.getEntity().getUniqueId();
 		if (peasantIds.remove(entityId)) {

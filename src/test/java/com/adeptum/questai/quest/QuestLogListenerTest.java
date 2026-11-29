@@ -26,7 +26,12 @@ import java.util.Arrays;
 import org.bukkit.Material;
 import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Item;
+import org.bukkit.event.Cancellable;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -49,13 +54,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class QuestLogListenerTest {
 
 	private ServerMock server;
+	private PluginMock plugin;
 	private PlayerMock player;
 	private QuestManager quests;
 
 	@BeforeEach
 	void setUp() {
 		server = MockBukkit.mock();
-		final PluginMock plugin = MockBukkit.createMockPlugin();
+		plugin = MockBukkit.createMockPlugin();
 		server.addSimpleWorld("village");
 		player = server.addPlayer();
 		quests = new QuestManager(plugin);
@@ -139,6 +145,37 @@ class QuestLogListenerTest {
 		assertTrue(player.getWorld().getEntitiesByClass(Item.class).stream()
 			.noneMatch(item -> quests.getQuestLogBook()
 				.isQuestLogBook(item.getItemStack())));
+	}
+
+	/** Cancels every event of the type, as a plugin with its own say would. */
+	private <T extends Event & Cancellable> void cancelling(final Class<T> type) {
+		server.getPluginManager().registerEvent(type, new Listener() { },
+			EventPriority.LOW, (listener, event) -> {
+				if (type.isInstance(event)) {
+					type.cast(event).setCancelled(true);
+				}
+			}, plugin);
+	}
+
+	@Test
+	void aDeathAnotherPluginCancelledEndsNothing() {
+		final Quest quest = takeOn("Turnip Trouble");
+		cancelling(PlayerDeathEvent.class);
+
+		player.setHealth(0);
+
+		assertTrue(isActive(quest));
+	}
+
+	@Test
+	void aDropAnotherPluginCancelledEndsNothing() {
+		final Quest quest = takeOn("Turnip Trouble");
+		final Item dropped = player.getWorld().dropItem(player.getLocation(), book());
+		cancelling(PlayerDropItemEvent.class);
+
+		server.getPluginManager().callEvent(new PlayerDropItemEvent(player, dropped));
+
+		assertTrue(isActive(quest));
 	}
 
 	private void clickLog(final int slot) {

@@ -63,7 +63,8 @@ public class QuestLogListener implements Listener {
 		final List<QuestProgress> quests = questManager.getActiveQuests(player);
 		player.openInventory(QuestLogGui.create(quests));
 	}
-	@EventHandler(priority = EventPriority.HIGH)
+	/** A drop another plugin cancelled hands the book back: nothing ends. */
+	@EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
 	public void onDropQuestLogBook(final PlayerDropItemEvent event) {
 		if (!questManager.getQuestLogBook().isQuestLogBook(event.getItemDrop().getItemStack())) {
 			return;
@@ -80,7 +81,8 @@ public class QuestLogListener implements Listener {
 				Sound.BLOCK_FIRE_EXTINGUISH, 0.8f, 1.2f);
 		}
 	}
-	@EventHandler
+	/** Only a death that happens: one another plugin cancelled is none. */
+	@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
 	public void onPlayerDeath(final PlayerDeathEvent event) {
 		final Player player = event.getEntity();
 		if (!questManager.hasActiveQuest(player)) {

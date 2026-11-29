@@ -247,7 +247,7 @@ public class RandomQuestPlugin implements SubPlugin {
 	 * as half of a double chest someone placed beside it; the loot stays in
 	 * it, and the chest in the world, as the hunter's find.
 	 */
-	@EventHandler(ignoreCancelled = true)
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onTreasureOpen(InventoryOpenEvent event) {
 		if (!(event.getPlayer() instanceof Player player)) {
 			return;
@@ -415,7 +415,8 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 	}
 
-	@EventHandler
+	/** Only a death that happens: one another plugin cancelled is none. */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onEntityDeath(EntityDeathEvent event) {
 		final LivingEntity entity = event.getEntity();
 		final Player killer = entity.getKiller();

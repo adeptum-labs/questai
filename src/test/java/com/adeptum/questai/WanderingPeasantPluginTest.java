@@ -22,6 +22,9 @@ package com.adeptum.questai;
 
 import com.adeptum.questai.dialogue.ConversationManager;
 import org.bukkit.entity.WanderingTrader;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.junit.jupiter.api.AfterEach;
@@ -30,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.plugin.PluginMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -79,6 +83,26 @@ class WanderingPeasantPluginTest {
 
 		assertTrue(offHand.isCancelled(), "nor lets the peasant trade");
 		verify(conversations, times(1)).startConversation(any(), any(), any(),
+			any(), anyBoolean(), anyBoolean(), any());
+	}
+
+	@Test
+	void aPeasantWhoseDeathAnotherPluginCancelledStillTalks() {
+		final PlayerMock player = server.addPlayer();
+		assertTrue(peasants.summonPeasant(player));
+		final WanderingTrader peasant =
+			world.getEntitiesByClass(WanderingTrader.class).iterator().next();
+		final PluginMock plugin = MockBukkit.createMockPlugin();
+		server.getPluginManager().registerEvents(peasants, plugin);
+		server.getPluginManager().registerEvent(EntityDeathEvent.class,
+			new Listener() { }, EventPriority.HIGHEST,
+			(listener, event) -> ((EntityDeathEvent) event).setCancelled(true),
+			plugin);
+
+		peasant.damage(100);
+		click(player, peasant, EquipmentSlot.HAND);
+
+		verify(conversations).startConversation(any(), any(), any(),
 			any(), anyBoolean(), anyBoolean(), any());
 	}
 
