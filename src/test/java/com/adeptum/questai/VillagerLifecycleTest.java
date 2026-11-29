@@ -28,6 +28,7 @@ import com.adeptum.questai.service.DeliveryRecipientPicker;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.TickedServerMock;
 import com.adeptum.questai.villager.StoredLocation;
+import com.adeptum.questai.villager.VillagerNamer;
 import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import java.io.File;
@@ -204,7 +205,7 @@ class VillagerLifecycleTest {
 		settle();
 		model = prompt -> "Edric Stone";
 
-		server.getScheduler().performTicks(RandomQuestPlugin.NAMING_RETRY_TICKS);
+		server.getScheduler().performTicks(VillagerNamer.RETRY_TICKS);
 		server.getPluginManager().callEvent(new EntitiesLoadEvent(
 			villager.getLocation().getChunk(), List.of(villager)));
 		tickUntil(() -> profiles.hasProfile(villager.getUniqueId()));
@@ -243,7 +244,7 @@ class VillagerLifecycleTest {
 	void aClickOnAnUnnamedVillagerOpensTheDialogueAndAsksItsNameAgain() {
 		quests.onEnable();
 		final Villager villager = unnamedVillager();
-		server.getScheduler().performTicks(RandomQuestPlugin.NAMING_RETRY_TICKS);
+		server.getScheduler().performTicks(VillagerNamer.RETRY_TICKS);
 		assertEquals(1, asked.get(), "the gossip round came too early to ask");
 		final PlayerMock player = server.addPlayer();
 		final PlayerInteractEntityEvent click = new PlayerInteractEntityEvent(

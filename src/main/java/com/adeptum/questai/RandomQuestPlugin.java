@@ -50,23 +50,19 @@ import com.adeptum.questai.star.StarFragment;
 import com.adeptum.questai.star.Starfall;
 import com.adeptum.questai.utility.AiChat;
 import com.adeptum.questai.utility.ChatClient;
-import com.adeptum.questai.utility.Cooldowns;
 import com.adeptum.questai.utility.Inventories;
 import com.adeptum.questai.utility.SkillXp;
 import com.adeptum.questai.villager.AmbientGreetingTask;
 import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.MemorySummarizer;
 import com.adeptum.questai.villager.Relationship;
-import com.adeptum.questai.villager.VillagerPersona;
 import com.adeptum.questai.villager.VillagerProfile;
+import com.adeptum.questai.villager.VillagerNamer;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -116,19 +112,6 @@ import org.bukkit.scheduler.BukkitTask;
 public class RandomQuestPlugin implements SubPlugin {
 
 	private static final long GOSSIP_INTERVAL_TICKS = 12_000L;
-	/**
-	 * How many naming calls may be out to the model at once. The first start
-	 * on a world full of unnamed villagers names every loaded one, and a
-	 * model met with that many requests at once throttles or drops them.
-	 */
-	private static final int MAX_NAMING_REQUESTS = 2;
-	/**
-	 * How long, in server ticks, a villager the model could not name waits
-	 * before it is asked again: an outage or a missing key fails every call,
-	 * and each chunk load would otherwise ask for every villager in it.
-	 */
-	/* default */ static final int NAMING_RETRY_TICKS = 20 * 60 * 10;
-	private static final String UNNAMED_VILLAGER = "Villager";
 	private static final Set<EntityRemoveEvent.Cause> VILLAGER_GONE = EnumSet.of(
 		EntityRemoveEvent.Cause.DEATH, EntityRemoveEvent.Cause.DESPAWN,
 		EntityRemoveEvent.Cause.OUT_OF_WORLD,
@@ -141,26 +124,13 @@ public class RandomQuestPlugin implements SubPlugin {
 	private final VillagerProfileStore profileStore;
 	private final VillageEventManager eventManager;
 	private final VillageFortification fortification;
+	private final VillagerNamer namer;
 
 	private QuestManager questManager;
 	private PlacedEntityStore placedEntityStore;
 	private BukkitTask ambientGreetingTask;
 	private BukkitTask gossipTask;
 	private Standings standings;
-	/**
-	 * Villagers asked or waiting to be named. Like the queue and the count,
-	 * server thread only, as every trigger (the enable sweep, spawns,
-	 * entity loads, the gossip round and a click) and every model reply
-	 * runs there: no lock needed. Both
-	 * hold ids: a chunk loaded again brings each villager back as a new
-	 * entity, which is looked up when its turn or its name comes.
-	 */
-	private final Set<UUID> naming = new HashSet<>();
-	private final Queue<UUID> waitingForName = new ArrayDeque<>();
-	private int namingRequests;
-	/** Villagers the model could not name, by server tick. */
-	private final Cooldowns<UUID> namingRetry = new Cooldowns<>();
-
 	public RandomQuestPlugin(JavaPlugin plugin, ConversationManager conversationManager,
 		ChatClient chatClient,
 		VillagerProfileStore profileStore, VillageEventManager eventManager,
@@ -173,6 +143,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		this.profileStore = profileStore;
 		this.eventManager = eventManager;
 		this.fortification = fortification;
+		this.namer = new VillagerNamer(plugin, chatClient, profileStore);
 	}
 
 	/** Wired after construction; standing hooks stay quiet until set. */
@@ -222,7 +193,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			}
 		} finally {
 			try {
-				sightLoadedVillagers();
+				namer.sightLoaded();
 			} finally {
 				// After the cleanup, which forgets every chest and NPC it
 				// removes, and even when it threw, so what is still placed
@@ -239,7 +210,7 @@ public class RandomQuestPlugin implements SubPlugin {
 	 * costs at most one round of sightings.
 	 */
 	private void gossipRound() {
-		sightLoadedVillagers();
+		namer.sightLoaded();
 		nameLoadedUnnamedVillagers();
 		profileStore.spreadGossip();
 	}
@@ -250,7 +221,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			world.getEntitiesByClass(Villager.class).stream()
 				.filter(villager -> QuestTags.questIdOf(villager) == null
 					&& !profileStore.hasProfile(villager.getUniqueId()))
-				.forEach(this::generateUniqueNameForVillager);
+				.forEach(namer::request);
 		}
 	}
 
@@ -430,9 +401,9 @@ public class RandomQuestPlugin implements SubPlugin {
 			findHiddenVillager(event.getPlayer(), villager, questId);
 			return;
 		}
-		final String uniqueName = nameOrStandIn(villager);
+		final String uniqueName = namer.nameOrStandIn(villager);
 
-		sight(villager);
+		namer.sight(villager);
 		final Player player = event.getPlayer();
 		if (tryDeliveryHandover(player, villager)) {
 			return;
@@ -447,15 +418,6 @@ public class RandomQuestPlugin implements SubPlugin {
 		conversationManager.startConversation(player, villager.getUniqueId(),
 			uniqueName, profession.name(), isQuestAvailable(villager, player),
 			tradeable, villageRowId(villager));
-	}
-
-	private String nameOrStandIn(final Villager villager) {
-		final String name = profileStore.getName(villager.getUniqueId());
-		if (name != null) {
-			return name;
-		}
-		generateUniqueNameForVillager(villager);
-		return UNNAMED_VILLAGER;
 	}
 
 	/** Only the player who set out to find the villager finds it. */
@@ -801,41 +763,16 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
-	 * Sights every loaded villager: one whose chunk stayed loaded since it
-	 * was last sighted would look long vanished to the next start.
-	 */
-	private void sightLoadedVillagers() {
-		for (World world : Bukkit.getWorlds()) {
-			world.getEntitiesByClass(Villager.class).forEach(this::sight);
-		}
-	}
-
-	/**
 	 * Names and sights a village's villager. A quest's hidden villager is
 	 * none: it is left nameless, and goes once its quest is over.
 	 */
 	private void admit(final Villager villager) {
 		final UUID questId = QuestTags.questIdOf(villager);
 		if (questId == null) {
-			applyVillagerName(villager);
+			namer.applyName(villager);
 		} else if (!questManager.isLive(questId)) {
 			villager.remove();
 			placedEntityStore.forgetHiddenNpc(villager.getUniqueId());
-		}
-	}
-
-	/**
-	 * Applies the stored unique name to a villager, or generates one if the
-	 * villager has not been named yet.
-	 */
-	private void applyVillagerName(Villager villager) {
-		final String name = profileStore.getName(villager.getUniqueId());
-		if (name == null) {
-			generateUniqueNameForVillager(villager);
-		} else {
-			villager.setCustomName("§a" + name);
-			villager.setCustomNameVisible(true);
-			sight(villager);
 		}
 	}
 
@@ -846,70 +783,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			return;
 		}
 		if (!profileStore.hasProfile(villager.getUniqueId())) {
-			generateUniqueNameForVillager(villager);
-		}
-	}
-
-	/**
-	 * Asks the model to name the villager, once however often it is seen
-	 * meanwhile, and only a few at a time: the rest wait their turn.
-	 */
-	private void generateUniqueNameForVillager(Villager villager) {
-		if (!namingRetry.isReady(villager.getUniqueId(), Bukkit.getCurrentTick())
-			|| !naming.add(villager.getUniqueId())) {
-			return;
-		}
-		if (namingRequests < MAX_NAMING_REQUESTS) {
-			askForName(villager);
-		} else {
-			waitingForName.add(villager.getUniqueId());
-		}
-	}
-
-	/**
-	 * A villager gone by the time its name comes is left to be named when it
-	 * next loads, and one the model could not name, once it has waited.
-	 */
-	private void askForName(Villager villager) {
-		final UUID villagerId = villager.getUniqueId();
-		final String prompt = VillagerPersona.prompt(villagerId,
-			villager.getProfession().name());
-		namingRequests++;
-		AiChat.askAsync(plugin, chatClient, "a villager's name", prompt,
-			reply -> afterNaming(villagerId, () -> name(villagerId, reply)),
-			() -> afterNaming(villagerId, () -> namingRetry.start(villagerId,
-				Bukkit.getCurrentTick(), NAMING_RETRY_TICKS)));
-	}
-
-	private void name(final UUID villagerId, final String reply) {
-		if (Bukkit.getEntity(villagerId) instanceof Villager named) {
-			final String uniqueName = profileStore.register(villagerId,
-				VillagerPersona.parse(reply), named.getProfession().name());
-			named.setCustomName("§a" + uniqueName);
-			named.setCustomNameVisible(true);
-			sight(named);
-		}
-	}
-
-	private void afterNaming(final UUID villagerId, final Runnable outcome) {
-		try {
-			outcome.run();
-		} finally {
-			namingRequests--;
-			naming.remove(villagerId);
-			askForNextName();
-		}
-	}
-
-	/** One gone meanwhile is left to be named when it next loads. */
-	private void askForNextName() {
-		while (namingRequests < MAX_NAMING_REQUESTS && !waitingForName.isEmpty()) {
-			final UUID next = waitingForName.poll();
-			if (Bukkit.getEntity(next) instanceof Villager villager) {
-				askForName(villager);
-			} else {
-				naming.remove(next);
-			}
+			namer.request(villager);
 		}
 	}
 
@@ -1043,7 +917,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		profileStore.move(event.getEntity().getUniqueId(),
 			transformed.getUniqueId());
 		if (transformed instanceof Villager cured) {
-			sight(cured);
+			namer.sight(cured);
 		} else {
 			profileStore.unlocate(transformed.getUniqueId());
 		}
@@ -1187,16 +1061,8 @@ public class RandomQuestPlugin implements SubPlugin {
 	public void onEntitiesUnload(EntitiesUnloadEvent event) {
 		for (final Entity entity : event.getEntities()) {
 			if (entity instanceof Villager villager) {
-				sight(villager);
+				namer.sight(villager);
 			}
 		}
-	}
-
-	/** Notes where a profiled villager stands and what it works as. */
-	private void sight(final Villager villager) {
-		profileStore.updateLocation(villager.getUniqueId(),
-			villager.getLocation());
-		profileStore.updateProfession(villager.getUniqueId(),
-			villager.getProfession().name());
 	}
 }
