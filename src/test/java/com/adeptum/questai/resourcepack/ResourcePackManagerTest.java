@@ -87,8 +87,8 @@ class ResourcePackManagerTest {
 	@Test
 	void eachKindOfJsonEntryIsWrittenAsItWas() {
 		assertEquals("{\"pack\":{\"pack_format\":34,\"supported_formats\":"
-			+ "{\"min_inclusive\":34,\"max_inclusive\":88},\"min_format\":[34,0],"
-			+ "\"max_format\":[88,0],\"description\":\"QuestAI dialogue UI, relic"
+			+ "{\"min_inclusive\":34,\"max_inclusive\":97},\"min_format\":[34,0],"
+			+ "\"max_format\":[97,1],\"description\":\"QuestAI dialogue UI, relic"
 			+ " and star fragment sprites\"}}", text("pack.mcmeta"));
 		assertEquals("{\"model\":{\"type\":\"minecraft:range_dispatch\","
 			+ "\"property\":\"minecraft:custom_model_data\",\"entries\":"
@@ -160,11 +160,13 @@ class ResourcePackManagerTest {
 		final JsonObject supported =
 			pack.getAsJsonObject("supported_formats");
 		assertEquals(34, supported.get("min_inclusive").getAsInt());
-		assertEquals(88, supported.get("max_inclusive").getAsInt());
+		assertEquals(97, supported.get("max_inclusive").getAsInt());
 		assertEquals(34,
 			pack.getAsJsonArray("min_format").get(0).getAsInt());
-		assertEquals(88,
+		assertEquals(97,
 			pack.getAsJsonArray("max_format").get(0).getAsInt());
+		assertEquals(1,
+			pack.getAsJsonArray("max_format").get(1).getAsInt());
 	}
 
 	@Test

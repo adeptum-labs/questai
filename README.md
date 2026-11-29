@@ -71,8 +71,8 @@ The plugin runs on Minecraft 26.3 on Paper, builds against the 26.3 API and uses
 - Wandering peasant NPCs that roam the world and offer quests to players they encounter.
 - A themed resource pack is built at runtime and served over HTTP: scroll-banner dialogue GUI, custom buttons,
   relic and Star Fragment sprites — all generated pixel art, no bundled assets. The pack declares format range
-  34-88 and emits item skins in both the legacy predicate format and the modern item definition format, so
-  clients from 1.20.2 all the way to 26.2 render the sprites.
+  34-97.1 and emits item skins in both the legacy predicate format and the modern item definition format, so
+  clients from 1.20.2 all the way to 26.3 render the sprites.
 
 ## Architecture
 

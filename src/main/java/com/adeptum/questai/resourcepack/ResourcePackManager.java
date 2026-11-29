@@ -83,7 +83,8 @@ public class ResourcePackManager implements SubPlugin {
 	public static final String DIALOGUE_BANNER_GLYPH = "\uE000";
 
 	private static final int PACK_FORMAT = 34; // MC 1.21-1.21.1 baseline
-	private static final int PACK_FORMAT_MAX = 88; // MC 26.2
+	private static final int PACK_FORMAT_MAX = 97; // MC 26.3, pack version 97.1
+	private static final int PACK_FORMAT_MAX_MINOR = 1;
 
 	/**
 	 * Every entry's time: the build's own would change the pack's hash on
@@ -250,7 +251,7 @@ public class ResourcePackManager implements SubPlugin {
 		pack.addProperty("pack_format", PACK_FORMAT);
 		pack.add("supported_formats", supported);
 		pack.add("min_format", coords(PACK_FORMAT, 0));
-		pack.add("max_format", coords(PACK_FORMAT_MAX, 0));
+		pack.add("max_format", coords(PACK_FORMAT_MAX, PACK_FORMAT_MAX_MINOR));
 		pack.addProperty("description",
 			"QuestAI dialogue UI, relic and star fragment sprites");
 		final JsonObject meta = new JsonObject();
