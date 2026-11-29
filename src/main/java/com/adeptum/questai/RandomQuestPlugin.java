@@ -30,14 +30,12 @@ import com.adeptum.questai.fortify.VillageFortification;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.quest.DeliveryPackage;
-import com.adeptum.questai.quest.DestinationMarkerRenderer;
 import com.adeptum.questai.quest.PlacedEntityStore;
-import com.adeptum.questai.quest.QuestDestinations;
 import com.adeptum.questai.quest.QuestManager;
 import com.adeptum.questai.quest.QuestProgress;
 import com.adeptum.questai.quest.QuestRewards;
+import com.adeptum.questai.quest.QuestStaging;
 import com.adeptum.questai.quest.QuestTags;
-import com.adeptum.questai.quest.TreasureLoot;
 import com.adeptum.questai.relic.QuestRelic;
 import com.adeptum.questai.relic.RelicEffects;
 import com.adeptum.questai.relic.RelicItems;
@@ -54,7 +52,6 @@ import com.adeptum.questai.villager.Relationship;
 import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerNamer;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
@@ -64,9 +61,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Chest;
@@ -95,8 +90,6 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.MapMeta;
-import org.bukkit.map.MapView;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -154,11 +147,13 @@ public class RandomQuestPlugin implements SubPlugin {
 
 		// Before the sweep: the chunks it loads bring entities to admit
 		this.questManager = new QuestManager(plugin);
-		questManager.setQuestCleanup(this::cleanupQuestEntities);
 		this.rewards = new QuestRewards(logger, questManager, profileStore,
 			standings, eventManager, fortification);
 		this.fragmentBuyer = new FragmentBuyer(logger, profileStore, rewards);
 		this.placedEntityStore = new PlacedEntityStore(plugin);
+		final QuestStaging staging = new QuestStaging(plugin, questManager,
+			placedEntityStore, profileStore);
+		questManager.setQuestCleanup(staging::clear);
 		final int swept = placedEntityStore.sweepOrphans();
 		if (swept > 0) {
 			logger.info("[RandomQuestPlugin] Swept " + swept
@@ -166,7 +161,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 
 		conversationManager.setQuestManager(questManager);
-		conversationManager.setQuestAcceptHandler(this::onQuestAccepted);
+		conversationManager.setQuestAcceptHandler(staging::accept);
 
 		assignUniqueNamesToAllVillagers();
 		this.ambientGreetingTask = Bukkit.getScheduler().runTaskTimer(plugin,
@@ -494,84 +489,6 @@ public class RandomQuestPlugin implements SubPlugin {
 			});
 		}
 	}
-	private void onQuestAccepted(Player player, Quest quest) {
-		final QuestObjective.Type type = quest.getObjective().getType();
-
-		if (type == TREASURE || type == FIND_NPC) {
-			QuestDestinations.settle(plugin, quest.getDestination(),
-				spot -> placeFind(player, quest, spot),
-				() -> loseTrail(player, quest));
-		} else if (type == DELIVERY) {
-			Inventories.giveOrDrop(player, createMapItem(quest, "Delivery"));
-			Inventories.giveOrDrop(player, DeliveryPackage.create(quest));
-		} else if (type == COLLECT) {
-			questManager.findQuest(player, quest.getId()).setHeldOnAccept(
-				held(player, Material.matchMaterial(quest.getObjective().getTarget())));
-		}
-	}
-
-	/**
-	 * Places the treasure or the hidden villager once its ground is loaded,
-	 * and maps the way to it; nothing when the quest is over by then,
-	 * abandoned, expired or its player gone.
-	 */
-	private void placeFind(final Player player, final Quest quest,
-		final Location spot) {
-
-		if (questManager.findQuest(player, quest.getId()) == null) {
-			return;
-		}
-		quest.setDestination(spot);
-		if (quest.getObjective().getType() == TREASURE) {
-			spawnTreasureChest(quest, player);
-			Inventories.giveOrDrop(player, createMapItem(quest, "Treasure Hunt"));
-		} else {
-			spawnHiddenVillager(quest, "Hidden NPC");
-			Inventories.giveOrDrop(player, createMapItem(quest, "Find NPC"));
-		}
-	}
-
-	/**
-	 * Ends the quest when there is nowhere to place its find. No fault of
-	 * the player's: nothing was placed or handed out yet, and a chain the
-	 * quest is a step of waits for the step to be given again.
-	 */
-	private void loseTrail(final Player player, final Quest quest) {
-		final QuestProgress progress =
-			questManager.findQuest(player, quest.getId());
-		if (progress != null && questManager.withdrawQuest(player, progress)) {
-			player.sendMessage("§cThe trail of your quest '"
-				+ quest.getTitle() + "' has gone cold.");
-		}
-	}
-	/**
-	 * Cleans up spawned entities and items associated with an abandoned or
-	 * expired quest: treasure chests, hidden NPCs, quest maps.
-	 */
-	private void cleanupQuestEntities(Player player, Quest quest) {
-		final QuestObjective.Type type = quest.getObjective().getType();
-		final org.bukkit.Location dest = quest.getDestination();
-
-		if (type == TREASURE && dest != null) {
-			placedEntityStore.removeChest(dest, quest.getId());
-		}
-
-		if (type == FIND_NPC && dest != null) {
-			placedEntityStore.removeHiddenNpc(dest);
-		}
-
-		QuestTags.removeFrom(player.getInventory(), quest);
-
-		// Clear the giver's given quest and any broken chain
-		if (quest.getVillagerUuid() != null) {
-			if (quest.getChainStep() > 0) {
-				profileStore.clearChain(quest.getVillagerUuid(),
-					player.getUniqueId());
-			}
-			questManager.forgetQuestGiven(quest.getVillagerUuid());
-		}
-	}
-
 	private void assignUniqueNamesToAllVillagers() {
 		for (World world : Bukkit.getWorlds()) {
 			world.getEntitiesByClass(Villager.class).forEach(this::admit);
@@ -603,50 +520,6 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 	}
 
-	private void spawnTreasureChest(final Quest quest, final Player player) {
-		final Location loc = quest.getDestination();
-		loc.getBlock().setType(Material.CHEST);
-		if (loc.getBlock().getState() instanceof Chest chest) {
-			// Tagged first: the update writes the state back, contents too
-			QuestTags.tag(chest, quest);
-			chest.update();
-			TreasureLoot.fill(chest.getInventory(),
-				RelicItems.ownedRelics(player.getInventory().getContents()));
-		}
-		placedEntityStore.recordChest(loc, quest.getId());
-	}
-
-	private void spawnHiddenVillager(final Quest quest, final String questTitle) {
-		final Location loc = quest.getDestination();
-		final Villager hidden = loc.getWorld().spawn(loc, Villager.class, v -> {
-			QuestTags.tag(v, quest);
-			v.setPersistent(true);
-			v.customName(Component.text("§6Hidden NPC: " + questTitle));
-			v.setCustomNameVisible(true);
-			v.setProfession(Villager.Profession.NITWIT);
-		});
-		placedEntityStore.recordHiddenNpc(loc, hidden.getUniqueId());
-	}
-
-	private ItemStack createMapItem(final Quest quest, final String title) {
-		final Location dest = quest.getDestination();
-		final ItemStack mapItem = new ItemStack(Material.FILLED_MAP);
-		final MapMeta meta = (MapMeta) mapItem.getItemMeta();
-		final World world = dest.getWorld();
-
-		final MapView mapView = Bukkit.createMap(world);
-		mapView.addRenderer(new DestinationMarkerRenderer(dest));
-		mapView.setScale(MapView.Scale.FAR);
-		mapView.setTrackingPosition(true);
-		mapView.setCenterX(dest.getBlockX());
-		mapView.setCenterZ(dest.getBlockZ());
-
-		meta.setMapView(mapView);
-		meta.displayName(Component.text("§6Quest Map: " + title));
-		mapItem.setItemMeta(meta);
-		QuestTags.tag(mapItem, quest);
-		return mapItem;
-	}
 	@EventHandler
 	public void onEntityDeath(EntityDeathEvent event) {
 		final LivingEntity entity = event.getEntity();
@@ -771,7 +644,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		final QuestProgress progress =
 			questManager.findQuest(player, COLLECT, material.name());
 		final int count = progress == null ? 0
-			: Math.max(0, held(player, material) - progress.getHeldOnAccept());
+			: Math.max(0, Inventories.count(player, material) - progress.getHeldOnAccept());
 		if (progress != null && count != progress.getCurrent()) {
 			progress.setCurrent(count);
 			reportProgress(player, progress, "collected");
@@ -799,12 +672,6 @@ public class RandomQuestPlugin implements SubPlugin {
 			.map(objective -> Material.matchMaterial(objective.getTarget()))
 			.filter(Objects::nonNull).distinct().toList()
 			.forEach(material -> countCollected(player, material));
-	}
-
-	private static int held(final Player player, final Material material) {
-		return Arrays.stream(player.getInventory().getContents())
-			.filter(item -> item != null && item.getType() == material)
-			.mapToInt(ItemStack::getAmount).sum();
 	}
 
 	private void handleKill(final Player killer, final String target) {

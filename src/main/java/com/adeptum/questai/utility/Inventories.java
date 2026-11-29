@@ -20,10 +20,12 @@
 
 package com.adeptum.questai.utility;
 
+import java.util.Arrays;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-/** Handing items to players. */
+/** Handing items to players and counting what they carry. */
 public final class Inventories {
 
 	private Inventories() {
@@ -40,5 +42,12 @@ public final class Inventories {
 		rest.forEach(left -> player.getWorld()
 			.dropItemNaturally(player.getLocation(), left));
 		return rest.isEmpty();
+	}
+
+	/** How many of the material the player carries. */
+	public static int count(final Player player, final Material material) {
+		return Arrays.stream(player.getInventory().getContents())
+			.filter(item -> item != null && item.getType() == material)
+			.mapToInt(ItemStack::getAmount).sum();
 	}
 }
