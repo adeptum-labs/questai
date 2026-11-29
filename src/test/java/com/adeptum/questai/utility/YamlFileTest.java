@@ -25,23 +25,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermission;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Handler;
 import java.util.logging.Level;
@@ -245,7 +239,7 @@ class YamlFileTest {
 		rows.put("a", 2);
 		file.markDirty();
 
-		whileReadOnly(file::flush);
+		whileUnwritable(file::flush);
 		assertEquals(1, reread().getInt("rows.a"));
 
 		file.flush();
@@ -260,7 +254,7 @@ class YamlFileTest {
 		rows.put("a", 2);
 		file.markDirty();
 
-		whileReadOnly(this::letTheFlushRun);
+		whileUnwritable(this::letTheFlushRun);
 		assertFalse(onDisk().exists());
 
 		scheduler.tick(2 * YamlFile.FLUSH_DELAY_TICKS);
@@ -277,7 +271,7 @@ class YamlFileTest {
 		rows.put("a", 1);
 		file.markDirty();
 
-		whileReadOnly(() -> {
+		whileUnwritable(() -> {
 			letTheFlushRun();
 			scheduler.tick(2 * YamlFile.FLUSH_DELAY_TICKS - 1);
 			scheduler.runBackground();
@@ -307,7 +301,7 @@ class YamlFileTest {
 		rows.put("a", 1);
 		file.markDirty();
 
-		whileReadOnly(() -> {
+		whileUnwritable(() -> {
 			letTheFlushRun();
 			file.flush();
 		});
@@ -318,20 +312,21 @@ class YamlFileTest {
 			.count(), "the flush's own failure is not left at a trace");
 	}
 
-	/** Runs the action while nothing can be created in the folder. */
-	private void whileReadOnly(final Executable action) throws Throwable {
-		assumeTrue(FileSystems.getDefault().supportedFileAttributeViews()
-			.contains("posix"));
-		final Set<PosixFilePermission> writable =
-			Files.getPosixFilePermissions(folder);
-		Files.setPosixFilePermissions(folder,
-			PosixFilePermissions.fromString("r-x------"));
+	/**
+	 * Runs the action while no save can write its temporary file: a folder
+	 * that is not empty stands where it would go, which holds on any file
+	 * system and for root too.
+	 */
+	private void whileUnwritable(final Executable action) throws Throwable {
+		final Path blocker = folder.resolve(NAME + ".tmp");
+		final Path inside = blocker.resolve("kept");
+		Files.createDirectories(blocker);
+		Files.writeString(inside, "");
 		try {
-			// Root writes through the permission bits
-			assumeFalse(Files.isWritable(folder));
 			action.execute();
 		} finally {
-			Files.setPosixFilePermissions(folder, writable);
+			Files.delete(inside);
+			Files.delete(blocker);
 		}
 	}
 
