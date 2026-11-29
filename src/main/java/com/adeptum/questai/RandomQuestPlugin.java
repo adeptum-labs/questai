@@ -82,6 +82,7 @@ import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -708,6 +709,15 @@ public class RandomQuestPlugin implements SubPlugin {
 	public void onVillagerCareerChange(VillagerCareerChangeEvent event) {
 		profileStore.updateProfession(event.getEntity().getUniqueId(),
 			event.getProfession().name());
+	}
+
+	/**
+	 * Takes away a treasure chest whose hunt ended while its chunk, as far
+	 * off as hunts are sent, was not loaded.
+	 */
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onChunkLoad(ChunkLoadEvent event) {
+		placedEntityStore.removeChestsLeftIn(event.getChunk(), questManager::isLive);
 	}
 
 	/**

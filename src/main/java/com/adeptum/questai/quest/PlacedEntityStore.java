@@ -31,6 +31,7 @@ import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -133,7 +134,7 @@ public final class PlacedEntityStore {
 	/**
 	 * Removes the quest's chest, loot and all, if it still stands. A quest
 	 * whose ground was still loading placed none, and a chest in a chunk not
-	 * loaded stays on record for the startup sweep: looking at its block
+	 * loaded stays on record until the chunk loads: looking at its block
 	 * here would load the chunk, or generate it, on the server thread.
 	 */
 	public void removeChest(final Location loc, final UUID questId) {
@@ -144,6 +145,23 @@ public final class PlacedEntityStore {
 
 			removeTreasureChest(loc, questId);
 			forget(Kind.CHEST, loc);
+		}
+	}
+
+	/**
+	 * Removes the chests on record in a chunk just loaded whose quest is no
+	 * longer on: the ones its quest's end left standing, unloaded then.
+	 */
+	public void removeChestsLeftIn(final Chunk chunk, final Predicate<UUID> live) {
+		final List<Entry> left = entries.stream()
+			.filter(e -> e.kind() == Kind.CHEST
+				&& e.worldId().equals(chunk.getWorld().getUID())
+				&& e.x() >> 4 == chunk.getX() && e.z() >> 4 == chunk.getZ()
+				&& !live.test(e.questId()))
+			.toList();
+		for (final Entry entry : left) {
+			removeTreasureChest(entry.toLocation(), entry.questId());
+			forgetIf(entry::equals);
 		}
 	}
 

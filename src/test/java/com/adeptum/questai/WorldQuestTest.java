@@ -60,6 +60,7 @@ import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
@@ -929,6 +930,44 @@ class WorldQuestTest {
 		questSystem.manager().abandonQuest(player, 0);
 
 		assertEquals(Material.AIR, destination.getBlock().getType());
+	}
+
+	/** Out where no one is, as the far-off spots a hunt is sent to are. */
+	private void unload(final Location where) {
+		world.unloadChunk(where.getBlockX() >> 4, where.getBlockZ() >> 4);
+		assertFalse(world.isChunkLoaded(where.getBlockX() >> 4,
+			where.getBlockZ() >> 4));
+	}
+
+	private void chunkLoads(final Location where) {
+		server.getPluginManager().callEvent(
+			new ChunkLoadEvent(where.getChunk(), false));
+	}
+
+	@Test
+	void aHuntAbandonedFarAwayTakesItsChestOnceItsChunkLoads() {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		takeOn(player, QuestObjective.Type.TREASURE, destination);
+		unload(destination);
+		questSystem.manager().abandonQuest(player, 0);
+		chestAt(destination);
+
+		chunkLoads(destination);
+
+		assertEquals(Material.AIR, destination.getBlock().getType());
+	}
+
+	@Test
+	void aHuntStillOnKeepsItsChestAsItsChunkLoads() {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		takeOn(player, QuestObjective.Type.TREASURE, destination);
+		unload(destination);
+
+		chunkLoads(destination);
+
+		chestAt(destination);
 	}
 
 	@Test
