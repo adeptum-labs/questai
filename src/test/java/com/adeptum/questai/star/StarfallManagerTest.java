@@ -56,10 +56,9 @@ class StarfallManagerTest {
 	private PlayerMock anchor;
 
 	/**
-	 * A world that keeps the chunk tickets handed to it, and drops items
-	 * that may be told to last, which MockBukkit's own do not implement,
-	 * or fails each drop once it has made the item, and that may have one
-	 * chunk's load cancelled.
+	 * A world that keeps the chunk tickets handed to it. Its dropped items
+	 * may be told to last, which MockBukkit's own cannot; it may fail each
+	 * drop once the item is made, and may have one chunk's load cancelled.
 	 */
 	private static final class TicketedWorld extends AsyncChunkWorldMock {
 		private final Set<String> tickets = new HashSet<>();
