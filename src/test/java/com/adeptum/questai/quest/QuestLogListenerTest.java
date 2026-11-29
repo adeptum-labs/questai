@@ -40,6 +40,7 @@ import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.BookMeta;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -108,6 +109,21 @@ class QuestLogListenerTest {
 
 		assertTrue(use.isCancelled(), "the book is not read as a book");
 		assertTrue(QuestLogGui.isQuestLogInventory(player.getOpenInventory()));
+	}
+
+	/** Any player can sign a book with the log's title. */
+	@Test
+	void aBookSignedWithTheLogsTitleIsNoLog() {
+		final Quest quest = takeOn("Turnip Trouble");
+		final ItemStack forged = new ItemStack(Material.WRITTEN_BOOK);
+		final BookMeta meta = (BookMeta) forged.getItemMeta();
+		meta.setTitle("Quest Log");
+		forged.setItemMeta(meta);
+		final Item dropped = player.getWorld().dropItem(player.getLocation(), forged);
+
+		server.getPluginManager().callEvent(new PlayerDropItemEvent(player, dropped));
+
+		assertTrue(isActive(quest));
 	}
 
 	@Test

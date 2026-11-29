@@ -21,26 +21,27 @@
 package com.adeptum.questai.quest;
 
 import com.adeptum.questai.utility.Inventories;
+import com.adeptum.questai.utility.ItemTags;
+import com.adeptum.questai.utility.Keys;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BookMeta;
 
 /**
- * Manages the physical quest log book item in player inventories.
+ * Manages the physical quest log book item in player inventories. The
+ * book is told by its tag: any signed book can carry the title.
  */
 public class QuestLogBook {
 
 	static final String TITLE = "Quest Log";
+	private static final NamespacedKey KEY = Keys.of("quest_log");
 
 	public boolean isQuestLogBook(final ItemStack item) {
-		if (item == null || item.getType() != Material.WRITTEN_BOOK) {
-			return false;
-		}
-		final BookMeta meta = (BookMeta) item.getItemMeta();
-		return meta != null && TITLE.equals(meta.getTitle());
+		return ItemTags.get(item, KEY) != null;
 	}
 
 	public void ensure(final Player player) {
@@ -57,6 +58,7 @@ public class QuestLogBook {
 		meta.setAuthor("QuestAI");
 		meta.setPages(ChatColor.GOLD + "Right-click to open your Quest Log.");
 		book.setItemMeta(meta);
+		ItemTags.set(book, KEY, TITLE);
 
 		if (Inventories.giveOrDrop(player, book)) {
 			player.sendMessage("\u00a7aA quest log has been added to your inventory.");
