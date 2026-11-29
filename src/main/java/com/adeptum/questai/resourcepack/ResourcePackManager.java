@@ -56,6 +56,7 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -140,6 +141,8 @@ public class ResourcePackManager implements SubPlugin {
 				exchange -> serve(exchange, packBytes));
 			server.setExecutor(null);
 			server.start();
+			// Port 0 binds whatever port is free; players need the one bound
+			port = server.getAddress().getPort();
 			plugin.getLogger().info("[ResourcePack] HTTP server started on port "
 				+ port + " (" + packBytes.length / 1024 + " KB, hash="
 				+ HexFormat.of().formatHex(packHash) + ")");
@@ -157,17 +160,21 @@ public class ResourcePackManager implements SubPlugin {
 				+ " is reachable.");
 		}
 
+		Bukkit.getPluginManager().registerEvents(new PackOnJoin(), plugin);
 		// Players already online, as after a plugin reload
 		for (final Player player : Bukkit.getOnlinePlayers()) {
 			sendToPlayer(player);
 		}
 	}
 
-	@EventHandler
-	public void onPlayerJoin(final PlayerJoinEvent event) {
-		// Slight delay so the client is ready to receive the pack
-		Bukkit.getScheduler().runTaskLater(plugin,
-			() -> sendToPlayer(event.getPlayer()), 20L);
+	/** Listens only while the pack is enabled, so a disabled one sends none. */
+	private final class PackOnJoin implements Listener {
+		@EventHandler
+		public void onPlayerJoin(final PlayerJoinEvent event) {
+			// Slight delay so the client is ready to receive the pack
+			Bukkit.getScheduler().runTaskLater(plugin,
+				() -> sendToPlayer(event.getPlayer()), 20L);
+		}
 	}
 
 	/** Answers one download, its exchange closed however it ends. */
