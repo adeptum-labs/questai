@@ -24,6 +24,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.UnaryOperator;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.junit.jupiter.api.AfterEach;
@@ -124,7 +126,31 @@ class GroundSearchTest {
 	}
 
 	@Test
-	void aNoneThatFailsIsRunOnce() {
+	void anErrorPickingAPlaceEndsTheSearchWithNone() {
+		GroundSearch.find(plugin, () -> {
+			throw new AssertionError("broken");
+		}, 2, place -> place, spot -> ends.add("found"), () -> ends.add("none"));
+
+		assertEquals(List.of("none"), ends);
+	}
+
+	@Test
+	void aNoneThatFailsIsRunOnceAndLogged() {
+		final List<LogRecord> logged = new ArrayList<>();
+		plugin.getLogger().addHandler(new Handler() {
+			@Override
+			public void publish(final LogRecord record) {
+				logged.add(record);
+			}
+
+			@Override
+			public void flush() {
+			}
+
+			@Override
+			public void close() {
+			}
+		});
 		GroundSearch.find(plugin, () -> new Location(world, 40, 64, 40), 2,
 			place -> null, spot -> ends.add("found"), () -> {
 				ends.add("none");
@@ -132,6 +158,8 @@ class GroundSearchTest {
 			});
 
 		assertEquals(List.of("none"), ends);
+		assertEquals(1, logged.size());
+		assertInstanceOf(IllegalStateException.class, logged.get(0).getThrown());
 	}
 
 	@Test

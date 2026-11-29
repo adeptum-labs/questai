@@ -64,7 +64,7 @@ public final class GroundSearch {
 
 		void next(final int tries) {
 			if (tries <= 0) {
-				none.run();
+				runNone();
 				return;
 			}
 			final Location candidate;
@@ -73,10 +73,10 @@ public final class GroundSearch {
 				candidate = candidates.get();
 				load = candidate.getWorld().getChunkAtAsync(
 					candidate.getBlockX() >> 4, candidate.getBlockZ() >> 4, true);
-			} catch (final RuntimeException e) {
+			} catch (final Throwable e) {
 				plugin.getLogger().log(Level.SEVERE,
 					"Could not pick a place to look for ground", e);
-				none.run();
+				runNone();
 				return;
 			}
 			load.whenComplete((chunk, failure) -> {
@@ -101,7 +101,7 @@ public final class GroundSearch {
 			} catch (final Throwable e) {
 				plugin.getLogger().log(Level.SEVERE,
 					"Could not look for ground at " + candidate, e);
-				none.run();
+				runNone();
 				return;
 			}
 			if (spot == null) {
@@ -113,6 +113,15 @@ public final class GroundSearch {
 			} catch (final Throwable e) {
 				plugin.getLogger().log(Level.SEVERE,
 					"Could not take the ground found at " + spot, e);
+			}
+		}
+
+		private void runNone() {
+			try {
+				none.run();
+			} catch (final Throwable e) {
+				plugin.getLogger().log(Level.SEVERE,
+					"Could not end a search that found no ground", e);
 			}
 		}
 	}
