@@ -54,6 +54,7 @@ class PalisadeWorksTest {
 	private VillageFortification fortification;
 	private PlayerMock donor;
 	private String row;
+	private VillageRegistry registry;
 	private List<PalisadeRing.RingModule> ring;
 
 	@BeforeEach
@@ -70,7 +71,7 @@ class PalisadeWorksTest {
 			}
 		}
 		final Location centre = new Location(world, 0, BASE_Y, 0);
-		final VillageRegistry registry = new VillageRegistry(plugin, 64.0);
+		registry = new VillageRegistry(plugin, 64.0);
 		row = registry.claim(centre, "Ashby").id();
 		worksStore = new VillageWorksStore(plugin);
 		// Past the watchtower, so the palisade is what is asked for
@@ -136,6 +137,17 @@ class PalisadeWorksTest {
 			world.getBlockAt(gate.x(), BASE_Y, gate.z()).getType());
 		assertEquals(Material.LANTERN,
 			world.getBlockAt(gate.x(), BASE_Y + 1, gate.z()).getType());
+	}
+
+	@Test
+	void aPalisadeIsRaisedRoundTheVillageItWasFundedFor() {
+		registry.claim(new Location(world, 70, BASE_Y, 0), "Brockley");
+		donor.teleport(new Location(world, 60, BASE_Y, 0));
+
+		fundPalisade();
+
+		assertEquals(0, state().getSite().x(),
+			"the donor standing in the neighbour's claim moves nothing");
 	}
 
 	@Test

@@ -261,12 +261,12 @@ public class VillageFortification implements SubPlugin {
 	}
 
 	/**
-	 * The village at the donor's feet, or by row id when they have stepped
-	 * past the claim radius while a still-open works row names the village.
+	 * The village the works row names, or the one at the donor's feet when
+	 * the row names none the registry knows.
 	 */
 	private NamedVillage resolveVillage(final Player player, final String rowId) {
-		final NamedVillage found = registry.find(player.getLocation());
-		return found != null ? found : registry.byRowId(rowId);
+		final NamedVillage named = registry.byRowId(rowId);
+		return named != null ? named : registry.find(player.getLocation());
 	}
 
 	/** Whether the village has been handed everything this tier asks for. */
