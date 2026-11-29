@@ -447,9 +447,10 @@ class PalisadeBuilder {
 		}
 	}
 
-	/** The filler columns reuse the corner post — a lone braced post reads
-	 * as deliberate punctuation against the corners, right where fillers
-	 * stand. */
+	/**
+	 * The filler columns reuse the corner post: a lone braced post reads as
+	 * deliberate punctuation against the corners, right where fillers stand.
+	 */
 	private static WorkSchematic pieceFor(final PalisadeRing.Kind kind,
 		final boolean lastSlot) {
 

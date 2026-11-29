@@ -367,7 +367,8 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 	private static String biomeOf(final Location location) {
 		try {
 			return location.getBlock().getBiome().getKey().getKey();
-		} catch (RuntimeException e) {
+		} catch (final RuntimeException e) {
+			// A biome the server cannot name only costs the name its flavour
 			return DEFAULT_BIOME;
 		}
 	}

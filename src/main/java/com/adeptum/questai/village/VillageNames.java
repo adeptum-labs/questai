@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  */
 public final class VillageNames {
 
-	/** Long names overflow the boss bar, so the reply is clamped. */
+	/** Long names overflow the title, so the reply is clamped. */
 	public static final int MAX_LENGTH = 24;
 
 	private static final Pattern LABEL =
@@ -95,7 +95,7 @@ public final class VillageNames {
 		while (line.length() >= 2 && line.startsWith("\"") && line.endsWith("\"")) {
 			line = line.substring(1, line.length() - 1).trim();
 		}
-		// A trailing period reads as a sentence fragment on the boss bar
+		// A trailing period reads as a sentence fragment in the title
 		while (line.endsWith(".")) {
 			line = line.substring(0, line.length() - 1).trim();
 		}

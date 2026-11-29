@@ -38,7 +38,7 @@ import org.bukkit.inventory.ItemStack;
  */
 public final class VillageTeleportStone {
 
-	/** Above the cooked rat meat at 100023; below nothing yet. */
+	/** Above the cooked rat meat at 100023, below the whetstone at 100025. */
 	public static final int CMD = 100024;
 
 	private static final Material MATERIAL = Material.HEART_OF_THE_SEA;

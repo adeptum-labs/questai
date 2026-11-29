@@ -108,7 +108,7 @@ public class VillageRegistry {
 			: Double.MAX_VALUE;
 	}
 
-	/** Records a newly discovered village and saves it. */
+	/** Records a newly discovered village. */
 	public NamedVillage claim(final Location centre, final String name) {
 		final StoredLocation stored = StoredLocation.from(centre);
 		final NamedVillage village = new NamedVillage(mintId(stored), stored,
@@ -118,7 +118,7 @@ public class VillageRegistry {
 		return village;
 	}
 
-	/** How many villages are known; the nameplate logs this on enable. */
+	/** How many villages are known. */
 	public int size() {
 		return villages.size();
 	}

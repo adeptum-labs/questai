@@ -46,7 +46,7 @@ public final class VillageReputationStore {
 	}
 
 	/**
-	 * Applies a change on top of the mended standing and saves it.
+	 * Applies a change on top of the mended standing.
 	 *
 	 * @return the new standing
 	 */

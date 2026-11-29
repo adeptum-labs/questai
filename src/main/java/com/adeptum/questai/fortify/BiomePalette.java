@@ -12,9 +12,6 @@ import org.bukkit.block.data.BlockData;
 /**
  * Resolves a plan's material roles into real blocks, so one layout reads as
  * oak on the plains and spruce in the taiga.
- *
- * <p>Touches only Material and BlockData, both of which resolve from the
- * server's registry, so this class cannot be constructed in a unit test.
  */
 public final class BiomePalette {
 

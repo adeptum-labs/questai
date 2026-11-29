@@ -6,8 +6,8 @@ import java.util.Arrays;
  * The decidable half of choosing a building site: whether a patch of ground is
  * flat enough, what height to level it to, and which way to turn the plan.
  *
- * <p>The world scan itself lives in the sub-plugin; keeping the arithmetic here
- * means the rules that matter can be tested without a server.
+ * <p>The world scan itself lives in {@link SiteSearch}; keeping the arithmetic
+ * here means the rules that matter can be tested without a server.
  */
 public final class WorkSite {
 

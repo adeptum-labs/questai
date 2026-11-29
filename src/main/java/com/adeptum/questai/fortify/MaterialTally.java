@@ -6,11 +6,8 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Counting and taking donated material across a whole inventory.
- *
- * <p>The existing helpers cannot do this: a delivery package clears one slot
- * outright and a star fragment decrements the main hand. A donation is a
- * quantity spread over any number of partial stacks.
+ * Counting and taking donated material across a whole inventory: a
+ * donation is a quantity spread over any number of partial stacks.
  */
 public final class MaterialTally {
 
