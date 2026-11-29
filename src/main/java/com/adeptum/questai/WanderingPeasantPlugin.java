@@ -47,7 +47,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * Spawns wandering peasant NPCs that roam the world and offer quests.
- * Uses Wandering Trader entities for natural roaming AI and llamas.
+ * Uses Wandering Trader entities for natural roaming AI.
  */
 public class WanderingPeasantPlugin implements SubPlugin {
 
@@ -140,11 +140,9 @@ public class WanderingPeasantPlugin implements SubPlugin {
 		final UUID traderId = trader.getUniqueId();
 		peasantIds.add(traderId);
 
-		// Schedule despawn
 		Bukkit.getScheduler().runTaskLater(plugin, () -> despawn(traderId),
 			DESPAWN_TICKS);
 
-		// Generate name async
 		generatePeasantName(trader);
 		return true;
 	}

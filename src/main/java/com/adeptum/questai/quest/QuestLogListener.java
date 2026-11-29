@@ -88,8 +88,6 @@ public class QuestLogListener implements SubPlugin {
 
 		event.getDrops().removeIf(questManager.getQuestLogBook()::isQuestLogBook);
 		questManager.abandonAllQuests(player);
-		// Message will be seen on respawn via server log;
-		// avoid spamming the death screen.
 	}
 	@EventHandler
 	public void onInventoryClick(final InventoryClickEvent event) {
@@ -118,7 +116,6 @@ public class QuestLogListener implements SubPlugin {
 				Sound.BLOCK_NOTE_BLOCK_BASS, 1.0f, 1.0f);
 		}
 
-		// Refresh the GUI or close if no quests remain
 		final List<QuestProgress> remaining = questManager.getActiveQuests(player);
 		if (remaining.isEmpty()) {
 			player.closeInventory();

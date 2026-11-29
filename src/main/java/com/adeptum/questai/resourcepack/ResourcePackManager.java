@@ -281,7 +281,6 @@ public class ResourcePackManager implements SubPlugin {
 		overriddenItem(files, "paper", "item/paper",
 			CMD, "questai:item/dialogue_paper");
 
-		// Custom models + textures
 		customItem(files, "btn_chat", TextureGenerator.chatButton());
 		customItem(files, "btn_help", TextureGenerator.helpButton());
 		customItem(files, "btn_continue", TextureGenerator.continueButton());

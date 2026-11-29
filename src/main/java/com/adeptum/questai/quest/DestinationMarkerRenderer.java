@@ -27,6 +27,9 @@ import org.bukkit.map.MapRenderer;
 import org.bukkit.map.MapView;
 
 public final class DestinationMarkerRenderer extends MapRenderer {
+	/** The map palette's bright red. */
+	private static final byte MARKER_COLOUR = (byte) 116;
+
 	private final Location destination;
 	private boolean hasRendered;
 
@@ -48,7 +51,7 @@ public final class DestinationMarkerRenderer extends MapRenderer {
 		final int markerX = 64 + dx / scaleVal;
 		final int markerZ = 64 + dz / scaleVal;
 
-		final byte color = (byte) 116; // bright red
+		final byte color = MARKER_COLOUR;
 		if (markerX >= 2 && markerX <= 125 && markerZ >= 2 && markerZ <= 125) {
 			mapCanvas.setPixel(markerX, markerZ, color);
 			mapCanvas.setPixel(markerX - 1, markerZ, color);

@@ -56,7 +56,7 @@ import java.util.Map;
  */
 public final class DialogueGui {
 
-	/** Plain-text marker substring used to identify dialogue inventories. */
+	/** The words every dialogue window's title shows beside its banner. */
 	public static final String DIALOGUE_TITLE_MARKER = "NPC Dialogue";
 
 	private static final Key DIALOGUE_FONT = Key.key("questai", "dialogue");

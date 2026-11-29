@@ -68,6 +68,9 @@ public class FlyingPigPlugin implements SubPlugin {
 
 	private static final Component FLYING_PIG_NAME = Component.text("Flying Pig");
 
+	/** How likely a chunk generated in a grass biome is to bring a flying pig. */
+	private static final double SPAWN_CHANCE = 0.03;
+
 	/** Fast enough that an arc reads as one movement, cheap enough to keep. */
 	private static final long FLIGHT_INTERVAL = 2L;
 
@@ -109,7 +112,7 @@ public class FlyingPigPlugin implements SubPlugin {
 		entity -> wingSide(entity) != null,
 		carrier -> carrier instanceof Pig pig && isFlyingPig(pig));
 
-	// Define a set of grass biomes where flying pigs can spawn
+	/** The grass biomes a flying pig may spawn in. */
 	private static final Set<Biome> PIG_BIOMES = Set.of(
 		Biome.PLAINS,
 		Biome.FOREST,
@@ -197,11 +200,7 @@ public class FlyingPigPlugin implements SubPlugin {
 			spawnLocation.getBlockZ()
 		);
 
-		if (!PIG_BIOMES.contains(biome)) {
-			return; // Do not spawn if the biome is not a "pig biome"
-		}
-
-		if (random.nextDouble() < 0.03) { // 3% chance per chunk load
+		if (PIG_BIOMES.contains(biome) && random.nextDouble() < SPAWN_CHANCE) {
 			spawnFlyingPig(world, spawnLocation);
 		}
 	}

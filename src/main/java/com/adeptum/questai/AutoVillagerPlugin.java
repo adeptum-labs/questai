@@ -46,7 +46,9 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Logger;
 
 /**
- * Enhanced AutoVillagerPlugin that spawns villagers only within actual villages.
+ * Keeps the villages around online players populated, spawning villagers
+ * only within actual villages, and surveys villages for the rest of the
+ * plugin.
  */
 public class AutoVillagerPlugin implements SubPlugin, VillageScanner {
 	private static final int MIN_DOORS = 4;
@@ -81,11 +83,9 @@ public class AutoVillagerPlugin implements SubPlugin, VillageScanner {
 		Logger logger = plugin.getLogger();
 		logger.info("AutoVillagerPlugin enabled. Will repopulate villages around players!");
 
-		// Schedule a repeating task every RECHECK_INTERVAL ticks
 		new BukkitRunnable() {
 			@Override
 			public void run() {
-				// For each online player, check & repopulate
 				for (Player player : Bukkit.getOnlinePlayers()) {
 					checkAndRepopulateNearbyVillages(player, logger);
 				}
@@ -98,12 +98,7 @@ public class AutoVillagerPlugin implements SubPlugin, VillageScanner {
 		plugin.getLogger().info("AutoVillagerPlugin disabled.");
 	}
 
-	/**
-	 * Checks if the player's location is within a village and repopulates villagers if necessary.
-	 *
-	 * @param player The player around whom to check and repopulate villagers.
-	 * @param logger The logger for spawn messages.
-	 */
+	/** Surveys the ground the player stands on, unless they are deep below it. */
 	private void checkAndRepopulateNearbyVillages(Player player, Logger logger) {
 		final Location playerLoc = player.getLocation();
 		final World world = playerLoc.getWorld();
@@ -146,16 +141,14 @@ public class AutoVillagerPlugin implements SubPlugin, VillageScanner {
 	 */
 	private void spawnVillagers(World world, Location center, int amount) {
 		for (int i = 0; i < amount; i++) {
-			// Choose a random offset up to ~5 blocks from center
-			double offsetX = ThreadLocalRandom.current().nextDouble(-SPAWN_RADIUS, SPAWN_RADIUS);
-			double offsetZ = ThreadLocalRandom.current().nextDouble(-SPAWN_RADIUS, SPAWN_RADIUS);
+			final double offsetX = ThreadLocalRandom.current().nextDouble(-SPAWN_RADIUS, SPAWN_RADIUS);
+			final double offsetZ = ThreadLocalRandom.current().nextDouble(-SPAWN_RADIUS, SPAWN_RADIUS);
 
-			Location spawnLoc = center.clone().add(offsetX, 0, offsetZ);
-			// Adjust Y to highest block at that X/Z so they don't spawn in the air or underground
-			int y = world.getHighestBlockYAt(spawnLoc) + 1;
-			spawnLoc.setY(y);
+			final Location spawnLoc = center.clone().add(offsetX, 0, offsetZ);
+			// On the surface, neither in the air nor underground
+			spawnLoc.setY(world.getHighestBlockYAt(spawnLoc) + 1);
 
-			Villager.Profession prof = Pick.oneOf(PROFESSIONS);
+			final Villager.Profession prof = Pick.oneOf(PROFESSIONS);
 
 			// Set up before the spawn event, so naming sees the profession
 			world.spawn(spawnLoc, Villager.class, villager -> {
