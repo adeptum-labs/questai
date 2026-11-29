@@ -40,8 +40,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Persists villager profiles (unique name, personality, per-player memory)
  * to villager-profiles.yml.
  *
- * <p>Server thread only, except {@link #register}, which is safe from any
- * thread; the lock is there for it, not for the live state handed out.
+ * <p>Server thread only.
  */
 public final class VillagerProfileStore {
 
@@ -75,21 +74,17 @@ public final class VillagerProfileStore {
 		file.flush();
 	}
 
-	/**
-	 * The live profile, not a copy: read and change it on the server thread
-	 * only. The lock does not cover it once returned; it is safe because
-	 * {@link #register} is the one method meant for other threads.
-	 */
-	public synchronized VillagerProfile get(final UUID villagerId) {
+	/** The live profile, not a copy. */
+	public VillagerProfile get(final UUID villagerId) {
 		return profiles.get(villagerId);
 	}
 
-	public synchronized String getName(final UUID villagerId) {
+	public String getName(final UUID villagerId) {
 		final VillagerProfile profile = profiles.get(villagerId);
 		return profile == null ? null : profile.getName();
 	}
 
-	public synchronized boolean hasProfile(final UUID villagerId) {
+	public boolean hasProfile(final UUID villagerId) {
 		return profiles.containsKey(villagerId);
 	}
 
@@ -101,7 +96,7 @@ public final class VillagerProfileStore {
 	 * from chunk loads. The seen time changes only along with such a save,
 	 * so the one on disk is never more than a day behind the last sighting.
 	 */
-	public synchronized void updateLocation(final UUID villagerId,
+	public void updateLocation(final UUID villagerId,
 		final Location location) {
 
 		final VillagerProfile profile = profiles.get(villagerId);
@@ -127,7 +122,7 @@ public final class VillagerProfileStore {
 	 * Forgets where a profiled villager stands, so nothing that looks for a
 	 * villager at home, such as a delivery's recipient, picks it meanwhile.
 	 */
-	public synchronized void unlocate(final UUID villagerId) {
+	public void unlocate(final UUID villagerId) {
 		final VillagerProfile profile = profiles.get(villagerId);
 		if (profile != null && profile.getLocation() != null) {
 			profile.setLocation(null);
@@ -140,7 +135,7 @@ public final class VillagerProfileStore {
 	 * the persona prompt and delivery lines name it, yet a villager is
 	 * usually named before it takes up its first job.
 	 */
-	public synchronized void updateProfession(final UUID villagerId,
+	public void updateProfession(final UUID villagerId,
 		final String profession) {
 
 		final VillagerProfile profile = profiles.get(villagerId);
@@ -154,7 +149,7 @@ public final class VillagerProfileStore {
 	 * Forgets a villager that is gone, and every other villager's tie to
 	 * it, so no one speaks of a kin or rival that is no longer there.
 	 */
-	public synchronized void remove(final UUID villagerId) {
+	public void remove(final UUID villagerId) {
 		file.forget(VILLAGERS + "." + villagerId);
 		if (profiles.remove(villagerId) == null) {
 			return;
@@ -171,7 +166,7 @@ public final class VillagerProfileStore {
 	 * under the new id its entity takes on turning into another, such as
 	 * a zombie villager and back. A part of it kept unreadable is let go.
 	 */
-	public synchronized void move(final UUID fromId, final UUID toId) {
+	public void move(final UUID fromId, final UUID toId) {
 		final VillagerProfile profile = profiles.remove(fromId);
 		if (profile == null) {
 			return;
@@ -187,11 +182,11 @@ public final class VillagerProfileStore {
 
 	/**
 	 * Ties two villagers together symmetrically, re-validating profiles,
-	 * caps and existing ties under the lock. Does not save; callers batch.
+	 * caps and existing ties. Does not save; callers batch.
 	 *
 	 * @return true when the tie was formed
 	 */
-	/* default */ synchronized boolean addTie(final UUID firstId,
+	/* default */ boolean addTie(final UUID firstId,
 		final UUID secondId, final Relationship.Type type) {
 
 		final VillagerProfile first = profiles.get(firstId);
@@ -217,7 +212,7 @@ public final class VillagerProfileStore {
 	}
 
 	/** The villagers this villager is tied to; empty when unknown. */
-	public synchronized Set<UUID> tieTargets(final UUID villagerId) {
+	public Set<UUID> tieTargets(final UUID villagerId) {
 		final VillagerProfile profile = profiles.get(villagerId);
 		if (profile == null) {
 			return Set.of();
@@ -230,7 +225,7 @@ public final class VillagerProfileStore {
 	}
 
 	/** This villager's tie to a specific other villager, or null. */
-	public synchronized Relationship tieBetween(final UUID villagerId,
+	public Relationship tieBetween(final UUID villagerId,
 		final UUID otherId) {
 
 		final VillagerProfile profile = profiles.get(villagerId);
@@ -246,7 +241,7 @@ public final class VillagerProfileStore {
 	}
 
 	/** The player's pending quest chain with a villager, or null. */
-	public synchronized ChainState chainState(final UUID villagerId,
+	public ChainState chainState(final UUID villagerId,
 		final UUID playerId) {
 
 		final VillagerProfile profile = profiles.get(villagerId);
@@ -263,7 +258,7 @@ public final class VillagerProfileStore {
 	 *
 	 * @return true when the chain was opened
 	 */
-	public synchronized boolean openChain(final UUID villagerId,
+	public boolean openChain(final UUID villagerId,
 		final UUID playerId, final int length, final String lastTitle) {
 
 		final PlayerMemory memory = memoryOf(villagerId, playerId);
@@ -276,7 +271,7 @@ public final class VillagerProfileStore {
 	}
 
 	/** Moves a pending chain to its next step after a completed quest. */
-	public synchronized void advanceChain(final UUID villagerId,
+	public void advanceChain(final UUID villagerId,
 		final UUID playerId, final String completedTitle) {
 
 		final ChainState chain = chainState(villagerId, playerId);
@@ -288,7 +283,7 @@ public final class VillagerProfileStore {
 	}
 
 	/** Forgets a pending chain, e.g. when a step is rejected or abandoned. */
-	public synchronized void clearChain(final UUID villagerId,
+	public void clearChain(final UUID villagerId,
 		final UUID playerId) {
 
 		if (chainState(villagerId, playerId) != null) {
@@ -302,7 +297,7 @@ public final class VillagerProfileStore {
 	 * locations and saves once when anything changed. Cheap enough for the
 	 * main thread.
 	 */
-	public synchronized void spreadGossip() {
+	public void spreadGossip() {
 		final Random random = new Random();
 		boolean changed = forgetStaleMemories();
 		for (final GossipSpreader.Share share
@@ -355,7 +350,7 @@ public final class VillagerProfileStore {
 	}
 
 	/** All villagers in the given world with a known location. */
-	public synchronized List<DeliveryRecipientPicker.Candidate> locatedVillagers(
+	public List<DeliveryRecipientPicker.Candidate> locatedVillagers(
 		final UUID worldId) {
 
 		// A null exclusion id matches no villager, so nothing is excluded
@@ -366,7 +361,7 @@ public final class VillagerProfileStore {
 	 * Returns all villagers in the given world with a known location that
 	 * could receive a delivery, excluding the quest giver.
 	 */
-	public synchronized List<DeliveryRecipientPicker.Candidate> deliveryCandidates(
+	public List<DeliveryRecipientPicker.Candidate> deliveryCandidates(
 		final UUID excludeVillagerId, final UUID worldId) {
 
 		final List<DeliveryRecipientPicker.Candidate> candidates = new ArrayList<>();
@@ -392,7 +387,7 @@ public final class VillagerProfileStore {
 	 * @return the final, possibly suffixed, unique name, or the existing
 	 *         profile's name
 	 */
-	public synchronized String register(final UUID villagerId,
+	public String register(final UUID villagerId,
 		final VillagerPersona persona, final String profession) {
 
 		final VillagerProfile existing = profiles.get(villagerId);
@@ -419,7 +414,7 @@ public final class VillagerProfileStore {
 	 * Bumps the conversation count for a player. Silently ignored for
 	 * villagers without a profile.
 	 */
-	public synchronized void recordConversation(final UUID villagerId,
+	public void recordConversation(final UUID villagerId,
 		final UUID playerId) {
 
 		final PlayerMemory memory = memoryOf(villagerId, playerId);
@@ -435,7 +430,7 @@ public final class VillagerProfileStore {
 	 * Remembers a quest interaction, keeping only the most recent events.
 	 * Silently ignored for villagers without a profile.
 	 */
-	public synchronized void recordEvent(final UUID villagerId, final UUID playerId,
+	public void recordEvent(final UUID villagerId, final UUID playerId,
 		final MemoryEvent.Type type, final String questTitle) {
 
 		if (remember(villagerId, playerId, type, questTitle)) {
@@ -447,7 +442,7 @@ public final class VillagerProfileStore {
 	 * Has every profiled villager present remember every player present by
 	 * the same deed, e.g. a raid broken or works raised in their village.
 	 */
-	public synchronized void recordWitnessed(final Collection<UUID> villagerIds,
+	public void recordWitnessed(final Collection<UUID> villagerIds,
 		final Collection<UUID> playerIds, final MemoryEvent.Type type,
 		final String title) {
 
@@ -486,7 +481,7 @@ public final class VillagerProfileStore {
 	 *
 	 * @return true when the hearsay was stored
 	 */
-	/* default */ synchronized boolean addHearsay(final UUID villagerId,
+	/* default */ boolean addHearsay(final UUID villagerId,
 		final UUID playerId, final HearsayEvent hearsay) {
 
 		final long cutoff = now() - PLAYER_MEMORY_TTL_MILLIS;
@@ -620,8 +615,7 @@ public final class VillagerProfileStore {
 			.forEach(this::remove);
 	}
 
-	/** Locked: register may change the profiles from another thread. */
-	private synchronized void writeTo(final YamlConfiguration cfg) {
+	private void writeTo(final YamlConfiguration cfg) {
 		cfg.set(SAVED_AT, now());
 		profiles.forEach((villagerId, profile) ->
 			yaml.write(cfg.createSection(VILLAGERS + "." + villagerId), profile));

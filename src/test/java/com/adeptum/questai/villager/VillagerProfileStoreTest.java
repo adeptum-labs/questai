@@ -265,20 +265,14 @@ class VillagerProfileStoreTest {
 			.getString("villagers." + villagerId + ".name") : null;
 	}
 
-	/** Naming runs on an async thread once the model has answered. */
 	@Test
-	void aProfileRegisteredOffTheServerThreadIsSavedByTheScheduledFlush()
-		throws Exception {
-
+	void aRegisteredProfileIsSavedByTheScheduledFlush() {
 		final ManualScheduler scheduler = new ManualScheduler();
 		when(plugin.getServer()).thenReturn(scheduler.server());
 		when(plugin.isEnabled()).thenReturn(true);
 		final VillagerProfileStore store = new VillagerProfileStore(plugin);
 		final UUID villagerId = UUID.randomUUID();
-		final Thread naming = new Thread(() -> store.register(villagerId,
-			persona("Edric Stone"), "FARMER"));
-		naming.start();
-		naming.join();
+		store.register(villagerId, persona("Edric Stone"), "FARMER");
 
 		scheduler.tick(YamlFile.FLUSH_DELAY_TICKS);
 		scheduler.runBackground();

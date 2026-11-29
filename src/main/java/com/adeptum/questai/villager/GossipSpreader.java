@@ -36,7 +36,7 @@ public final class GossipSpreader {
 
 	private static final int MAX_SHARES_PER_RUN = 8;
 
-	/** What one villager knows first-hand, snapshotted under the store lock. */
+	/** What one villager knows first-hand, as the store holds it. */
 	public record Snapshot(UUID villagerId, String name, StoredLocation location,
 		Map<UUID, List<MemoryEvent>> eventsByPlayer) {
 	}
