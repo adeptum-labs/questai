@@ -951,6 +951,51 @@ class VillagerProfileStoreTest {
 		assertTrue(new VillagerProfileStore(plugin).hasProfile(villagerId));
 	}
 
+	/** Time the server stood still is time nobody could be seen in. */
+	@Test
+	void aServerSwitchedOffForLongForgetsNobodyOnItsNextStart()
+		throws Exception {
+
+		final UUID villagerId = UUID.randomUUID();
+		final UUID playerId = UUID.randomUUID();
+		final long longAgo = System.currentTimeMillis() - FORTY_DAYS_MILLIS;
+		Files.writeString(new File(dataFolder, "villager-profiles.yml").toPath(),
+			"""
+			saved-at: %d
+			villagers:
+			  %s:
+			    name: Edric Stone
+			    seen: %d
+			    players:
+			      %s:
+			        conversations: 3
+			        lastSeen: %d
+			        events:
+			        - {type: QUEST_COMPLETED, title: Turnips, at: %d}
+			""".formatted(longAgo, villagerId, longAgo, playerId, longAgo,
+				longAgo));
+
+		final VillagerProfileStore store = new VillagerProfileStore(plugin);
+		assertTrue(store.hasProfile(villagerId));
+		store.spreadGossip();
+
+		final PlayerMemory memory = store.get(villagerId).getPlayers().get(playerId);
+		assertNotNull(memory, "nor on its first gossip round");
+		assertEquals(3, memory.getConversations());
+	}
+
+	@Test
+	void aSaveIsStampedWithTheTimeTheStoreHadReached() {
+		final VillagerProfileStore store = new VillagerProfileStore(plugin);
+		store.register(UUID.randomUUID(), persona("Edric Stone"), "FARMER");
+		final long before = System.currentTimeMillis();
+		store.flush();
+
+		final long savedAt = YamlConfiguration.loadConfiguration(
+			new File(dataFolder, "villager-profiles.yml")).getLong("saved-at");
+		assertTrue(savedAt >= before && savedAt <= System.currentTimeMillis());
+	}
+
 	@Test
 	void oldPlayerMemoryIsPrunedOnLoad() {
 		final UUID villagerId = UUID.randomUUID();

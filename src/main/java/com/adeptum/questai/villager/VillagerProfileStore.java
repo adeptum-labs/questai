@@ -46,6 +46,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class VillagerProfileStore {
 
 	private static final String VILLAGERS = "villagers";
+	private static final String SAVED_AT = "saved-at";
 	private static final int MAX_EVENTS = 8;
 	private static final int MAX_HEARSAY = 4;
 	private static final long DAY_MILLIS = 24L * 60 * 60 * 1000;
@@ -56,6 +57,12 @@ public final class VillagerProfileStore {
 	private final VillagerProfileYaml yaml;
 	private final YamlFile file;
 	private final Map<UUID, VillagerProfile> profiles = new HashMap<>();
+	/**
+	 * How far this store's clock runs behind the wall clock: the time the
+	 * server stood switched off, during which no one could be seen, so it
+	 * counts towards no retention window.
+	 */
+	private long offlineMillis;
 
 	public VillagerProfileStore(final JavaPlugin plugin) {
 		this.file = new YamlFile(plugin, "villager-profiles.yml", this::writeTo);
@@ -105,7 +112,7 @@ public final class VillagerProfileStore {
 		final StoredLocation current = StoredLocation.from(location);
 		profile.setLocation(current);
 
-		final long now = System.currentTimeMillis();
+		final long now = now();
 		final boolean movedFar = previous == null
 			|| !previous.worldId().equals(current.worldId())
 			|| previous.distanceSquaredXz(current.x(), current.z()) > 32 * 32;
@@ -402,7 +409,7 @@ public final class VillagerProfileStore {
 			.profession(profession)
 			.traits(persona.traits())
 			.greeting(persona.greeting())
-			.seen(System.currentTimeMillis())
+			.seen(now())
 			.build());
 		file.markDirty();
 		return name;
@@ -420,7 +427,7 @@ public final class VillagerProfileStore {
 			return;
 		}
 		memory.setConversations(memory.getConversations() + 1);
-		memory.setLastSeen(System.currentTimeMillis());
+		memory.setLastSeen(now());
 		file.markDirty();
 	}
 
@@ -462,9 +469,9 @@ public final class VillagerProfileStore {
 		if (memory == null) {
 			return false;
 		}
-		memory.setLastSeen(System.currentTimeMillis());
+		memory.setLastSeen(now());
 		memory.getEvents().add(
-			new MemoryEvent(type, title, System.currentTimeMillis()));
+			new MemoryEvent(type, title, now()));
 		while (memory.getEvents().size() > MAX_EVENTS) {
 			memory.getEvents().remove(0);
 		}
@@ -482,7 +489,7 @@ public final class VillagerProfileStore {
 	/* default */ synchronized boolean addHearsay(final UUID villagerId,
 		final UUID playerId, final HearsayEvent hearsay) {
 
-		final long cutoff = System.currentTimeMillis() - PLAYER_MEMORY_TTL_MILLIS;
+		final long cutoff = now() - PLAYER_MEMORY_TTL_MILLIS;
 		if (hearsay.at() < cutoff
 			|| hearsay.sourceName().equals(getName(villagerId))) {
 			return false;
@@ -515,8 +522,23 @@ public final class VillagerProfileStore {
 				&& name.equals(e.getValue().getName()));
 	}
 
+	/**
+	 * The time on this store's clock, which stood still while the server
+	 * was off: every age it keeps is measured on it.
+	 */
+	private long now() {
+		return System.currentTimeMillis() - offlineMillis;
+	}
+
+	/**
+	 * Resumes the clock where the last save left it. A file from before
+	 * saves were stamped resumes it at the wall clock's time.
+	 */
 	private void load() {
-		file.readRows(file.load(), VILLAGERS, (key, row) ->
+		final YamlConfiguration cfg = file.load();
+		final long wallClock = System.currentTimeMillis();
+		offlineMillis = wallClock - cfg.getLong(SAVED_AT, wallClock);
+		file.readRows(cfg, VILLAGERS, (key, row) ->
 			profiles.put(UUID.fromString(key), yaml.read(row)));
 		stampNeverSeen();
 		forgetStaleMemories();
@@ -528,7 +550,7 @@ public final class VillagerProfileStore {
 	 * sightings were recorded: nothing tells how long ago they were seen.
 	 */
 	private void stampNeverSeen() {
-		final long now = System.currentTimeMillis();
+		final long now = now();
 		boolean stamped = false;
 		for (final VillagerProfile profile : profiles.values()) {
 			if (profile.getSeen() == 0) {
@@ -547,7 +569,7 @@ public final class VillagerProfileStore {
 	 * @return true when anything was forgotten
 	 */
 	private boolean forgetStaleMemories() {
-		final long cutoff = System.currentTimeMillis() - PLAYER_MEMORY_TTL_MILLIS;
+		final long cutoff = now() - PLAYER_MEMORY_TTL_MILLIS;
 		boolean forgot = false;
 		for (final Map.Entry<UUID, VillagerProfile> profile : profiles.entrySet()) {
 			final Map<UUID, PlayerMemory> players = profile.getValue().getPlayers();
@@ -587,7 +609,7 @@ public final class VillagerProfileStore {
 	 * memory kept only for its unreadable hearsay remembers no one.
 	 */
 	private void forgetVanishedVillagers() {
-		final long cutoff = System.currentTimeMillis()
+		final long cutoff = now()
 			- PLAYER_MEMORY_TTL_MILLIS - SIGHTING_SAVE_INTERVAL_MILLIS;
 		profiles.entrySet().stream()
 			.filter(entry -> entry.getValue().getSeen() < cutoff
@@ -600,6 +622,7 @@ public final class VillagerProfileStore {
 
 	/** Locked: register may change the profiles from another thread. */
 	private synchronized void writeTo(final YamlConfiguration cfg) {
+		cfg.set(SAVED_AT, now());
 		profiles.forEach((villagerId, profile) ->
 			yaml.write(cfg.createSection(VILLAGERS + "." + villagerId), profile));
 	}
