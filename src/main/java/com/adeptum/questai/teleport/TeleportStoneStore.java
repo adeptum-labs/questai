@@ -66,9 +66,13 @@ public final class TeleportStoneStore {
 		file.flush();
 	}
 
-	/** Whether this village's stone is already out in the world. */
+	/**
+	 * Whether this village's stone is already out in the world. A record
+	 * that could not be read still says it is.
+	 */
 	public boolean issued(final String rowId) {
-		return rowId != null && issued.containsKey(rowId);
+		return rowId != null
+			&& (issued.containsKey(rowId) || file.keeps(ROOT + "." + rowId));
 	}
 
 	/** How many villages have a stone out; the enable log reports this. */
@@ -124,9 +128,13 @@ public final class TeleportStoneStore {
 		if (fromId == null || intoId == null || fromId.equals(intoId)) {
 			return;
 		}
+		final boolean unreadable = file.keeps(ROOT + "." + fromId);
 		file.forget(ROOT + "." + fromId);
 		final Entry from = issued.remove(fromId);
 		if (from == null) {
+			if (unreadable && !issued(intoId)) {
+				issue(intoId, null);
+			}
 			return;
 		}
 		issued.merge(intoId, from,

@@ -112,6 +112,28 @@ class TeleportStoneStoreTest {
 			.contains("stones.hawthorn"));
 	}
 
+	@Test
+	void anUnreadableRecordStillHasItsStoneOut(@TempDir final Path folder)
+		throws Exception {
+
+		withUnreadableRecord(folder, ROW);
+
+		assertTrue(store(folder).issued(ROW),
+			"a record that cannot be read must not let a second stone out");
+	}
+
+	@Test
+	void anUnreadableRecordMergedAwayCountsAgainstTheSurvivor(
+		@TempDir final Path folder) throws Exception {
+
+		withUnreadableRecord(folder, "hawthorn");
+		final TeleportStoneStore store = store(folder);
+
+		store.merge("hawthorn", ROW);
+
+		assertTrue(store.issued(ROW));
+	}
+
 	private static Path withUnreadableRecord(final Path folder,
 		final String rowId) throws Exception {
 
