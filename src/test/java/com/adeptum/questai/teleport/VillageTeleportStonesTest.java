@@ -26,6 +26,8 @@ import com.adeptum.questai.village.VillageRegistry;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 import java.util.logging.Logger;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.block.BlockFace;
@@ -38,6 +40,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -78,6 +81,8 @@ class VillageTeleportStonesTest {
 	private boolean refusingLoads;
 	/** Whether a chunk load comes back empty, as a cancelled one does. */
 	private boolean cancellingLoads;
+	/** How many chunk loads have been asked for. */
+	private int loadsAsked;
 
 	/** The row that kept its name, and the one it took in. */
 	private NamedVillage survivor;
@@ -91,6 +96,7 @@ class VillageTeleportStonesTest {
 			public CompletableFuture<Chunk> getChunkAtAsync(final int x,
 				final int z, final boolean generate, final boolean urgent) {
 
+				loadsAsked++;
 				if (refusingLoads) {
 					throw new IllegalStateException("the chunk system is down");
 				}
@@ -243,6 +249,63 @@ class VillageTeleportStonesTest {
 		use(player, homeStone());
 
 		assertEquals(0, player.getLocation().getBlockX());
+	}
+
+	private static String actionBarOf(final PlayerMock player) {
+		final Component line = player.nextActionBar();
+		return line == null ? null
+			: PlainTextComponentSerializer.plainText().serialize(line);
+	}
+
+	@Test
+	void aStoneWhoseVillageCannotBeReachedSaysSo() {
+		final PlayerMock player = server.addPlayer();
+		player.teleport(at(900, 900));
+		cancellingLoads = true;
+
+		use(player, homeStone());
+
+		assertEquals("The way home will not open just now.", actionBarOf(player));
+	}
+
+	@Test
+	void aJourneyRefusedSaysSo() {
+		final PlayerMock player = server.addPlayer();
+		player.teleport(at(900, 900));
+		server.getPluginManager().registerEvents(new Listener() {
+			@EventHandler
+			public void onTeleport(final PlayerTeleportEvent event) {
+				event.setCancelled(true);
+			}
+		}, MockBukkit.createMockPlugin());
+
+		use(player, homeStone());
+
+		assertEquals("Something holds you where you stand.", actionBarOf(player));
+	}
+
+	@Test
+	void aPlayerWhoLeftWhileTheirVillageLoadedCanUseTheStoneOnReturn() {
+		final PlayerMock player = server.addPlayer();
+		player.teleport(at(900, 900));
+		world.holdChunkLoads();
+		use(player, homeStone());
+
+		stones.onPlayerQuit(new PlayerQuitEvent(player, Component.empty(),
+			PlayerQuitEvent.QuitReason.DISCONNECTED));
+		use(player, homeStone());
+
+		assertEquals(2, loadsAsked, "a journey still pending on one who left");
+	}
+
+	@Test
+	void aStoneOfAVillageNoLongerKnownIsNotTakenOntoTheBooks() {
+		final PlayerMock player = server.addPlayer();
+
+		use(player, VillageTeleportStone.create("world_5_5", "Gone", 120));
+
+		assertFalse(store.issued("world_5_5"));
+		assertEquals("The bond has faded.", actionBarOf(player));
 	}
 
 	@AfterEach

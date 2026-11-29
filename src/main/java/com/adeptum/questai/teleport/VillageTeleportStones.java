@@ -47,6 +47,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -210,6 +211,12 @@ public class VillageTeleportStones implements SubPlugin {
 			Sound.BLOCK_BEACON_ACTIVATE, 1.0f, 1.2f);
 	}
 
+	/** One who leaves while their village loads may set off again on return. */
+	@EventHandler
+	public void onPlayerQuit(final PlayerQuitEvent event) {
+		travelling.remove(event.getPlayer().getUniqueId());
+	}
+
 	/** Runs after a plugin guarding land has had its say on the click. */
 	@EventHandler(priority = EventPriority.HIGH)
 	public void onPlayerInteract(final PlayerInteractEvent event) {
@@ -224,11 +231,14 @@ public class VillageTeleportStones implements SubPlugin {
 	}
 
 	private void useStone(final Player player, final String rowId) {
-		// Using one proves it exists and names who has it, which is the
-		// surest adoption point of all
-		stones.adopt(live(rowId), player.getUniqueId());
-		final long now = System.currentTimeMillis();
-		final long left = cooling.remaining(player.getUniqueId(), now);
+		final NamedVillage village = registry.byRowId(rowId);
+		if (village != null) {
+			// Using one proves it exists and names who has it, which is the
+			// surest adoption point of all
+			stones.adopt(live(rowId), player.getUniqueId());
+		}
+		final long left = cooling.remaining(player.getUniqueId(),
+			System.currentTimeMillis());
 		if (left > 0) {
 			// Rounded up, so the last fraction of a second never reads as
 			// nought left on a stone that is still refusing
@@ -241,7 +251,6 @@ public class VillageTeleportStones implements SubPlugin {
 			return;
 		}
 
-		final NamedVillage village = registry.byRowId(rowId);
 		final Location centre = village == null ? null
 			: village.centre().toLocation();
 		if (centre == null) {
@@ -258,11 +267,11 @@ public class VillageTeleportStones implements SubPlugin {
 			centre.getWorld().getChunkAtAsync(centre.getBlockX() >> 4,
 				centre.getBlockZ() >> 4, true).whenComplete((chunk, failure) -> {
 					travelling.remove(player.getUniqueId());
-					arrive(player, centre, chunk, now, failure);
+					arrive(player, centre, chunk, failure);
 				});
 		} catch (final RuntimeException e) {
 			travelling.remove(player.getUniqueId());
-			failedJourney(centre, e);
+			failedJourney(player, centre, e);
 		}
 	}
 
@@ -272,10 +281,10 @@ public class VillageTeleportStones implements SubPlugin {
 	 * the journey fails rather than loading it on the server thread.
 	 */
 	private void arrive(final Player player, final Location centre,
-		final Chunk chunk, final long now, final Throwable failure) {
+		final Chunk chunk, final Throwable failure) {
 
 		if (failure != null || chunk == null) {
-			failedJourney(centre, failure);
+			failedJourney(player, centre, failure);
 			return;
 		}
 		if (!plugin.isEnabled()) {
@@ -283,30 +292,38 @@ public class VillageTeleportStones implements SubPlugin {
 		}
 		try {
 			if (player.isOnline() && !player.isDead()) {
-				travel(player, landing(centre), now);
+				travel(player, landing(centre));
 			}
 		} catch (final RuntimeException e) {
-			failedJourney(centre, e);
+			failedJourney(player, centre, e);
 		}
 	}
 
-	private void failedJourney(final Location centre, final Throwable failure) {
+	private void failedJourney(final Player player, final Location centre,
+		final Throwable failure) {
+
 		plugin.getLogger().log(Level.WARNING,
 			"A teleport stone could not reach " + centre, failure);
+		player.sendActionBar(Component.text(
+			"The way home will not open just now.", NamedTextColor.GRAY));
 	}
 
-	/** A journey refused, by another plugin say, leaves the stone warm. */
-	private void travel(final Player player, final Location target,
-		final long now) {
-
+	/**
+	 * A journey refused, by another plugin say, leaves the stone warm. The
+	 * stone cools from the arrival, however long the ground took to load.
+	 */
+	private void travel(final Player player, final Location target) {
 		final Location origin = player.getLocation();
 		target.setYaw(origin.getYaw());
 		target.setPitch(origin.getPitch());
 		if (!player.teleport(target)) {
+			player.sendActionBar(Component.text(
+				"Something holds you where you stand.", NamedTextColor.GRAY));
 			return;
 		}
 		departFrom(origin);
-		cooling.start(player.getUniqueId(), now, cooldownMillis);
+		cooling.start(player.getUniqueId(), System.currentTimeMillis(),
+			cooldownMillis);
 		arriveAt(target);
 		// Said on arrival as well as on the lore: this is the moment the
 		// player wants to know when they can come back
