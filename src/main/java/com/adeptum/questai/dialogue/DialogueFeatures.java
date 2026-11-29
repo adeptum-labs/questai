@@ -37,10 +37,6 @@ import org.bukkit.entity.Player;
 public record DialogueFeatures(Works works, Stones stones,
 	Commissions commissions) {
 
-	/** No feature on: the dialogue offers chat, quests and trade only. */
-	public static final DialogueFeatures NONE =
-		new DialogueFeatures(null, null, null);
-
 	/**
 	 * The village works asking for materials.
 	 *

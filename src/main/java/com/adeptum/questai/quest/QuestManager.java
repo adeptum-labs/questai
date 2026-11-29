@@ -315,7 +315,7 @@ public class QuestManager {
 	/**
 	 * Increments quest progress for the first matching KILL or COLLECT quest.
 	 *
-	 * @return the QuestProgress if the quest is now complete, null otherwise
+	 * @return its progress, or null when the player is on no such quest
 	 */
 	public QuestProgress incrementProgress(final Player player,
 		final QuestObjective.Type type, final String target, final int amount) {
@@ -325,13 +325,8 @@ public class QuestManager {
 			return null;
 		}
 
-		final QuestObjective objective = progress.getQuest().getObjective();
 		progress.setCurrent(progress.getCurrent() + amount);
-		logger.info("[QuestManager] Player " + player.getName()
-			+ " progress updated: " + progress.getCurrent()
-			+ "/" + objective.getAmount());
-
-		return progress.getCurrent() >= objective.getAmount() ? progress : null;
+		return progress;
 	}
 	private void updateAllQuests(final Player player) {
 		final List<QuestProgress> quests = playerQuests.get(player.getUniqueId());

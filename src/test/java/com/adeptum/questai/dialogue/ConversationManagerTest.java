@@ -50,6 +50,10 @@ import static org.mockito.Mockito.*;
  */
 class ConversationManagerTest {
 
+	/** No feature on: the dialogue offers chat, quests and trade only. */
+	private static final DialogueFeatures NO_FEATURES =
+		new DialogueFeatures(null, null, null);
+
 	private static final UUID VILLAGER = UUID.randomUUID();
 
 	private TickedServerMock server;
@@ -83,7 +87,7 @@ class ConversationManagerTest {
 		return new ConversationManager(plugin, model, profiles,
 			new QuestGiving(quests, new QuestGenerationService(plugin, model,
 				profiles), onAccepted),
-			mock(Standings.class), DialogueFeatures.NONE, () -> now);
+			mock(Standings.class), NO_FEATURES, () -> now);
 	}
 
 	private ConversationManager manager() {

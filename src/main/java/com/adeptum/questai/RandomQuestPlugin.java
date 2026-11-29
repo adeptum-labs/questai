@@ -631,8 +631,8 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	private void handleKill(final Player killer, final String target) {
-		questManager.incrementProgress(killer, KILL, target, 1);
-		final QuestProgress progress = questManager.findQuest(killer, KILL, target);
+		final QuestProgress progress =
+			questManager.incrementProgress(killer, KILL, target, 1);
 		if (progress != null) {
 			reportProgress(killer, progress, "killed");
 		}

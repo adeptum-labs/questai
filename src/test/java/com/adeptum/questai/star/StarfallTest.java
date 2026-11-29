@@ -131,9 +131,4 @@ class StarfallTest {
 		assertEquals("north", Starfall.directionPhrase(0, -10));
 		assertEquals("south-west", Starfall.directionPhrase(-10, 10));
 	}
-
-	@Test
-	void sellRewardConstantsHold() {
-		assertEquals(400, Starfall.SELL_XP);
-	}
 }

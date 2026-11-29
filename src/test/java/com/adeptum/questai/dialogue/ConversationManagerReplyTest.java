@@ -51,6 +51,10 @@ import static org.mockito.Mockito.*;
  */
 class ConversationManagerReplyTest {
 
+	/** No feature on: the dialogue offers chat, quests and trade only. */
+	private static final DialogueFeatures NO_FEATURES =
+		new DialogueFeatures(null, null, null);
+
 	private TickedServerMock server;
 	private PluginMock plugin;
 	private PlayerMock player;
@@ -88,7 +92,7 @@ class ConversationManagerReplyTest {
 			new QuestGiving(quests,
 				new QuestGenerationService(plugin, model, profiles),
 				(who, quest) -> { }),
-			mock(Standings.class), DialogueFeatures.NONE, () -> now);
+			mock(Standings.class), NO_FEATURES, () -> now);
 	}
 
 	/** Greets a villager with a quest to give and lets the greeting land. */

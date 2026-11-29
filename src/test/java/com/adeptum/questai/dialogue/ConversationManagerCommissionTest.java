@@ -27,6 +27,10 @@ import static org.mockito.Mockito.*;
  */
 class ConversationManagerCommissionTest {
 
+	/** No feature on: the dialogue offers chat, quests and trade only. */
+	private static final DialogueFeatures NO_FEATURES =
+		new DialogueFeatures(null, null, null);
+
 	private static final String ROW_ID = "world_10_20";
 	private static final String SMITH = "WEAPONSMITH";
 	private static final long MINUTE = 60L * 1000;
@@ -141,7 +145,7 @@ class ConversationManagerCommissionTest {
 	@Test
 	void anUnwiredDeskDrawsNothingAtAll() {
 		village(4, 100);
-		manager = managerWith(DialogueFeatures.NONE);
+		manager = managerWith(NO_FEATURES);
 
 		assertNull(manager.commissionOffer(server.addPlayer(), stateFor(SMITH)));
 		assertFalse(manager.canCollectCommission(server.addPlayer(),

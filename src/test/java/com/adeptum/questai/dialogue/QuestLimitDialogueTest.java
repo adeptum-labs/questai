@@ -45,6 +45,10 @@ import static org.mockito.Mockito.*;
 /** A player holds only so many quests at once, and is told so. */
 class QuestLimitDialogueTest {
 
+	/** No feature on: the dialogue offers chat, quests and trade only. */
+	private static final DialogueFeatures NO_FEATURES =
+		new DialogueFeatures(null, null, null);
+
 	private TickedServerMock server;
 	private PlayerMock player;
 	private QuestManager quests;
@@ -67,7 +71,7 @@ class QuestLimitDialogueTest {
 		manager = new ConversationManager(plugin, model, profiles,
 			new QuestGiving(quests, new QuestGenerationService(plugin, model,
 				profiles), (who, quest) -> { }),
-			mock(Standings.class), DialogueFeatures.NONE, () -> now);
+			mock(Standings.class), NO_FEATURES, () -> now);
 	}
 
 	@AfterEach

@@ -183,18 +183,7 @@ class QuestManagerTest {
 		assertFalse(questManager.isLive(quest.getId()));
 	}
 	@Test
-	void incrementProgressReturnsNullWhenNotComplete() {
-		questManager.assignQuest(player, createKillQuest(5, "ZOMBIE"));
-
-		final QuestProgress result = questManager.incrementProgress(
-			player, QuestObjective.Type.KILL, "ZOMBIE", 1);
-
-		assertNull(result);
-		assertEquals(1, questManager.getActiveQuests(player).get(0).getCurrent());
-	}
-
-	@Test
-	void incrementProgressReturnsProgressWhenComplete() {
+	void incrementProgressCountsOnTheQuestAndHandsItsProgressBack() {
 		questManager.assignQuest(player, createKillQuest(3, "ZOMBIE"));
 
 		questManager.incrementProgress(
@@ -202,7 +191,7 @@ class QuestManagerTest {
 		final QuestProgress result = questManager.incrementProgress(
 			player, QuestObjective.Type.KILL, "ZOMBIE", 1);
 
-		assertNotNull(result);
+		assertSame(questManager.getActiveQuests(player).get(0), result);
 		assertEquals(3, result.getCurrent());
 	}
 
