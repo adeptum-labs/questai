@@ -22,6 +22,7 @@ package com.adeptum.questai.dialogue;
 
 import static com.adeptum.questai.resourcepack.ResourcePackManager.CMD;
 import static com.adeptum.questai.resourcepack.ResourcePackManager.DIALOGUE_BANNER_GLYPH;
+import static com.adeptum.questai.villager.VillagerPersona.professionLabel;
 
 import com.adeptum.questai.craft.Commission;
 import com.adeptum.questai.fortify.VillageWork;
@@ -110,7 +111,7 @@ public final class DialogueGui {
 		holder.inventory = inv;
 
 		inv.setItem(0, GuiItems.item(Material.PLAYER_HEAD,
-			"\u00a76" + npcName, List.of("\u00a77" + profession)));
+			"\u00a76" + npcName, List.of("\u00a77" + professionLabel(profession))));
 
 		final ItemStack filler = GuiItems.filler();
 		for (final int slot : FILLER_SLOTS) {

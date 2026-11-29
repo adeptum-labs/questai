@@ -89,8 +89,14 @@ class VillagerPersonaTest {
 	void promptContainsProfessionAndFormatRules() {
 		final String prompt = VillagerPersona.prompt(UUID.randomUUID(), "FARMER");
 
-		assertTrue(prompt.contains("FARMER"));
+		assertTrue(prompt.contains("is a farmer"));
 		assertTrue(prompt.contains("three lines"));
 		assertTrue(prompt.contains("greeting"));
+	}
+
+	@Test
+	void aProfessionIsCalledByItsWordAndNoneByVillager() {
+		assertEquals("villager", VillagerPersona.professionLabel("NONE"));
+		assertEquals("farmer", VillagerPersona.professionLabel("FARMER"));
 	}
 }

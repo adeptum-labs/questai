@@ -41,6 +41,7 @@ import com.adeptum.questai.villager.ChainState;
 import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.Relationship;
 import com.adeptum.questai.villager.MemorySummarizer;
+import com.adeptum.questai.villager.VillagerPersona;
 import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import java.util.HashMap;
@@ -729,7 +730,7 @@ public class ConversationManager {
 		return context + " You are sending a sealed package to "
 			+ (tie == null ? "" : "your " + tie.type().noun() + " ")
 			+ recipient.getName() + ", the village "
-			+ recipient.getProfession() + ".";
+			+ VillagerPersona.professionLabel(recipient.getProfession()) + ".";
 	}
 
 	private String contextFor(final UUID npcUuid, final Player player,

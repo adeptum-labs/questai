@@ -22,6 +22,7 @@ package com.adeptum.questai.villager;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -37,9 +38,18 @@ public record VillagerPersona(String name, List<String> traits, String greeting)
 	private static final Pattern LINE_LABEL =
 		Pattern.compile("(?i)^(name|traits|greeting)\\s*:\\s*");
 
+	/**
+	 * What a villager of the profession is called in a line or a prompt: a
+	 * profession's own word, or plain villager for one without work.
+	 */
+	public static String professionLabel(final String profession) {
+		return "NONE".equals(profession) ? "villager"
+			: profession.toLowerCase(Locale.ROOT).replace('_', ' ');
+	}
+
 	public static String prompt(final UUID villagerId, final String profession) {
 		return "Create a Minecraft villager character. The villager is a "
-			+ profession + " (UUID " + villagerId
+			+ professionLabel(profession) + " (UUID " + villagerId
 			+ ", use it only as inspiration for uniqueness).\n"
 			+ "Reply with EXACTLY three lines and no labels or quotes:\n"
 			+ "Line 1: first name and surname only\n"

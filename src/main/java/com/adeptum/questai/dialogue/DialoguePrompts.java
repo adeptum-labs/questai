@@ -20,6 +20,8 @@
 
 package com.adeptum.questai.dialogue;
 
+import static com.adeptum.questai.villager.VillagerPersona.professionLabel;
+
 import com.adeptum.questai.model.world.quest.Quest;
 
 /**
@@ -36,7 +38,7 @@ public final class DialoguePrompts {
 		return ("You are %s, a %s in a Minecraft village. A player has approached you. "
 			+ "Give a brief, in-character greeting (1-2 sentences). Be warm but match "
 			+ "your profession's personality. Output ONLY the greeting text, no quotes.")
-				.formatted(npcName, profession) + contextSuffix(context, true);
+				.formatted(npcName, professionLabel(profession)) + contextSuffix(context, true);
 	}
 
 	public static String questNarrative(final String npcName, final String profession,
@@ -50,7 +52,7 @@ public final class DialoguePrompts {
 			+ "The reward is %d MCMMO XP in %s. Describe this quest conversationally in "
 			+ "2-3 sentences as if asking for help. Stay in character. "
 			+ "Output ONLY the dialogue text, no quotes.")
-				.formatted(npcName, profession, objectiveDesc,
+				.formatted(npcName, professionLabel(profession), objectiveDesc,
 					quest.getRewardAmount(), quest.getRewardTarget())
 			+ contextSuffix(context, false);
 	}
@@ -62,7 +64,7 @@ public final class DialoguePrompts {
 			+ "Share something interesting, funny, or mysterious about your life or "
 			+ "the village. 1-2 sentences. Stay in character. "
 			+ "Output ONLY the dialogue text, no quotes.")
-				.formatted(npcName, profession) + contextSuffix(context, false);
+				.formatted(npcName, professionLabel(profession)) + contextSuffix(context, false);
 	}
 
 	public static String casualChatWithQuestHint(final String npcName,
@@ -74,7 +76,7 @@ public final class DialoguePrompts {
 			+ "in detail — just hint that something is troubling you or that you need "
 			+ "assistance. 1-2 sentences. Stay in character. "
 			+ "Output ONLY the dialogue text, no quotes.")
-				.formatted(npcName, profession) + contextSuffix(context, false);
+				.formatted(npcName, professionLabel(profession)) + contextSuffix(context, false);
 	}
 
 	public static String deliveryReaction(final String npcName,
@@ -84,7 +86,7 @@ public final class DialoguePrompts {
 			+ "handed you a sealed package sent by %s. React in character to "
 			+ "receiving it — surprised, pleased, or curious — in 1-2 sentences. "
 			+ "Output ONLY the dialogue text, no quotes.")
-				.formatted(npcName, profession, giverName)
+				.formatted(npcName, professionLabel(profession), giverName)
 			+ contextSuffix(context, false);
 	}
 

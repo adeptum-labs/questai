@@ -33,9 +33,15 @@ class DialoguePromptsTest {
 		final String prompt = DialoguePrompts.greeting("Edric Stone", "FARMER", "");
 
 		assertTrue(prompt.contains("Edric Stone"));
-		assertTrue(prompt.contains("FARMER"));
+		assertTrue(prompt.contains("a farmer in"));
 		assertTrue(prompt.contains("greeting"));
 		assertFalse(prompt.contains("shared history"));
+	}
+
+	@Test
+	void aVillagerWithoutWorkIsAPlainVillager() {
+		assertTrue(DialoguePrompts.casualChat("Edric Stone", "NONE", "")
+			.contains("You are Edric Stone, a villager in"));
 	}
 
 	@Test
@@ -93,7 +99,7 @@ class DialoguePromptsTest {
 			"Your personality: bookish.");
 
 		assertTrue(prompt.contains("Mira Bloom"));
-		assertTrue(prompt.contains("LIBRARIAN"));
+		assertTrue(prompt.contains("a librarian in"));
 		assertTrue(prompt.contains("sent by Edric Stone"));
 		assertTrue(prompt.contains("Personality and shared history:"));
 	}
@@ -104,7 +110,7 @@ class DialoguePromptsTest {
 			DialoguePrompts.casualChat("Mira Bloom", "LIBRARIAN", "");
 
 		assertTrue(prompt.contains("Mira Bloom"));
-		assertTrue(prompt.contains("LIBRARIAN"));
+		assertTrue(prompt.contains("a librarian in"));
 	}
 
 	@Test
@@ -113,7 +119,7 @@ class DialoguePromptsTest {
 			DialoguePrompts.casualChatWithQuestHint("Mira Bloom", "LIBRARIAN", "");
 
 		assertTrue(prompt.contains("Mira Bloom"));
-		assertTrue(prompt.contains("LIBRARIAN"));
+		assertTrue(prompt.contains("a librarian in"));
 		assertTrue(prompt.contains("help"));
 	}
 }
