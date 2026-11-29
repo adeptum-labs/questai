@@ -207,7 +207,8 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 	 * Shows the title once per stay. A different village while already
 	 * greeted means the player walked straight from one into another, which
 	 * greets again without requiring a spell outside, even when both bear
-	 * the same name.
+	 * the same name. A village that took in the one the player was greeted
+	 * in is still where they are.
 	 *
 	 * <p>The standing rides in the subtitle, which the client already draws
 	 * smaller than the name it sits under. It is read at the moment of the
@@ -216,10 +217,11 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 	 */
 	private void greet(final Player player, final NamedVillage village) {
 		misses.remove(player.getUniqueId());
-		if (village.id().equals(inside.get(player.getUniqueId()))) {
+		final String greetedIn = inside.put(player.getUniqueId(), village.id());
+		if (greetedIn != null
+			&& village.id().equals(registry.resolve(greetedIn))) {
 			return;
 		}
-		inside.put(player.getUniqueId(), village.id());
 		final int rep = standingIn(village, player.getUniqueId());
 		player.showTitle(Title.title(
 			Component.text(village.name(), NamedTextColor.GOLD),

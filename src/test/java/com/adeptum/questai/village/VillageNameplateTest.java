@@ -27,8 +27,10 @@ import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.reputation.VillageReputationStore;
 import com.adeptum.questai.teleport.TeleportStoneStore;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Logger;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -177,6 +179,28 @@ class VillageNameplateTest {
 		// Still greeted under the same name; a re-show would need the
 		// state to have been cleared in between, which it never was
 		assertEquals("Ravenhollow", stateOf(player));
+	}
+
+	@Test
+	void aVillageMergedAroundThePlayerIsNotAnnouncedAgain() {
+		final NamedVillage absorbed = registry.claim(at(0, 0), "Ravenhollow");
+		final NamedVillage survivor = registry.claim(at(40, 0), "Larkspur");
+		final List<Title> shown = new ArrayList<>();
+		final PlayerMock player = new PlayerMock(server, "Walker") {
+			@Override
+			public void showTitle(final Title title) {
+				shown.add(title);
+			}
+		};
+		server.addPlayer(player);
+		player.setLocation(at(5, 0));
+		nameplate.tick();
+
+		registry.absorb(absorbed.id(), survivor.id());
+		nameplate.tick();
+
+		assertEquals(1, shown.size(), "still the same village underfoot");
+		assertEquals(survivor.id(), nameplate.insideOf(player.getUniqueId()));
 	}
 
 	@Test
