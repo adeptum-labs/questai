@@ -22,11 +22,13 @@ package com.adeptum.questai.dialogue;
 
 import com.adeptum.questai.model.world.quest.Quest;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.util.UUID;
 
-@Data
+@Getter
+@Setter
 @Builder
 public class ConversationState {
 	private ConversationPhase phase;

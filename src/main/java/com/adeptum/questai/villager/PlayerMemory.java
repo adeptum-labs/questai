@@ -22,13 +22,15 @@ package com.adeptum.questai.villager;
 
 import java.util.ArrayList;
 import java.util.List;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
 /**
  * What a villager remembers about one specific player, both first-hand
  * events and hearsay heard from other villagers.
  */
-@Data
+@Getter
+@Setter
 public class PlayerMemory {
 	private int conversations;
 	private long lastSeen;

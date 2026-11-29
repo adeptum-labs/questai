@@ -20,9 +20,12 @@
 
 package com.adeptum.questai.model.world.quest;
 
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
-@Data
+/** What a quest asks for; mutable, and equal only to itself. */
+@Getter
+@Setter
 public class QuestObjective {
 	public enum Type {
 		TREASURE, FIND_NPC, KILL, COLLECT, DELIVERY;

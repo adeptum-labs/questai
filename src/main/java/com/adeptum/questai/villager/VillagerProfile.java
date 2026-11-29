@@ -26,13 +26,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
 /**
  * Persistent character sheet for a named villager: identity, personality
  * and what the villager remembers about individual players.
  */
-@Data
+@Getter
+@Setter
 @Builder
 public class VillagerProfile {
 	private String name;
