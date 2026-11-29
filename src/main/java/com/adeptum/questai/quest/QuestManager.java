@@ -290,20 +290,18 @@ public class QuestManager {
 	}
 
 	/**
-	 * Completes a specific quest, removing it from the player's active list.
-	 * Removes the quest log book if no quests remain.
+	 * Completes a specific quest, removing it from the player's active list
+	 * and its boss bars from their screen. Removes the quest log book if no
+	 * quests remain.
 	 */
 	public boolean completeQuest(final Player player, final Quest quest) {
+		final QuestProgress progress = findQuest(player, quest.getId());
+		if (progress == null) {
+			return false;
+		}
 		final List<QuestProgress> quests = playerQuests.get(player.getUniqueId());
-		if (quests == null) {
-			return false;
-		}
-
-		final boolean removed = quests.removeIf(
-			p -> p.getQuest() == quest);
-		if (!removed) {
-			return false;
-		}
+		quests.remove(progress);
+		removeBossBars(player, progress);
 
 		logger.info("[QuestManager] completeQuest() -> Player "
 			+ player.getName() + " completed quest: " + quest.getTitle());
@@ -411,7 +409,7 @@ public class QuestManager {
 		return Math.min(Math.max(value, 0.0), 1.0);
 	}
 
-	public void removeBossBars(final Player player, final QuestProgress progress) {
+	private void removeBossBars(final Player player, final QuestProgress progress) {
 		if (progress.getObjectiveBossBar() != null) {
 			progress.getObjectiveBossBar().removePlayer(player);
 		}

@@ -238,6 +238,17 @@ class QuestManagerTest {
 	}
 
 	@Test
+	void completeQuestTakesItsBossBarsAway() {
+		final Quest quest = createKillQuest(5, "ZOMBIE");
+		questManager.assignQuest(player, quest);
+
+		questManager.completeQuest(player, quest);
+
+		verify(bossBar1).removePlayer(player);
+		verify(bossBar2).removePlayer(player);
+	}
+
+	@Test
 	void completeQuestReturnsFalseWhenNoActiveQuest() {
 		final Quest quest = createKillQuest(5, "ZOMBIE");
 		assertFalse(questManager.completeQuest(player, quest));

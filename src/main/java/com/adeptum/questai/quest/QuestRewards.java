@@ -80,7 +80,6 @@ public final class QuestRewards {
 		final String message) {
 
 		final Quest quest = progress.getQuest();
-		questManager.removeBossBars(player, progress);
 		if (!questManager.completeQuest(player, quest)) {
 			return false;
 		}
