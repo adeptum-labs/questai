@@ -243,11 +243,13 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 
 		final Villager.Profession profession = villager.getProfession();
-		final boolean tradeable = isTradeable(villager, player, profession);
-
+		final int standing =
+			standings.at(villager.getLocation(), player.getUniqueId());
 		conversationManager.startConversation(player, villager.getUniqueId(),
-			uniqueName, profession.name(), isQuestAvailable(villager, player),
-			tradeable, villageRowId(villager));
+			uniqueName, profession.name(),
+			isQuestAvailable(villager, player, standing),
+			isTradeable(profession, standing),
+			standings.rowIdAt(villager.getLocation()));
 	}
 
 	/** Only the player who set out to find the villager finds it. */
@@ -347,12 +349,9 @@ public class RandomQuestPlugin implements SubPlugin {
 		return true;
 	}
 
-	/** The dialogue's village key; none outside every village. */
-	private String villageRowId(final Villager villager) {
-		return standings.rowIdAt(villager.getLocation());
-	}
+	private boolean isQuestAvailable(final Villager villager, final Player player,
+		final int standing) {
 
-	private boolean isQuestAvailable(final Villager villager, final Player player) {
 		// A pending chain means the giver always has the next step ready
 		if (profileStore.chainState(villager.getUniqueId(),
 			player.getUniqueId()) != null) {
@@ -364,25 +363,17 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 		final double chance = RelicEffects.questOfferChance(RelicItems.holds(
 			player.getInventory().getContents(), QuestRelic.WHISPERING_LOCKET))
-			* offerScaleFor(villager, player);
+			* Reputation.offerScale(standing);
 		return ThreadLocalRandom.current().nextDouble() <= chance;
 	}
 
-	private double offerScaleFor(final Villager villager, final Player player) {
-		return Reputation.offerScale(
-			standings.at(villager.getLocation(), player.getUniqueId()));
-	}
-
 	/** True when the profession trades at all and standing has not soured. */
-	private boolean isTradeable(final Villager villager, final Player player,
-		final Villager.Profession profession) {
+	private static boolean isTradeable(final Villager.Profession profession,
+		final int standing) {
 
-		if (profession == Villager.Profession.NONE
-			|| profession == Villager.Profession.NITWIT) {
-			return false;
-		}
-		return Reputation.tradesWith(
-			standings.at(villager.getLocation(), player.getUniqueId()));
+		return profession != Villager.Profession.NONE
+			&& profession != Villager.Profession.NITWIT
+			&& Reputation.tradesWith(standing);
 	}
 
 	/**
