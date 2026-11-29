@@ -52,18 +52,19 @@ public final class PlacedEntityStore {
 
 	private static final String CHESTS = "chests";
 	private static final String HIDDEN_NPCS = "hidden-npcs";
+	private static final String CARAVANS = "caravans";
 	private static final String FILE_NAME = "placed-entities.yml";
 
 	private final YamlFile file;
 	private final Logger logger;
 	private final List<Entry> entries = new ArrayList<>();
 
-	public enum Kind { CHEST, HIDDEN_NPC }
+	public enum Kind { CHEST, HIDDEN_NPC, CARAVAN }
 
 	/**
-	 * A placed chest or hidden villager. A chest keeps its quest's id, a
-	 * villager its entity id; each is null for the other, and in a row
-	 * written before it was kept.
+	 * A placed chest, hidden villager or caravan member. A chest keeps its
+	 * quest's id, an entity its entity id; each is null for the other, and
+	 * in a row written before it was kept.
 	 */
 	public record Entry(Kind kind, UUID worldId, int x, int y, int z,
 		UUID questId, UUID entityId) {
@@ -85,6 +86,7 @@ public final class PlacedEntityStore {
 		final YamlConfiguration cfg = file.load();
 		read(cfg, CHESTS, Kind.CHEST);
 		read(cfg, HIDDEN_NPCS, Kind.HIDDEN_NPC);
+		read(cfg, CARAVANS, Kind.CARAVAN);
 	}
 
 	private void read(final YamlConfiguration cfg, final String path,
@@ -112,6 +114,18 @@ public final class PlacedEntityStore {
 
 	public void recordHiddenNpc(final Location loc, final UUID entityId) {
 		record(Kind.HIDDEN_NPC, loc, null, entityId);
+	}
+
+	/**
+	 * Records a caravan's trader or llama. None of them is saved with its
+	 * chunk, but a crash can leave one in a chunk that stays loaded.
+	 */
+	public void recordCaravan(final Location loc, final UUID entityId) {
+		record(Kind.CARAVAN, loc, null, entityId);
+	}
+
+	public void forgetCaravan(final UUID entityId) {
+		forgetIf(e -> e.kind() == Kind.CARAVAN && entityId.equals(e.entityId()));
 	}
 
 	private void record(final Kind kind, final Location loc,
@@ -224,7 +238,7 @@ public final class PlacedEntityStore {
 	}
 
 	/**
-	 * Removes every persisted chest/hidden NPC from the world. Typically run
+	 * Removes every persisted chest, hidden NPC and caravan from the world. Typically run
 	 * once at onEnable before the player can interact with orphan leftovers.
 	 * Every row goes: a hidden villager whose entities are not loaded is
 	 * tagged with a quest no longer on, and goes by that tag when they load.
@@ -300,6 +314,7 @@ public final class PlacedEntityStore {
 	private void writeTo(final YamlConfiguration cfg) {
 		cfg.set(CHESTS, serialize(Kind.CHEST));
 		cfg.set(HIDDEN_NPCS, serialize(Kind.HIDDEN_NPC));
+		cfg.set(CARAVANS, serialize(Kind.CARAVAN));
 	}
 
 	private List<Map<String, Object>> serialize(final Kind kind) {

@@ -354,4 +354,39 @@ class PlacedEntityStoreTest {
 		verify(hidden).remove();
 		assertTrue(savedHiddenNpcs(store).isEmpty());
 	}
+	@Test
+	void aCaravanLeftByACrashIsSweptAtStartup() throws Exception {
+		final PlacedEntityStore store = new PlacedEntityStore(plugin);
+		final UUID traderId = UUID.randomUUID();
+		final Villager trader = mock(Villager.class);
+		store.recordCaravan(new Location(world, 10.5, 64, 20.5), traderId);
+		store.flush();
+
+		final PlacedEntityStore restarted = new PlacedEntityStore(plugin);
+		try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+			bukkit.when(() -> Bukkit.getWorld(world.getUID())).thenReturn(world);
+			bukkit.when(() -> Bukkit.getEntity(traderId)).thenReturn(trader);
+			assertEquals(1, restarted.sweepOrphans());
+		}
+
+		verify(trader).remove();
+		assertTrue(savedCaravans(restarted).isEmpty());
+	}
+
+	@Test
+	void aCaravanEntityGoneIsForgottenByItsId() {
+		final PlacedEntityStore store = new PlacedEntityStore(plugin);
+		final UUID llamaId = UUID.randomUUID();
+		store.recordCaravan(new Location(world, 10.5, 64, 20.5), llamaId);
+
+		store.forgetCaravan(llamaId);
+
+		assertTrue(savedCaravans(store).isEmpty());
+	}
+
+	private List<?> savedCaravans(final PlacedEntityStore store) {
+		store.flush();
+		return YamlConfiguration.loadConfiguration(
+			new File(dataFolder, "placed-entities.yml")).getList("caravans");
+	}
 }
