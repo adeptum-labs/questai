@@ -49,12 +49,11 @@ import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.MemorySummarizer;
 import com.adeptum.questai.villager.Relationship;
 import com.adeptum.questai.villager.VillagerProfile;
+import com.adeptum.questai.villager.VillagerLifecycle;
 import com.adeptum.questai.villager.VillagerNamer;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
@@ -69,38 +68,28 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
-import org.bukkit.entity.ZombieVillager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
-import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
-import org.bukkit.event.entity.EntityTransformEvent;
-import org.bukkit.event.entity.VillagerCareerChangeEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
-import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
 /**
- * Plugin that creates generated villager quests and conversational dialogue.
+ * Sees the quests villagers hand out through in the world: a click on a
+ * villager opens its dialogue or hands a delivery over, and kills, pickups
+ * and finds count towards the quests they serve.
  */
 public class RandomQuestPlugin implements SubPlugin {
-
-	private static final long GOSSIP_INTERVAL_TICKS = 12_000L;
-	private static final Set<EntityRemoveEvent.Cause> VILLAGER_GONE = EnumSet.of(
-		EntityRemoveEvent.Cause.DEATH, EntityRemoveEvent.Cause.DESPAWN,
-		EntityRemoveEvent.Cause.OUT_OF_WORLD,
-		EntityRemoveEvent.Cause.TRANSFORMATION, EntityRemoveEvent.Cause.PLUGIN,
-		EntityRemoveEvent.Cause.DISCARD);
 
 	private final JavaPlugin plugin;
 	private final ConversationManager conversationManager;
@@ -114,12 +103,12 @@ public class RandomQuestPlugin implements SubPlugin {
 	private final VillagerNamer namer;
 
 	private BukkitTask ambientGreetingTask;
-	private BukkitTask gossipTask;
 
 	public RandomQuestPlugin(final JavaPlugin plugin,
 		final ConversationManager conversationManager,
 		final ChatClient chatClient, final VillagerProfileStore profileStore,
-		final Standings standings, final QuestSystem quests) {
+		final Standings standings, final QuestSystem quests,
+		final VillagerNamer namer) {
 
 		this.plugin = plugin;
 		this.conversationManager = conversationManager;
@@ -131,7 +120,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		this.rewards = quests.rewards();
 		this.fragmentBuyer =
 			new FragmentBuyer(plugin.getLogger(), profileStore, rewards);
-		this.namer = new VillagerNamer(plugin, chatClient, profileStore);
+		this.namer = namer;
 	}
 
 	@Override
@@ -145,35 +134,29 @@ public class RandomQuestPlugin implements SubPlugin {
 				+ " orphaned quest block(s)/entity(ies) from previous session.");
 		}
 
-		assignUniqueNamesToAllVillagers();
+		for (final World world : Bukkit.getWorlds()) {
+			world.getEntitiesByClass(Villager.class)
+				.forEach(this::sendHomeIfSearchEnded);
+		}
 		this.ambientGreetingTask = Bukkit.getScheduler().runTaskTimer(plugin,
 			new AmbientGreetingTask(profileStore, conversationManager,
 				this::holdsParcelFor), 100L, 100L);
-		this.gossipTask = Bukkit.getScheduler().runTaskTimer(plugin,
-			this::gossipRound, GOSSIP_INTERVAL_TICKS, GOSSIP_INTERVAL_TICKS);
 		logger.info("[RandomQuestPlugin] onEnable() end -> plugin fully enabled.");
 	}
 
 	@Override
 	public void onDisable() {
 		try {
-			if (gossipTask != null) {
-				gossipTask.cancel();
-			}
 			if (ambientGreetingTask != null) {
 				ambientGreetingTask.cancel();
 			}
 			questManager.cleanupAllQuests();
 			closeWindows();
 		} finally {
-			try {
-				namer.sightLoaded();
-			} finally {
-				// After the cleanup, which forgets every chest and NPC it
-				// removes, and even when it threw, so what is still placed
-				// is on record
-				placedEntityStore.flush();
-			}
+			// After the cleanup, which forgets every chest and NPC it
+			// removes, and even when it threw, so what is still placed is on
+			// record
+			placedEntityStore.flush();
 		}
 	}
 
@@ -192,26 +175,6 @@ public class RandomQuestPlugin implements SubPlugin {
 				|| QuestLogGui.isQuestLogInventory(player.getOpenInventory())) {
 				player.closeInventory();
 			}
-		}
-	}
-
-	/**
-	 * Sights the loaded villagers as well, so a crash, which runs no stop,
-	 * costs at most one round of sightings.
-	 */
-	private void gossipRound() {
-		namer.sightLoaded();
-		nameLoadedUnnamedVillagers();
-		profileStore.spreadGossip();
-	}
-
-	/** Asks again for a villager the model could not name and still loaded. */
-	private void nameLoadedUnnamedVillagers() {
-		for (World world : Bukkit.getWorlds()) {
-			world.getEntitiesByClass(Villager.class).stream()
-				.filter(villager -> QuestTags.questIdOf(villager) == null
-					&& !profileStore.hasProfile(villager.getUniqueId()))
-				.forEach(namer::request);
 		}
 	}
 
@@ -443,35 +406,12 @@ public class RandomQuestPlugin implements SubPlugin {
 				"§a" + recipientName + "§7: §f" + reaction));
 	}
 
-	private void assignUniqueNamesToAllVillagers() {
-		for (World world : Bukkit.getWorlds()) {
-			world.getEntitiesByClass(Villager.class).forEach(this::admit);
-		}
-	}
-
-	/**
-	 * Names and sights a village's villager. A quest's hidden villager is
-	 * none: it is left nameless, and goes once its quest is over.
-	 */
-	private void admit(final Villager villager) {
+	/** Sends a quest's hidden villager home once its search is over. */
+	private void sendHomeIfSearchEnded(final Villager villager) {
 		final UUID questId = QuestTags.questIdOf(villager);
-		if (questId == null) {
-			namer.applyName(villager);
-		} else if (!questManager.isLive(questId)) {
+		if (questId != null && !questManager.isLive(questId)) {
 			villager.remove();
 			placedEntityStore.forgetHiddenNpc(villager.getUniqueId());
-		}
-	}
-
-	/** Only a spawn that goes through: a cancelled one has none to name. */
-	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-	public void onCreatureSpawn(CreatureSpawnEvent event) {
-		if (!(event.getEntity() instanceof Villager villager)
-			|| QuestTags.questIdOf(villager) != null) {
-			return;
-		}
-		if (!profileStore.hasProfile(villager.getUniqueId())) {
-			namer.request(villager);
 		}
 	}
 
@@ -486,63 +426,22 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
-	 * Forgets a villager that is gone for good: dead, struck into a witch,
-	 * or removed by a plugin, but not one whose chunk unloaded. A dying
-	 * villager is removed only once its death has played out, after every
-	 * death handler, such as a raid counting its losses, has looked its
-	 * profile up. A zombie villager holding a profile is forgotten alike,
-	 * and a quest's hidden villager is no longer on record.
+	 * Ends the quests a villager gone for good leaves undoable: the search
+	 * for a hidden villager, which is no longer on record either, and the
+	 * deliveries to a village one.
 	 */
 	@EventHandler(priority = EventPriority.MONITOR)
 	public void onEntityRemove(EntityRemoveEvent event) {
-		final Entity entity = event.getEntity();
-		if (!(entity instanceof Villager || entity instanceof ZombieVillager)
-			|| !VILLAGER_GONE.contains(event.getCause())
-			|| isCopyOfAnother(entity)) {
+		if (!VillagerLifecycle.isGoneForGood(event)) {
 			return;
 		}
+		final Entity entity = event.getEntity();
 		final UUID questId = QuestTags.questIdOf(entity);
 		if (questId != null) {
 			placedEntityStore.forgetHiddenNpc(entity.getUniqueId());
 			callOffSearchFor(questId);
-			return;
-		}
-		cancelDeliveriesTo(entity.getUniqueId());
-		// Even without a profile read: one kept unreadable is forgotten too
-		profileStore.remove(entity.getUniqueId());
-	}
-
-	/**
-	 * True for a copy loaded under the id of an entity still in the world,
-	 * which the server discards when it finds the two.
-	 */
-	private static boolean isCopyOfAnother(final Entity entity) {
-		final Entity holder = Bukkit.getEntity(entity.getUniqueId());
-		return holder != null && holder != entity;
-	}
-
-	/**
-	 * Carries a villager's profile over to the zombie villager it turns
-	 * into, and back to the villager it is cured into: each takes a new id.
-	 * A zombie stands nowhere a villager is looked for, and the cured one is
-	 * sighted again. Runs before the old entity is removed and the new one
-	 * spawns.
-	 */
-	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-	public void onEntityTransform(EntityTransformEvent event) {
-		final EntityTransformEvent.TransformReason reason =
-			event.getTransformReason();
-		if (reason != EntityTransformEvent.TransformReason.INFECTION
-			&& reason != EntityTransformEvent.TransformReason.CURED) {
-			return;
-		}
-		final Entity transformed = event.getTransformedEntity();
-		profileStore.move(event.getEntity().getUniqueId(),
-			transformed.getUniqueId());
-		if (transformed instanceof Villager cured) {
-			namer.sight(cured);
 		} else {
-			profileStore.unlocate(transformed.getUniqueId());
+			cancelDeliveriesTo(entity.getUniqueId());
 		}
 	}
 
@@ -683,12 +582,6 @@ public class RandomQuestPlugin implements SubPlugin {
 				+ verb + ".");
 		}
 	}
-	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-	public void onVillagerCareerChange(VillagerCareerChangeEvent event) {
-		profileStore.updateProfession(event.getEntity().getUniqueId(),
-			event.getProfession().name());
-	}
-
 	/**
 	 * Takes away a treasure chest whose hunt ended while its chunk, as far
 	 * off as hunts are sent, was not loaded.
@@ -699,27 +592,15 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
-	 * Admits the villagers of a chunk as its entities load: this is the
-	 * event that carries them.
+	 * Sends home the hidden villagers of searches no longer on as their
+	 * entities load: left behind where they were not loaded when the
+	 * search ended.
 	 */
 	@EventHandler(priority = EventPriority.MONITOR)
 	public void onEntitiesLoad(EntitiesLoadEvent event) {
 		for (final Entity entity : event.getEntities()) {
 			if (entity instanceof Villager villager) {
-				admit(villager);
-			}
-		}
-	}
-
-	/**
-	 * Sights the villagers of a chunk as it unloads, so one that stood in a
-	 * loaded chunk all along is not taken for vanished.
-	 */
-	@EventHandler(priority = EventPriority.MONITOR)
-	public void onEntitiesUnload(EntitiesUnloadEvent event) {
-		for (final Entity entity : event.getEntities()) {
-			if (entity instanceof Villager villager) {
-				namer.sight(villager);
+				sendHomeIfSearchEnded(villager);
 			}
 		}
 	}

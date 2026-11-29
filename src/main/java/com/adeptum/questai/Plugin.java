@@ -35,6 +35,7 @@ import com.adeptum.questai.mob.RatCooking;
 import com.adeptum.questai.mob.RatSpawner;
 import com.adeptum.questai.quest.QuestLogListener;
 import com.adeptum.questai.quest.QuestSystem;
+import com.adeptum.questai.quest.QuestTags;
 import com.adeptum.questai.relic.RelicListener;
 import com.adeptum.questai.reputation.DemolitionWatch;
 import com.adeptum.questai.reputation.Standings;
@@ -50,6 +51,8 @@ import com.adeptum.questai.star.StarfallManager;
 import com.adeptum.questai.service.QuestGenerationService;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.OpenAiChatClient;
+import com.adeptum.questai.villager.VillagerLifecycle;
+import com.adeptum.questai.villager.VillagerNamer;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import java.io.File;
 import java.time.Duration;
@@ -141,8 +144,13 @@ public class Plugin extends JavaPlugin {
 				new QuestGenerationService(this, chatClient, profileStore),
 				quests.staging()::accept),
 			standings, features);
+		final VillagerNamer namer =
+			new VillagerNamer(this, chatClient, profileStore);
+		final VillagerLifecycle villagers = new VillagerLifecycle(this,
+			profileStore, namer, entity -> QuestTags.questIdOf(entity) != null);
 		final RandomQuestPlugin randomQuestPlugin = new RandomQuestPlugin(this,
-			conversationManager, chatClient, profileStore, standings, quests);
+			conversationManager, chatClient, profileStore, standings, quests,
+			namer);
 		final WanderingPeasantPlugin peasantPlugin = new WanderingPeasantPlugin(
 			this, conversationManager, chatClient);
 		final VillageMerger merger = new VillageMerger(registry, reputationStore,
@@ -164,7 +172,7 @@ public class Plugin extends JavaPlugin {
 		nameplate.setScanner(autoVillager);
 
 		final List<SubPlugin> plugins = List.of(autoVillager, nameplate,
-			randomQuestPlugin, peasantPlugin, new FlyingPigPlugin(this),
+			villagers, randomQuestPlugin, peasantPlugin, new FlyingPigPlugin(this),
 			new RelicListener(profileStore, peasantPlugin), mobForge,
 			new RatSpawner(this, mobForge, autoVillager), new RatCooking(),
 			new StarfallManager(this, mobForge), eventManager, fortification,

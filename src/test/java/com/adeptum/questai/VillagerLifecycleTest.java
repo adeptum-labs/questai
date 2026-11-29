@@ -26,11 +26,13 @@ import com.adeptum.questai.fortify.VillageFortification;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.quest.QuestSystem;
+import com.adeptum.questai.quest.QuestTags;
 import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.service.DeliveryRecipientPicker;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.TickedServerMock;
 import com.adeptum.questai.villager.StoredLocation;
+import com.adeptum.questai.villager.VillagerLifecycle;
 import com.adeptum.questai.villager.VillagerNamer;
 import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
@@ -43,6 +45,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
+import java.util.logging.Logger;
 import org.bukkit.Location;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
@@ -87,6 +90,7 @@ class VillagerLifecycleTest {
 	private PluginMock plugin;
 	private WorldMock world;
 	private VillagerProfileStore profiles;
+	private VillagerLifecycle villagers;
 	private RandomQuestPlugin quests;
 	private ConversationManager conversations;
 	private QuestSystem questSystem;
@@ -109,12 +113,28 @@ class VillagerLifecycleTest {
 		final Standings standings = mock(Standings.class);
 		questSystem = QuestSystem.create(plugin, profiles, standings,
 			mock(VillageEventManager.class), mock(VillageFortification.class));
-		quests = new RandomQuestPlugin(plugin, conversations,
-			prompt -> {
-				asked.incrementAndGet();
-				return model.ask(prompt);
-			}, profiles, standings, questSystem);
+		final ChatClient counted = prompt -> {
+			asked.incrementAndGet();
+			return model.ask(prompt);
+		};
+		final VillagerNamer namer = new VillagerNamer(plugin, counted, profiles);
+		villagers = new VillagerLifecycle(plugin, profiles, namer,
+			entity -> QuestTags.questIdOf(entity) != null);
+		quests = new RandomQuestPlugin(plugin, conversations, counted, profiles,
+			standings, questSystem, namer);
+		server.getPluginManager().registerEvents(villagers, plugin);
 		server.getPluginManager().registerEvents(quests, plugin);
+	}
+
+	/** Starts both halves, as the plugin does. */
+	private void enable() {
+		villagers.onEnable();
+		quests.onEnable();
+	}
+
+	private void disable() {
+		villagers.onDisable();
+		quests.onDisable();
 	}
 
 	private void restart() {
@@ -238,20 +258,20 @@ class VillagerLifecycleTest {
 	@Test
 	void aVillagerThatStaysLoadedUnnamedIsAskedAgainOnTheGossipRound() {
 		final Villager villager = unnamedVillager();
-		quests.onEnable();
+		enable();
 
 		server.getScheduler().performTicks(12_000L);
 		tickUntil(() -> profiles.hasProfile(villager.getUniqueId()));
 
 		assertEquals(2, asked.get());
 		assertEquals("§aEdric Stone", villager.getCustomName());
-		quests.onDisable();
+		disable();
 	}
 
 	/** Else the click would trade past the dialogue and its standing. */
 	@Test
 	void aClickOnAnUnnamedVillagerOpensTheDialogueAndAsksItsNameAgain() {
-		quests.onEnable();
+		enable();
 		final Villager villager = unnamedVillager();
 		server.getScheduler().performTicks(VillagerNamer.RETRY_TICKS);
 		assertEquals(1, asked.get(), "the gossip round came too early to ask");
@@ -269,7 +289,7 @@ class VillagerLifecycleTest {
 			eq(villager.getUniqueId()), eq("Villager"), anyString(),
 			anyBoolean(), anyBoolean(), any());
 		assertEquals(2, asked.get());
-		quests.onDisable();
+		disable();
 	}
 
 	@Test
@@ -409,10 +429,10 @@ class VillagerLifecycleTest {
 	@Test
 	void everyLoadedVillagerIsSeenAtStop() {
 		final Villager villager = namedVillager(at(0, 0));
-		quests.onEnable();
+		enable();
 		lastSeenLongAgo(villager);
 
-		quests.onDisable();
+		disable();
 
 		assertJustSeen(villager);
 	}
@@ -420,7 +440,7 @@ class VillagerLifecycleTest {
 	@Test
 	void everyLoadedVillagerIsSeenAtStopThoughTheQuestCleanupThrows() {
 		final Villager villager = namedVillager(at(0, 0));
-		quests.onEnable();
+		enable();
 		final QuestObjective objective = new QuestObjective();
 		objective.setType(QuestObjective.Type.KILL);
 		objective.setTarget("ZOMBIE");
@@ -431,7 +451,10 @@ class VillagerLifecycleTest {
 		broken.setObjective(null);
 		lastSeenLongAgo(villager);
 
-		assertThrows(NullPointerException.class, quests::onDisable);
+		final Logger quiet = Logger.getAnonymousLogger();
+		quiet.setUseParentHandlers(false);
+
+		Plugin.shutDown(List.of(villagers, quests), List.of(), quiet);
 
 		assertJustSeen(villager);
 	}
@@ -440,13 +463,13 @@ class VillagerLifecycleTest {
 	@Test
 	void everyLoadedVillagerIsSeenOnTheGossipRound() {
 		final Villager villager = namedVillager(at(0, 0));
-		quests.onEnable();
+		enable();
 		lastSeenLongAgo(villager);
 
 		server.getScheduler().performTicks(12_000L);
 
 		assertJustSeen(villager);
-		quests.onDisable();
+		disable();
 	}
 
 	/**

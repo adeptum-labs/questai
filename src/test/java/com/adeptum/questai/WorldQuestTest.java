@@ -36,6 +36,8 @@ import com.adeptum.questai.utility.AsyncChunkWorldMock;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.GuiItems;
 import com.adeptum.questai.utility.TickedServerMock;
+import com.adeptum.questai.villager.VillagerLifecycle;
+import com.adeptum.questai.villager.VillagerNamer;
 import com.adeptum.questai.villager.VillagerPersona;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import com.gmail.nossr50.api.ExperienceAPI;
@@ -109,11 +111,17 @@ class WorldQuestTest {
 		conversations = mock(ConversationManager.class);
 		profiles = new VillagerProfileStore(plugin);
 		questSystem = questSystem();
-		quests = questsOn(questSystem, prompt -> {
+		final ChatClient model = prompt -> {
 			asked.incrementAndGet();
 			return "Edric Stone";
-		});
+		};
+		final VillagerNamer namer = new VillagerNamer(plugin, model, profiles);
+		quests = questsOn(questSystem, model, namer);
+		final VillagerLifecycle villagers = new VillagerLifecycle(plugin, profiles,
+			namer, entity -> QuestTags.questIdOf(entity) != null);
+		server.getPluginManager().registerEvents(villagers, plugin);
 		server.getPluginManager().registerEvents(quests, plugin);
+		villagers.onEnable();
 		quests.onEnable();
 		accepted = questSystem.staging()::accept;
 	}
@@ -126,8 +134,14 @@ class WorldQuestTest {
 	private RandomQuestPlugin questsOn(final QuestSystem system,
 		final ChatClient model) {
 
+		return questsOn(system, model, new VillagerNamer(plugin, model, profiles));
+	}
+
+	private RandomQuestPlugin questsOn(final QuestSystem system,
+		final ChatClient model, final VillagerNamer namer) {
+
 		return new RandomQuestPlugin(plugin, conversations, model, profiles,
-			mock(Standings.class), system);
+			mock(Standings.class), system, namer);
 	}
 
 	/** The mock server cannot centre a map or have it track a position. */
