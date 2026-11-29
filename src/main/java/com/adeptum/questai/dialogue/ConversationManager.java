@@ -459,7 +459,7 @@ public class ConversationManager {
 		return commissions != null
 			&& commissions.desk().collectable(state.getNpcProfession(),
 				state.getVillageRowId(), player.getUniqueId(),
-				System.currentTimeMillis());
+				clock.getAsLong());
 	}
 
 	private void startCommissionOffer(final Player player,
@@ -503,7 +503,7 @@ public class ConversationManager {
 		state.setPhase(ConversationPhase.COMMISSION_WAIT);
 		player.openInventory(DialogueGui.createCommissionWait(npcName,
 			commission, CommissionGate.remainingMinutes(order.readyAt(),
-				System.currentTimeMillis())));
+				clock.getAsLong())));
 	}
 
 	private void startCommissionCollect(final Player player,
