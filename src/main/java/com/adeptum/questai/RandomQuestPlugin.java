@@ -600,7 +600,7 @@ public class RandomQuestPlugin implements SubPlugin {
 	public void onItemPickup(EntityPickupItemEvent event) {
 		final Material material = event.getItem().getItemStack().getType();
 		if (event.getEntity() instanceof Player player
-			&& questManager.findQuest(player, COLLECT, material.name()) != null) {
+			&& !collecting(player, material).isEmpty()) {
 			Bukkit.getScheduler().runTask(plugin,
 				() -> countCollected(player, material));
 		}
@@ -611,16 +611,48 @@ public class RandomQuestPlugin implements SubPlugin {
 	 * taking it on: an item dropped and picked up again counts once, and
 	 * only what fit is counted. The count is of possession, not of where an
 	 * item came from: the baseline never drops, so items set down in a chest
-	 * before taking the quest on count once fetched back.
+	 * before taking the quest on count once fetched back. A quest done
+	 * takes its items, so two quests for one item each want their own.
 	 */
 	private void countCollected(final Player player, final Material material) {
-		final QuestProgress progress =
-			questManager.findQuest(player, COLLECT, material.name());
-		final int count = progress == null ? 0
-			: Math.max(0, Inventories.count(player, material) - progress.getHeldOnAccept());
-		if (progress != null && count != progress.getCurrent()) {
-			progress.setCurrent(count);
-			reportProgress(player, progress, "collected");
+		for (final QuestProgress progress : collecting(player, material)) {
+			final int count = Math.max(0, Inventories.count(player, material)
+				- progress.getHeldOnAccept());
+			if (count >= progress.getQuest().getObjective().getAmount()) {
+				handIn(player, progress, material);
+			} else if (count != progress.getCurrent()) {
+				progress.setCurrent(count);
+				reportProgress(player, progress, "collected");
+			}
+		}
+	}
+
+	private List<QuestProgress> collecting(final Player player,
+		final Material material) {
+
+		return questManager.getActiveQuests(player).stream()
+			.filter(progress -> progress.getQuest().getObjective().getType() == COLLECT
+				&& material == Material.matchMaterial(
+					progress.getQuest().getObjective().getTarget()))
+			.toList();
+	}
+
+	/**
+	 * Completes a collect quest and takes its items. What another quest for
+	 * the item held on taking it on, and goes in with these, leaves that
+	 * quest's baseline: it was handed in, not set down.
+	 */
+	private void handIn(final Player player, final QuestProgress progress,
+		final Material material) {
+
+		final QuestObjective objective = progress.getQuest().getObjective();
+		if (!rewards.complete(player, progress, "§6Quest Update: You hand over "
+			+ objective.getAmount() + " " + objective.getTarget() + "(s).")) {
+			return;
+		}
+		final int taken = Inventories.take(player, material, objective.getAmount());
+		for (final QuestProgress other : collecting(player, material)) {
+			other.setHeldOnAccept(Math.max(0, other.getHeldOnAccept() - taken));
 		}
 	}
 

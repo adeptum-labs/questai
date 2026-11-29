@@ -24,6 +24,7 @@ import java.util.Arrays;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 
 /** Handing items to players and counting what they carry. */
 public final class Inventories {
@@ -49,5 +50,28 @@ public final class Inventories {
 		return Arrays.stream(player.getInventory().getContents())
 			.filter(item -> item != null && item.getType() == material)
 			.mapToInt(ItemStack::getAmount).sum();
+	}
+
+	/**
+	 * Takes up to that many of the material from where {@link #count}
+	 * counts it, off hand and armour slots too.
+	 *
+	 * @return how many were taken
+	 */
+	public static int take(final Player player, final Material material,
+		final int amount) {
+
+		final PlayerInventory inventory = player.getInventory();
+		int left = amount;
+		for (int slot = 0; slot < inventory.getSize() && left > 0; slot++) {
+			final ItemStack item = inventory.getItem(slot);
+			if (item != null && item.getType() == material) {
+				final int taken = Math.min(left, item.getAmount());
+				item.setAmount(item.getAmount() - taken);
+				inventory.setItem(slot, item.getAmount() == 0 ? null : item);
+				left -= taken;
+			}
+		}
+		return amount - left;
 	}
 }

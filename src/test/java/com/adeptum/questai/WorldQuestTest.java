@@ -324,6 +324,75 @@ class WorldQuestTest {
 		assertFalse(isActive(player, quest));
 	}
 
+	private static int held(final Player player, final Material material) {
+		return Arrays.stream(player.getInventory().getContents())
+			.filter(item -> item != null && item.getType() == material)
+			.mapToInt(ItemStack::getAmount).sum();
+	}
+
+	@Test
+	void aCollectQuestDoneTakesExactlyWhatItAskedFor() {
+		final Player player = server.addPlayer();
+		collecting(player, Material.OAK_LOG, 5);
+
+		pickUp(player, Material.OAK_LOG, 7, 7);
+
+		assertEquals(2, held(player, Material.OAK_LOG));
+	}
+
+	@Test
+	void whatWasHeldOnAcceptingIsKeptOnHandingIn() {
+		final Player player = server.addPlayer();
+		player.getInventory().addItem(new ItemStack(Material.OAK_LOG, 4));
+		final Quest quest = collecting(player, Material.OAK_LOG, 5);
+
+		pickUp(player, Material.OAK_LOG, 5, 5);
+
+		assertFalse(isActive(player, quest));
+		assertEquals(4, held(player, Material.OAK_LOG));
+	}
+
+	@Test
+	void anItemInTheOffHandIsHandedInToo() {
+		final Player player = server.addPlayer();
+		collecting(player, Material.OAK_LOG, 5);
+		player.getInventory().setItemInOffHand(new ItemStack(Material.OAK_LOG, 2));
+
+		pickUp(player, Material.OAK_LOG, 3, 3);
+
+		assertEquals(0, held(player, Material.OAK_LOG));
+	}
+
+	@Test
+	void twoQuestsForOneItemArePaidFromTwoStocks() {
+		final Player player = server.addPlayer();
+		final Quest first = collecting(player, Material.OAK_LOG, 5);
+		final Quest second = collecting(player, Material.OAK_LOG, 5);
+
+		pickUp(player, Material.OAK_LOG, 5, 5);
+		assertFalse(isActive(player, first));
+		assertEquals(0, collected(player, second));
+		pickUp(player, Material.OAK_LOG, 5, 5);
+
+		assertFalse(isActive(player, second));
+		assertEquals(0, held(player, Material.OAK_LOG));
+	}
+
+	/** What the second quest held on accepting went to the first. */
+	@Test
+	void aQuestTakenOnMidwayCountsWhatComesAfterTheFirstIsHandedIn() {
+		final Player player = server.addPlayer();
+		final Quest first = collecting(player, Material.OAK_LOG, 5);
+		pickUp(player, Material.OAK_LOG, 3, 3);
+		final Quest second = collecting(player, Material.OAK_LOG, 5);
+
+		pickUp(player, Material.OAK_LOG, 2, 2);
+		assertFalse(isActive(player, first));
+		pickUp(player, Material.OAK_LOG, 5, 5);
+
+		assertFalse(isActive(player, second));
+	}
+
 	@Test
 	void anItemDroppedAndPickedUpAgainCountsOnce() {
 		final Player player = server.addPlayer();

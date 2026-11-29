@@ -72,4 +72,24 @@ class InventoriesTest {
 		assertEquals(1, dropped.size());
 		assertEquals(3, dropped.iterator().next().getItemStack().getAmount());
 	}
+
+	@Test
+	void takeTakesAcrossStacksAndTheOffHand() {
+		player.getInventory().addItem(new ItemStack(Material.WHEAT, 64),
+			new ItemStack(Material.WHEAT, 3));
+		player.getInventory().setItemInOffHand(new ItemStack(Material.WHEAT, 5));
+
+		assertEquals(70, Inventories.take(player, Material.WHEAT, 70));
+
+		assertEquals(2, Inventories.count(player, Material.WHEAT));
+	}
+
+	@Test
+	void takeTakesNoMoreThanIsThere() {
+		player.getInventory().addItem(new ItemStack(Material.WHEAT, 3));
+
+		assertEquals(3, Inventories.take(player, Material.WHEAT, 5));
+
+		assertEquals(0, Inventories.count(player, Material.WHEAT));
+	}
 }
