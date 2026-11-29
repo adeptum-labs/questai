@@ -28,8 +28,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -50,9 +48,9 @@ public class QuestManager {
 	public static final int MAX_ACTIVE_QUESTS = 3;
 	private static final long QUEST_GIVEN_MILLIS = 2L * 60 * 60 * 1000;
 
-	private final Map<UUID, List<QuestProgress>> playerQuests = new ConcurrentHashMap<>();
-	private final Map<UUID, Long> questsGivenAt = new ConcurrentHashMap<>();
-	private final Map<UUID, BukkitTask> questTasks = new ConcurrentHashMap<>();
+	private final Map<UUID, List<QuestProgress>> playerQuests = new HashMap<>();
+	private final Map<UUID, Long> questsGivenAt = new HashMap<>();
+	private final Map<UUID, BukkitTask> questTasks = new HashMap<>();
 
 	private final JavaPlugin plugin;
 	private final Logger logger;
@@ -104,7 +102,7 @@ public class QuestManager {
 		timerBar.addPlayer(player);
 
 		playerQuests.computeIfAbsent(player.getUniqueId(),
-			k -> new CopyOnWriteArrayList<>()).add(progress);
+			k -> new ArrayList<>()).add(progress);
 
 		questLogBook.ensure(player);
 		startTaskIfNeeded(player);

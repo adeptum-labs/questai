@@ -40,7 +40,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -102,8 +101,7 @@ public class ResourcePackManager implements SubPlugin {
 	private HttpServer server;
 	private int port;
 	private String configuredHostname;
-	private final Set<UUID> loggedRecipients =
-		Collections.synchronizedSet(new HashSet<>());
+	private final Set<UUID> loggedRecipients = new HashSet<>();
 
 	public ResourcePackManager(final JavaPlugin plugin) {
 		this.plugin = plugin;

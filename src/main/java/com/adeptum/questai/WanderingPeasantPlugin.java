@@ -23,10 +23,11 @@ package com.adeptum.questai;
 import com.adeptum.questai.dialogue.ConversationManager;
 import com.adeptum.questai.utility.AiChat;
 import com.adeptum.questai.utility.ChatClient;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -60,8 +61,8 @@ public class WanderingPeasantPlugin implements SubPlugin {
 	private final ConversationManager conversationManager;
 	private final ChatClient chatClient;
 
-	private final Set<UUID> peasantIds = ConcurrentHashMap.newKeySet();
-	private final Map<UUID, String> peasantNames = new ConcurrentHashMap<>();
+	private final Set<UUID> peasantIds = new HashSet<>();
+	private final Map<UUID, String> peasantNames = new HashMap<>();
 
 	public WanderingPeasantPlugin(JavaPlugin plugin,
 		ConversationManager conversationManager, ChatClient chatClient) {

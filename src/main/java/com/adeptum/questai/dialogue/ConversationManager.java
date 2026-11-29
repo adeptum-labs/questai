@@ -43,10 +43,10 @@ import com.adeptum.questai.villager.Relationship;
 import com.adeptum.questai.villager.MemorySummarizer;
 import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerProfileStore;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
@@ -85,7 +85,7 @@ public class ConversationManager {
 	private final ChatClient chatClient;
 	private final VillagerProfileStore profileStore;
 	private final LongSupplier clock;
-	private final Map<UUID, ConversationState> conversations = new ConcurrentHashMap<>();
+	private final Map<UUID, ConversationState> conversations = new HashMap<>();
 	/** When each player may next be answered by the model. Server thread. */
 	private final Cooldowns<UUID> quiet = new Cooldowns<>();
 
