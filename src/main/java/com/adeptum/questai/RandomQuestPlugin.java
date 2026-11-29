@@ -581,9 +581,9 @@ public class RandomQuestPlugin implements SubPlugin {
 
 	/**
 	 * Completes a collect quest and takes its items. Another quest for the
-	 * item keeps its baseline only as far as the player still holds it:
-	 * what went in with these was handed in, not set down, and what is left
-	 * of a stock held before both quests still pays neither.
+	 * item loses from its baseline only what the hand-in could not take from
+	 * beyond it: that much was handed in, not set down, and what is left of
+	 * a stock held before both quests still pays neither.
 	 */
 	private void handIn(final Player player, final QuestProgress progress,
 		final Material material) {
@@ -593,10 +593,12 @@ public class RandomQuestPlugin implements SubPlugin {
 			+ objective.getAmount() + " " + objective.getTarget() + "(s).")) {
 			return;
 		}
-		Inventories.take(player, material, objective.getAmount());
 		final int held = Inventories.count(player, material);
+		final int taken = Inventories.take(player, material, objective.getAmount());
 		for (final QuestProgress other : collecting(player, material)) {
-			other.setHeldOnAccept(Math.min(other.getHeldOnAccept(), held));
+			final int baseline = other.getHeldOnAccept();
+			final int beyond = Math.max(0, held - baseline);
+			other.setHeldOnAccept(Math.max(0, baseline - Math.max(0, taken - beyond)));
 		}
 	}
 
