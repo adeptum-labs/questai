@@ -181,7 +181,8 @@ public final class QuestStaging implements QuestCleanup {
 		mapView.setCenterZ(dest.getBlockZ());
 
 		meta.setMapView(mapView);
-		meta.displayName(Component.text("§6Quest Map: " + title));
+		meta.displayName(
+			Component.text("Quest Map: " + title, NamedTextColor.GOLD));
 		mapItem.setItemMeta(meta);
 		QuestTags.tag(mapItem, quest);
 		return mapItem;

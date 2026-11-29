@@ -25,6 +25,7 @@ import com.adeptum.questai.utility.Cooldowns;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -102,8 +103,8 @@ public final class AmbientGreetingTask implements Runnable {
 
 		if (holdsParcelFor.test(player, villager.getUniqueId())) {
 			if (shouldHint(key, now)) {
-				player.sendActionBar(Component.text("§6" + profile.getName()
-					+ " is expecting a parcel."));
+				player.sendActionBar(Component.text(profile.getName()
+					+ " is expecting a parcel.", NamedTextColor.GOLD));
 				return true;
 			}
 			return false;
@@ -120,14 +121,15 @@ public final class AmbientGreetingTask implements Runnable {
 
 		if (hearsayOnly(profile.getPlayers().get(player.getUniqueId()))
 			&& shouldRecognize(key, now)) {
-			player.sendActionBar(Component.text("§7" + profile.getName()
-				+ " eyes you curiously."));
+			player.sendActionBar(Component.text(profile.getName()
+				+ " eyes you curiously.", NamedTextColor.GRAY));
 			return true;
 		}
 
 		if (profile.getGreeting() != null && shouldGreet(key, now)) {
-			player.sendActionBar(Component.text("§a" + profile.getName()
-				+ "§7: §f" + profile.getGreeting()));
+			player.sendActionBar(Component.text(profile.getName(), NamedTextColor.GREEN)
+				.append(Component.text(": ", NamedTextColor.GRAY))
+				.append(Component.text(profile.getGreeting(), NamedTextColor.WHITE)));
 			return true;
 		}
 		return false;

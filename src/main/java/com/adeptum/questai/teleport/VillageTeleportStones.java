@@ -34,6 +34,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
@@ -231,9 +232,12 @@ public class VillageTeleportStones implements SubPlugin {
 		if (left > 0) {
 			// Rounded up, so the last fraction of a second never reads as
 			// nought left on a stone that is still refusing
-			player.sendActionBar(Component.text("\u00a78The stone is still cold \u2014 \u00a77"
-				+ VillageTeleportStone.duration((left + 999) / 1000)
-				+ "\u00a78 to go."));
+			player.sendActionBar(Component.text("The stone is still cold \u2014 ",
+				NamedTextColor.DARK_GRAY)
+				.append(Component.text(
+					VillageTeleportStone.duration((left + 999) / 1000),
+					NamedTextColor.GRAY))
+				.append(Component.text(" to go.", NamedTextColor.DARK_GRAY)));
 			return;
 		}
 
@@ -241,7 +245,8 @@ public class VillageTeleportStones implements SubPlugin {
 		final Location centre = village == null ? null
 			: village.centre().toLocation();
 		if (centre == null) {
-			player.sendActionBar(Component.text("\u00a77The bond has faded."));
+			player.sendActionBar(
+				Component.text("The bond has faded.", NamedTextColor.GRAY));
 			return;
 		}
 		// The village may lie far from anyone: its ground is loaded off the
@@ -305,8 +310,12 @@ public class VillageTeleportStones implements SubPlugin {
 		arriveAt(target);
 		// Said on arrival as well as on the lore: this is the moment the
 		// player wants to know when they can come back
-		player.sendActionBar(Component.text("§8The stone cools — ready again in §7"
-			+ VillageTeleportStone.duration(cooldownMillis / 1000) + "§8."));
+		player.sendActionBar(Component.text("The stone cools \u2014 ready again in ",
+			NamedTextColor.DARK_GRAY)
+			.append(Component.text(
+				VillageTeleportStone.duration(cooldownMillis / 1000),
+				NamedTextColor.GRAY))
+			.append(Component.text(".", NamedTextColor.DARK_GRAY)));
 	}
 
 	/** Leaving: motes flung outward in a puff of smoke, a low pull of sound. */

@@ -27,6 +27,7 @@ import com.adeptum.questai.utility.ItemUse;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -77,7 +78,8 @@ public class RelicListener implements SubPlugin {
 		final long now = System.currentTimeMillis();
 		if (!cooldowns.tryAcquire(new Use(player.getUniqueId(),
 			QuestRelic.WAYFARERS_COMPASS), now, COMPASS_COOLDOWN_MILLIS)) {
-			player.sendActionBar(Component.text("\u00a78The relic is still dormant."));
+			player.sendActionBar(Component.text("The relic is still dormant.",
+				NamedTextColor.DARK_GRAY));
 			return;
 		}
 
@@ -86,10 +88,10 @@ public class RelicListener implements SubPlugin {
 			player.getLocation().getX(), player.getLocation().getZ());
 		if (line == null) {
 			player.sendActionBar(
-				Component.text("\u00a77The needle drifts aimlessly."));
+				Component.text("The needle drifts aimlessly.", NamedTextColor.GRAY));
 			return;
 		}
-		player.sendActionBar(Component.text("\u00a7b" + line));
+		player.sendActionBar(Component.text(line, NamedTextColor.AQUA));
 		player.playSound(player.getLocation(),
 			Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.0f);
 	}
@@ -98,13 +100,15 @@ public class RelicListener implements SubPlugin {
 		final long now = System.currentTimeMillis();
 		final Use use = new Use(player.getUniqueId(), QuestRelic.PEDDLERS_BELL);
 		if (!cooldowns.isReady(use, now)) {
-			player.sendActionBar(Component.text("\u00a78The relic is still dormant."));
+			player.sendActionBar(Component.text("The relic is still dormant.",
+				NamedTextColor.DARK_GRAY));
 			return;
 		}
 
 		// The cooldown is only consumed when the summon succeeds
 		if (!peasants.summonPeasant(player)) {
-			player.sendActionBar(Component.text("\u00a77The bell rings hollow here."));
+			player.sendActionBar(Component.text("The bell rings hollow here.",
+				NamedTextColor.GRAY));
 			return;
 		}
 		cooldowns.start(use, now, BELL_COOLDOWN_MILLIS);
