@@ -259,6 +259,23 @@ class MemorySummarizerTest {
 	}
 
 	@Test
+	void aCaravanEscortIsRememberedAndGossiped() {
+		final VillagerProfile profile =
+			VillagerProfile.builder().name("Edric Stone").build();
+		final PlayerMemory memory = new PlayerMemory();
+		memory.getEvents().add(new MemoryEvent(
+			MemoryEvent.Type.CARAVAN_ESCORTED, "Mira Bloom", 1));
+		memory.getHearsay().add(new HearsayEvent(
+			MemoryEvent.Type.CARAVAN_ESCORTED, "Mira Bloom", "Tilda Reed", 2));
+		profile.getPlayers().put(PLAYER, memory);
+
+		final String context = MemorySummarizer.context(profile, PLAYER);
+		assertTrue(context.contains(
+			"They escorted our caravan safely to its destination."));
+		assertTrue(context.contains("escorted a caravan safely through."));
+	}
+
+	@Test
 	void pendingChainMentionsUnfinishedBusiness() {
 		final VillagerProfile profile =
 			VillagerProfile.builder().name("Edric Stone").build();

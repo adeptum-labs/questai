@@ -148,6 +148,7 @@ public final class QuestLogGui {
 			case TREASURE -> Material.FILLED_MAP;
 			case FIND_NPC -> Material.COMPASS;
 			case DELIVERY -> Material.BUNDLE;
+			case ESCORT -> Material.LEAD;
 		};
 	}
 

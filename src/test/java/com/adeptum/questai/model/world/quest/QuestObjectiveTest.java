@@ -41,12 +41,13 @@ class QuestObjectiveTest {
 	@Test
 	void typeAllEnumValuesExist() {
 		final QuestObjective.Type[] values = QuestObjective.Type.values();
-		assertEquals(5, values.length);
+		assertEquals(6, values.length);
 		assertNotNull(QuestObjective.Type.valueOf("TREASURE"));
 		assertNotNull(QuestObjective.Type.valueOf("FIND_NPC"));
 		assertNotNull(QuestObjective.Type.valueOf("KILL"));
 		assertNotNull(QuestObjective.Type.valueOf("COLLECT"));
 		assertNotNull(QuestObjective.Type.valueOf("DELIVERY"));
+		assertNotNull(QuestObjective.Type.valueOf("ESCORT"));
 	}
 
 	@Test
@@ -54,6 +55,7 @@ class QuestObjectiveTest {
 		assertTrue(QuestObjective.Type.TREASURE.needsDestination());
 		assertTrue(QuestObjective.Type.FIND_NPC.needsDestination());
 		assertTrue(QuestObjective.Type.DELIVERY.needsDestination());
+		assertTrue(QuestObjective.Type.ESCORT.needsDestination());
 		assertFalse(QuestObjective.Type.KILL.needsDestination());
 		assertFalse(QuestObjective.Type.COLLECT.needsDestination());
 	}
@@ -65,6 +67,7 @@ class QuestObjectiveTest {
 		assertFalse(QuestObjective.Type.TREASURE.isCountable());
 		assertFalse(QuestObjective.Type.FIND_NPC.isCountable());
 		assertFalse(QuestObjective.Type.DELIVERY.isCountable());
+		assertFalse(QuestObjective.Type.ESCORT.isCountable());
 	}
 
 	@Test
@@ -74,6 +77,16 @@ class QuestObjectiveTest {
 		objective.setTarget("Mira Bloom");
 		objective.setAmount(1);
 		assertEquals("Deliver a sealed package to Mira Bloom",
+			objective.describe());
+	}
+
+	@Test
+	void describeNamesTheEscortDestination() {
+		final QuestObjective objective = new QuestObjective();
+		objective.setType(QuestObjective.Type.ESCORT);
+		objective.setTarget("Mira Hollow");
+		objective.setAmount(1);
+		assertEquals("Escort the caravan to Mira Hollow",
 			objective.describe());
 	}
 

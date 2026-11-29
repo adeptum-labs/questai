@@ -23,6 +23,12 @@ public final class Reputation {
 	public static final int VILLAGER_LOST = -5;
 	/** Each block of the village's works torn out. */
 	public static final int DEMOLISHED_BLOCK = -1;
+	/** Each village at either end when a caravan arrives. */
+	public static final int CARAVAN_ARRIVED = 8;
+	/** Each llama brought in with a caravan. */
+	public static final int CARAVAN_LLAMA = 2;
+	/** Losing a caravan on the road. */
+	public static final int CARAVAN_LOST = -8;
 
 	/** At or below this the village refuses trade and donations. */
 	public static final int NO_TRADE_AT = -40;

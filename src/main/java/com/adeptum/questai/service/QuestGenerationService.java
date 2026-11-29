@@ -51,6 +51,15 @@ public class QuestGenerationService {
 		QuestObjective.Type.TREASURE, QuestObjective.Type.FIND_NPC,
 		QuestObjective.Type.KILL, QuestObjective.Type.COLLECT
 	};
+	/**
+	 * Types a random quest may roll. Escort quests are offered only with a
+	 * destination village, so they stay out of the draw.
+	 */
+	private static final QuestObjective.Type[] OFFERED_TYPES = {
+		QuestObjective.Type.TREASURE, QuestObjective.Type.FIND_NPC,
+		QuestObjective.Type.KILL, QuestObjective.Type.COLLECT,
+		QuestObjective.Type.DELIVERY
+	};
 	private static final String PLAIN_DESCRIPTION =
 		"A mysterious quest awaits...";
 
@@ -74,7 +83,7 @@ public class QuestGenerationService {
 	public Quest generateQuest(final UUID giverUuid, final World world,
 		final Location origin) {
 
-		if (Pick.oneOf(QuestObjective.Type.class) == DELIVERY) {
+		if (Pick.oneOf(OFFERED_TYPES) == DELIVERY) {
 			final Quest delivery = tryDeliveryQuest(giverUuid, world, origin);
 			if (delivery != null) {
 				return delivery;

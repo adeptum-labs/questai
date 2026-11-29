@@ -169,6 +169,7 @@ public final class MemorySummarizer {
 				+ " with " + event.sourceName() + ".";
 			case COMMISSION_FILLED -> "had " + event.sourceName() + " make them "
 				+ event.questTitle() + ".";
+			case CARAVAN_ESCORTED -> "escorted a caravan safely through.";
 		};
 	}
 
@@ -192,6 +193,8 @@ public final class MemorySummarizer {
 				+ event.questTitle() + ".";
 			case COMMISSION_FILLED ->
 				"You made them " + event.questTitle() + ".";
+			case CARAVAN_ESCORTED ->
+				"They escorted our caravan safely to its destination.";
 		};
 	}
 }

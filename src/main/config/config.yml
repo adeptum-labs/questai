@@ -47,3 +47,9 @@ villages:
     # Divides every commission's wait. Raise it to shorten the time a
     # craftsman spends on a piece; 1.0 leaves the catalogue as written.
     speed: 1.0
+  caravan:
+    enabled: true
+    ambushes: 2
+    # How far apart, in blocks, the two villages of a run need be.
+    min-distance: 150
+    max-distance: 800

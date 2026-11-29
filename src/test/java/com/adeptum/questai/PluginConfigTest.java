@@ -178,6 +178,14 @@ class PluginConfigTest {
 			() -> assertTrue(
 				defaults.getBoolean("villages.commissions.enabled", false)),
 			() -> assertEquals(1.0,
-				defaults.getDouble("villages.commissions.speed")));
+				defaults.getDouble("villages.commissions.speed")),
+			() -> assertTrue(
+				defaults.getBoolean("villages.caravan.enabled", false)),
+			() -> assertEquals(2,
+				defaults.getInt("villages.caravan.ambushes")),
+			() -> assertEquals(150,
+				defaults.getInt("villages.caravan.min-distance")),
+			() -> assertEquals(800,
+				defaults.getInt("villages.caravan.max-distance")));
 	}
 }

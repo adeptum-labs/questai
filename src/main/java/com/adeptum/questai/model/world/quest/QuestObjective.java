@@ -28,11 +28,12 @@ import lombok.Setter;
 @Setter
 public class QuestObjective {
 	public enum Type {
-		TREASURE, FIND_NPC, KILL, COLLECT, DELIVERY;
+		TREASURE, FIND_NPC, KILL, COLLECT, DELIVERY, ESCORT;
 
 		/** True for objectives with a destination shown on a quest map. */
 		public boolean needsDestination() {
-			return this == TREASURE || this == FIND_NPC || this == DELIVERY;
+			return this == TREASURE || this == FIND_NPC || this == DELIVERY
+				|| this == ESCORT;
 		}
 
 		/** True for objectives completed by accumulating a count. */
@@ -53,6 +54,7 @@ public class QuestObjective {
 			case TREASURE -> "Find a hidden treasure chest";
 			case FIND_NPC -> "Locate a missing person";
 			case DELIVERY -> "Deliver a sealed package to %s".formatted(target);
+			case ESCORT -> "Escort the caravan to %s".formatted(target);
 		};
 	}
 }
