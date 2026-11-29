@@ -51,9 +51,6 @@ class VillageTeleportStoneTest {
 			VillageTeleportStone.create("world_10_20", "Harrowdale", 120);
 
 		assertEquals("world_10_20", VillageTeleportStone.rowIdOf(stone));
-		assertTrue(VillageTeleportStone.isStone(stone));
-		assertTrue(VillageTeleportStone.bound(stone, "world_10_20"));
-		assertFalse(VillageTeleportStone.bound(stone, "world_99_99"));
 	}
 
 	@Test
@@ -78,22 +75,8 @@ class VillageTeleportStoneTest {
 	@Test
 	void rejectsUntaggedItemsAndNull() {
 		assertNull(VillageTeleportStone.rowIdOf(null));
-		assertFalse(VillageTeleportStone.isStone(null));
-		assertFalse(VillageTeleportStone.isStone(
+		assertNull(VillageTeleportStone.rowIdOf(
 			new ItemStack(Material.HEART_OF_THE_SEA)));
-		assertFalse(VillageTeleportStone.isStone(new ItemStack(Material.STONE)));
-		assertFalse(VillageTeleportStone.bound(null, "world_10_20"));
-	}
-
-	@Test
-	void holdsFindsTheBoundStoneAmongOtherItems() {
-		final ItemStack[] contents = {
-			null, new ItemStack(Material.DIRT),
-			VillageTeleportStone.create("world_10_20", "Harrowdale", 120)
-		};
-
-		assertTrue(VillageTeleportStone.holds(contents, "world_10_20"));
-		assertFalse(VillageTeleportStone.holds(contents, "world_99_99"));
-		assertFalse(VillageTeleportStone.holds(null, "world_10_20"));
+		assertNull(VillageTeleportStone.rowIdOf(new ItemStack(Material.STONE)));
 	}
 }

@@ -46,11 +46,6 @@ public final class TeleportStoneCensus {
 	private TeleportStoneCensus() {
 	}
 
-	/** Whether a stone bound to this village is anywhere the scan can reach. */
-	public static boolean exists(final String rowId) {
-		return rowId != null && (heldByPlayer(rowId) || droppedInWorld(rowId));
-	}
-
 	/**
 	 * Every stone the scan can reach, as village row id to whoever turned
 	 * out to be carrying it — null for one lying on the ground.
@@ -94,30 +89,5 @@ public final class TeleportStoneCensus {
 				stones.put(rowId, holder);
 			}
 		}
-	}
-
-	/** A stone in any online player's inventory or ender chest. */
-	private static boolean heldByPlayer(final String rowId) {
-		for (final Player player : Bukkit.getOnlinePlayers()) {
-			if (VillageTeleportStone.holds(
-					player.getInventory().getContents(), rowId)
-				|| VillageTeleportStone.holds(
-					player.getEnderChest().getContents(), rowId)) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	/** A stone dropped on the ground in any loaded chunk. */
-	private static boolean droppedInWorld(final String rowId) {
-		for (final World world : Bukkit.getWorlds()) {
-			for (final Item drop : world.getEntitiesByClass(Item.class)) {
-				if (VillageTeleportStone.bound(drop.getItemStack(), rowId)) {
-					return true;
-				}
-			}
-		}
-		return false;
 	}
 }

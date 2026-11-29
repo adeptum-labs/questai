@@ -92,15 +92,15 @@ public class VillageTeleportStones implements SubPlugin {
 	/**
 	 * Whether this village's stone is already out there, and so whether the
 	 * dialogue may offer another. The books are the answer; the world scan
-	 * only ever adds to them.
+	 * only ever adds to them, a stone they never knew about being adopted
+	 * under the village it now belongs to, whichever id it carries.
 	 */
 	public boolean stoneIssued(final String rowId) {
 		final String live = live(rowId);
-		if (stones.issued(live)) {
-			return true;
+		if (!stones.issued(live)) {
+			adopt(TeleportStoneCensus.found());
 		}
-		// A stone the books never knew about is adopted, not ignored
-		return TeleportStoneCensus.exists(rowId) && stones.adopt(live, null);
+		return stones.issued(live);
 	}
 
 	/**

@@ -281,6 +281,15 @@ class VillageTeleportStonesTest {
 	}
 
 	@Test
+	void aDroppedStoneBoundToAnAbsorbedRowBlocksItsVillageFromAnother() {
+		world.dropItem(at(0, 0), absorbedStone());
+
+		assertTrue(stones.stoneIssued(survivor.id()),
+			"the stone lying there is the living village's own");
+		assertTrue(store.issued(survivor.id()));
+	}
+
+	@Test
 	void destroyingAStoneBoundToAnAbsorbedRowFreesItsVillage() {
 		final PlayerMock player = server.addPlayer();
 		store.issue(survivor.id(), player.getUniqueId());

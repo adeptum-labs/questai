@@ -20,6 +20,8 @@
 
 package com.adeptum.questai.teleport;
 
+import java.util.Map;
+import java.util.UUID;
 import org.bukkit.Location;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,11 +33,7 @@ import org.mockbukkit.mockbukkit.world.WorldMock;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * The census stands in for a persisted "issued" flag: it decides one-per
- * -village purely from what is present in the world, so a lost stone frees
- * the village to grant another.
- */
+/** The census finds every stone the live world will admit to. */
 class TeleportStoneCensusTest {
 
 	private ServerMock server;
@@ -52,8 +50,7 @@ class TeleportStoneCensusTest {
 
 	@Test
 	void anEmptyWorldHoldsNoStone() {
-		assertFalse(TeleportStoneCensus.exists("world_10_20"));
-		assertFalse(TeleportStoneCensus.exists(null));
+		assertEquals(Map.of(), TeleportStoneCensus.found());
 	}
 
 	@Test
@@ -62,8 +59,8 @@ class TeleportStoneCensusTest {
 		player.getInventory()
 			.addItem(VillageTeleportStone.create("world_10_20", "Harrowdale", 120));
 
-		assertTrue(TeleportStoneCensus.exists("world_10_20"));
-		assertFalse(TeleportStoneCensus.exists("world_99_99"));
+		assertEquals(Map.of("world_10_20", player.getUniqueId()),
+			TeleportStoneCensus.found());
 	}
 
 	@Test
@@ -72,7 +69,8 @@ class TeleportStoneCensusTest {
 		player.getEnderChest()
 			.addItem(VillageTeleportStone.create("world_10_20", "Harrowdale", 120));
 
-		assertTrue(TeleportStoneCensus.exists("world_10_20"));
+		assertEquals(Map.of("world_10_20", player.getUniqueId()),
+			TeleportStoneCensus.carriedBy(player));
 	}
 
 	@Test
@@ -81,6 +79,8 @@ class TeleportStoneCensusTest {
 		world.dropItem(new Location(world, 0, 64, 0),
 			VillageTeleportStone.create("world_10_20", "Harrowdale", 120));
 
-		assertTrue(TeleportStoneCensus.exists("world_10_20"));
+		final Map<String, UUID> found = TeleportStoneCensus.found();
+		assertTrue(found.containsKey("world_10_20"));
+		assertNull(found.get("world_10_20"), "nobody carries a dropped stone");
 	}
 }

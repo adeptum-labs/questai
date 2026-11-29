@@ -87,27 +87,4 @@ public final class VillageTeleportStone {
 	public static String rowIdOf(final ItemStack item) {
 		return ItemTags.get(item, VILLAGE_KEY);
 	}
-
-	/** Whether the item is any village teleport stone. */
-	public static boolean isStone(final ItemStack item) {
-		return rowIdOf(item) != null;
-	}
-
-	/** Whether the item is a stone bound to this exact village. */
-	public static boolean bound(final ItemStack item, final String rowId) {
-		return rowId != null && rowId.equals(rowIdOf(item));
-	}
-
-	/** Whether any of these items is a stone bound to this village. */
-	public static boolean holds(final ItemStack[] contents, final String rowId) {
-		if (contents == null) {
-			return false;
-		}
-		for (final ItemStack item : contents) {
-			if (bound(item, rowId)) {
-				return true;
-			}
-		}
-		return false;
-	}
 }
