@@ -70,9 +70,10 @@ public class CollectCounter {
 	}
 
 	/**
-	 * Marks an item a dying player, an exploding or broken chest or other
-	 * store, a dispenser or dropper, a destroyed storage minecart or a
-	 * dead chest-carrying animal let go: it was had, not gathered.
+	 * Marks an item a dying player, mob or armour stand, an exploding or
+	 * broken chest or other store, a dispenser or dropper, a destroyed
+	 * storage minecart or a broken or knocked-out item frame let go: it
+	 * was had, not gathered.
 	 */
 	public static void markSpilled(final Item item) {
 		item.getPersistentDataContainer()
@@ -81,8 +82,8 @@ public class CollectCounter {
 
 	/**
 	 * True when the item was had already: a player threw it, or a dying
-	 * player, an explosion, a dispenser, a storage minecart or a dead
-	 * chest-carrying animal let it go.
+	 * player, mob or armour stand, an explosion, a dispenser, a storage
+	 * minecart or an item frame let it go.
 	 */
 	public static boolean wasHad(final Item item) {
 		return item.getThrower() != null
@@ -143,7 +144,7 @@ public class CollectCounter {
 
 	/**
 	 * Counts what was gathered once it is in the inventory, a tick on: a
-	 * pickup or a trade is announced before the items arrive.
+	 * pickup is announced before the items arrive.
 	 */
 	public void gathered(final Player player, final Material material,
 		final int amount) {
@@ -155,12 +156,13 @@ public class CollectCounter {
 	}
 
 	/**
-	 * Counts what a click on a result slot brings in, at most what it can
+	 * Counts what a result slot or a trade brings in, at most what it can
 	 * make. Measured a tick on, as the server moves it into the inventory
-	 * or onto the cursor only after the click is announced, and a shift
-	 * click makes as many as fit. The top inventory counts too, but not
-	 * the clicked result slot: what leaves a crafting grid or furnace in
-	 * the same click was had, so it nets nothing.
+	 * or onto the cursor only after the click or trade is announced, and a
+	 * shift click makes as many as fit. The top inventory counts too, but
+	 * not the clicked result slot: what leaves a crafting grid, furnace or
+	 * station in the same click was had, so it nets nothing. A null top
+	 * counts only the player's inventory and cursor.
 	 */
 	public void measure(final Player player, final Material material,
 		final int most, final Inventory top, final int resultSlot) {
@@ -192,6 +194,9 @@ public class CollectCounter {
 		final ItemStack cursor = player.getItemOnCursor();
 		int count = Inventories.count(player, material)
 			+ (cursor.getType() == material ? cursor.getAmount() : 0);
+		if (top == null) {
+			return count;
+		}
 		for (int slot = 0; slot < top.getSize(); slot++) {
 			final ItemStack item = top.getItem(slot);
 			if (slot != resultSlot && item != null

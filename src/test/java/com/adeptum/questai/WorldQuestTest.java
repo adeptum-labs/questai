@@ -62,9 +62,11 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
 import org.bukkit.block.DoubleChest;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.entity.Zombie;
@@ -77,12 +79,15 @@ import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.hanging.HangingBreakEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryAction;
@@ -627,6 +632,90 @@ class WorldQuestTest {
 	}
 
 	@Test
+	void aZombiesGearDoesNotCountButItsLootDoes() {
+		final PlayerMock player = server.addPlayer();
+		final Quest gear = collecting(player, Material.DIAMOND_SWORD, 5);
+		final Quest loot = collecting(player, Material.ROTTEN_FLESH, 5);
+		final Zombie zombie = world.spawn(new Location(world, 5, 64, 5),
+			Zombie.class);
+		zombie.getEquipment().setItemInMainHand(
+			new ItemStack(Material.DIAMOND_SWORD));
+
+		call(new EntityDeathEvent(zombie, DamageSource.builder(
+			DamageType.GENERIC).build(),
+			List.of(new ItemStack(Material.ROTTEN_FLESH, 3))));
+		final Item sword = world.dropItem(zombie.getLocation(),
+			new ItemStack(Material.DIAMOND_SWORD));
+		call(new ItemSpawnEvent(sword));
+		pickUp(player, sword, 1);
+		final Item flesh = world.dropItem(zombie.getLocation(),
+			new ItemStack(Material.ROTTEN_FLESH, 3));
+		call(new ItemSpawnEvent(flesh));
+		pickUp(player, flesh, 3);
+
+		assertEquals(0, collected(player, gear));
+		assertEquals(3, collected(player, loot));
+	}
+
+	@Test
+	void whatADeadArmourStandDropsDoesNotCount() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.DIAMOND_CHESTPLATE, 5);
+		final ArmorStand stand = world.spawn(new Location(world, 5, 64, 5),
+			ArmorStand.class);
+		final ItemStack plate = new ItemStack(Material.DIAMOND_CHESTPLATE);
+
+		call(new EntityDeathEvent(stand, DamageSource.builder(
+			DamageType.GENERIC).build(), List.of(plate)));
+		final Item dropped = world.dropItem(stand.getLocation(), plate);
+		call(new ItemSpawnEvent(dropped));
+		pickUp(player, dropped, 1);
+
+		assertEquals(0, collected(player, quest));
+	}
+
+	@Test
+	void whatABrokenItemFrameHeldDoesNotCount() {
+		final PlayerMock player = server.addPlayer();
+		final Quest held = collecting(player, Material.DIAMOND, 5);
+		final Quest shell = collecting(player, Material.ITEM_FRAME, 5);
+		final ItemFrame frame = world.spawn(new Location(world, 5, 64, 5),
+			ItemFrame.class);
+		frame.setItem(new ItemStack(Material.DIAMOND));
+
+		call(new HangingBreakEvent(frame, HangingBreakEvent.RemoveCause.ENTITY));
+		final Item framed = world.dropItem(frame.getLocation(),
+			new ItemStack(Material.DIAMOND));
+		call(new ItemSpawnEvent(framed));
+		final Item broken = world.dropItem(frame.getLocation(),
+			new ItemStack(Material.ITEM_FRAME));
+		call(new ItemSpawnEvent(broken));
+		pickUp(player, framed, 1);
+		pickUp(player, broken, 1);
+
+		assertEquals(0, collected(player, held));
+		assertEquals(0, collected(player, shell));
+	}
+
+	@Test
+	void anItemKnockedOutOfAFrameDoesNotCount() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.DIAMOND, 5);
+		final ItemFrame frame = world.spawn(new Location(world, 5, 64, 5),
+			ItemFrame.class);
+		frame.setItem(new ItemStack(Material.DIAMOND));
+
+		call(new EntityDamageByEntityEvent(player, frame,
+			DamageCause.ENTITY_ATTACK, 1.0));
+		final Item knocked = world.dropItem(frame.getLocation(),
+			new ItemStack(Material.DIAMOND));
+		call(new ItemSpawnEvent(knocked));
+		pickUp(player, knocked, 1);
+
+		assertEquals(0, collected(player, quest));
+	}
+
+	@Test
 	void anExpectedSpillNeverSpawnedIsForgottenAfterATick() {
 		final PlayerMock player = server.addPlayer();
 		final Quest quest = collecting(player, Material.OAK_LOG, 10);
@@ -793,9 +882,9 @@ class WorldQuestTest {
 		assertEquals(8, collected(player, quest));
 	}
 
-	/** A shift click whose craft fits only once, as in a nearly full inventory. */
+	/** What the grid itself already held of the result was had, not made. */
 	@Test
-	void aStashMovedOutOfTheGridDuringAResultClickDoesNotCount() {
+	void aGridStashOfTheResultMaterialCountsNothing() {
 		final PlayerMock player = server.addPlayer();
 		final Quest quest = collecting(player, Material.OAK_PLANKS, 20);
 		final CraftingInventory bench = workbench(player,
@@ -806,12 +895,10 @@ class WorldQuestTest {
 		bench.setMatrix(grid);
 
 		craft(player, true);
-		// The stash leaves the grid with the click, the craft fits once
-		bench.setMatrix(new ItemStack[9]);
 		player.getInventory().addItem(new ItemStack(Material.OAK_PLANKS, 10));
 		server.getScheduler().performOneTick();
 
-		assertEquals(4, collected(player, quest));
+		assertEquals(0, collected(player, quest));
 	}
 
 	@Test
@@ -845,6 +932,24 @@ class WorldQuestTest {
 	}
 
 	@Test
+	void aCraftingRepairOfTwoWornToolsCountsNothing() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.IRON_SWORD, 5);
+		final CraftingInventory bench = workbench(player,
+			new ItemStack(Material.IRON_SWORD),
+			new ItemStack(Material.IRON_SWORD));
+		final ItemStack[] grid = bench.getMatrix();
+		grid[1] = new ItemStack(Material.IRON_SWORD);
+		bench.setMatrix(grid);
+
+		craft(player, false);
+		player.setItemOnCursor(new ItemStack(Material.IRON_SWORD));
+		server.getScheduler().performOneTick();
+
+		assertEquals(0, collected(player, quest));
+	}
+
+	@Test
 	void whatIsTakenOutOfAFurnaceCounts() {
 		final PlayerMock player = server.addPlayer();
 		final Quest quest = collecting(player, Material.IRON_INGOT, 5);
@@ -859,6 +964,79 @@ class WorldQuestTest {
 		server.getScheduler().performOneTick();
 
 		assertEquals(3, collected(player, quest));
+	}
+
+	@Test
+	void whatIsTakenFromAStonecutterCounts() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.STONE_BRICKS, 5);
+		final Inventory cutter = server.createInventory(null,
+			InventoryType.STONECUTTER);
+		cutter.setItem(0, new ItemStack(Material.STONE, 2));
+		cutter.setItem(1, new ItemStack(Material.STONE_BRICKS));
+		final InventoryView view = player.openInventory(cutter);
+
+		call(new InventoryClickEvent(view, InventoryType.SlotType.RESULT, 1,
+			ClickType.LEFT, InventoryAction.PICKUP_ALL));
+		player.setItemOnCursor(new ItemStack(Material.STONE_BRICKS));
+		server.getScheduler().performOneTick();
+
+		assertEquals(1, collected(player, quest));
+	}
+
+	@Test
+	void aShiftClickAtAStonecutterCountsNoMoreThanItsInput() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.STONE_BRICKS, 10);
+		final Inventory cutter = server.createInventory(null,
+			InventoryType.STONECUTTER);
+		cutter.setItem(0, new ItemStack(Material.STONE, 3));
+		cutter.setItem(1, new ItemStack(Material.STONE_BRICKS));
+		final InventoryView view = player.openInventory(cutter);
+
+		call(new InventoryClickEvent(view, InventoryType.SlotType.RESULT, 1,
+			ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY));
+		player.getInventory().addItem(new ItemStack(Material.STONE_BRICKS, 5));
+		server.getScheduler().performOneTick();
+
+		assertEquals(3, collected(player, quest));
+	}
+
+	@Test
+	void whatAGrindstoneGivesBackCountsNothing() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.IRON_SWORD, 5);
+		final Inventory grindstone = server.createInventory(null,
+			InventoryType.GRINDSTONE);
+		grindstone.setItem(0, new ItemStack(Material.IRON_SWORD));
+		grindstone.setItem(1, new ItemStack(Material.IRON_SWORD));
+		grindstone.setItem(2, new ItemStack(Material.IRON_SWORD));
+		final InventoryView view = player.openInventory(grindstone);
+
+		call(new InventoryClickEvent(view, InventoryType.SlotType.RESULT, 2,
+			ClickType.LEFT, InventoryAction.PICKUP_ALL));
+		player.setItemOnCursor(new ItemStack(Material.IRON_SWORD));
+		server.getScheduler().performOneTick();
+
+		assertEquals(0, collected(player, quest));
+	}
+
+	@Test
+	void aSmithingTrimOnTheSameMaterialCountsNothing() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.IRON_CHESTPLATE, 5);
+		final Inventory smithing = server.createInventory(null,
+			InventoryType.SMITHING);
+		smithing.setItem(1, new ItemStack(Material.IRON_CHESTPLATE));
+		smithing.setItem(3, new ItemStack(Material.IRON_CHESTPLATE));
+		final InventoryView view = player.openInventory(smithing);
+
+		call(new InventoryClickEvent(view, InventoryType.SlotType.RESULT, 3,
+			ClickType.LEFT, InventoryAction.PICKUP_ALL));
+		player.setItemOnCursor(new ItemStack(Material.IRON_CHESTPLATE));
+		server.getScheduler().performOneTick();
+
+		assertEquals(0, collected(player, quest));
 	}
 
 	/** A shift-click trades again and again, each trade announced. */
@@ -878,6 +1056,22 @@ class WorldQuestTest {
 
 		assertFalse(isActive(player, quest));
 		assertEquals(0, held(player, Material.BREAD));
+	}
+
+	@Test
+	void aTradeOnlyPartlyFittingCountsWhatCameIn() {
+		final Player player = server.addPlayer();
+		final Quest quest = collecting(player, Material.BREAD, 5);
+		final Villager baker =
+			villagerNamed("Edric Stone", new Location(world, 0, 64, 0));
+		final MerchantRecipe trade =
+			new MerchantRecipe(new ItemStack(Material.BREAD, 3), 12);
+
+		call(new PlayerTradeEvent(player, baker, trade, true, true));
+		player.getInventory().addItem(new ItemStack(Material.BREAD, 2));
+		server.getScheduler().performOneTick();
+
+		assertEquals(2, collected(player, quest));
 	}
 
 	@Test

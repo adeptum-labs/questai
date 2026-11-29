@@ -68,8 +68,11 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
 import org.bukkit.block.DoubleChest;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.GlowItemFrame;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
@@ -79,12 +82,14 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.hanging.HangingBreakEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
@@ -98,6 +103,7 @@ import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.BlockInventoryHolder;
 import org.bukkit.inventory.CraftingInventory;
+import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -118,6 +124,10 @@ public class RandomQuestPlugin implements SubPlugin {
 
 	private static final Set<InventoryType> SMELTERS = Set.of(InventoryType.FURNACE,
 		InventoryType.SMOKER, InventoryType.BLAST_FURNACE);
+	private static final Set<InventoryType> STATIONS = Set.of(
+		InventoryType.STONECUTTER, InventoryType.SMITHING, InventoryType.LOOM,
+		InventoryType.CARTOGRAPHY);
+	private static final int MERCHANT_RESULT_SLOT = 2;
 
 	private final JavaPlugin plugin;
 	private final ConversationManager conversationManager;
@@ -511,23 +521,47 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
-	 * Counts the kills a death made, and expects the contents of a dead
-	 * chest-carrying animal or other inventory-holding entity to spawn as
-	 * had, not gathered. Ordinary mobs drop loot no inventory held.
-	 * Only a death that happens: one another plugin cancelled is none.
+	 * Counts the kills a death made, and expects what the dying entity
+	 * held to spawn as had, not gathered: a store's contents, a mob's
+	 * gear, an armour stand's drops. Ordinary loot was not held, so it
+	 * still counts. Only a death that happens: one another plugin
+	 * cancelled is none.
 	 */
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onEntityDeath(EntityDeathEvent event) {
 		final LivingEntity entity = event.getEntity();
-		if (entity instanceof InventoryHolder holder
-			&& !(entity instanceof Player)) {
-			collects.expectSpill(entity.getLocation(), contentsOf(holder));
-		}
+		expectHeldSpills(entity, event);
 		final Player killer = entity.getKiller();
 		if (killer == null) {
 			return;
 		}
 		handleKill(killer, entity.getType().name());
+	}
+
+	/** What a dead entity held was had, not gathered. */
+	private void expectHeldSpills(final LivingEntity entity,
+		final EntityDeathEvent event) {
+
+		if (entity instanceof Player) {
+			return;
+		}
+		if (entity instanceof InventoryHolder holder) {
+			collects.expectSpill(entity.getLocation(), contentsOf(holder));
+		}
+		collects.expectSpill(entity.getLocation(), equipmentOf(entity));
+		if (entity instanceof ArmorStand) {
+			collects.expectSpill(entity.getLocation(), event.getDrops());
+		}
+	}
+
+	private static List<ItemStack> equipmentOf(final LivingEntity entity) {
+		final EntityEquipment equipment = entity.getEquipment();
+		if (equipment == null) {
+			return List.of();
+		}
+		return Stream.concat(Arrays.stream(equipment.getArmorContents()),
+			Stream.of(equipment.getItemInMainHand(),
+				equipment.getItemInOffHand())).toList();
 	}
 
 	/**
@@ -615,7 +649,8 @@ public class RandomQuestPlugin implements SubPlugin {
 
 	/**
 	 * Marks an item the server spawns as had when a death, an explosion,
-	 * a dispenser or a destroyed store was expected to let it go.
+	 * a dispenser, a destroyed store or a broken or knocked-out item frame
+	 * was expected to let it go.
 	 */
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onItemSpawn(ItemSpawnEvent event) {
@@ -640,12 +675,35 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 	}
 
+	/** What a broken item frame held, and the frame itself, was had. */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onHangingBreak(HangingBreakEvent event) {
+		if (event.getEntity() instanceof ItemFrame frame) {
+			final Material shell = frame instanceof GlowItemFrame
+				? Material.GLOW_ITEM_FRAME : Material.ITEM_FRAME;
+			collects.expectSpill(frame.getLocation(),
+				List.of(frame.getItem(), new ItemStack(shell)));
+		}
+	}
+
+	/** What a hit knocks out of an item frame was had, not gathered. */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onFrameHit(EntityDamageByEntityEvent event) {
+		if (event.getEntity() instanceof ItemFrame frame
+			&& !frame.getItem().isEmpty()) {
+			collects.expectSpill(frame.getLocation(), List.of(frame.getItem()));
+		}
+	}
+
 	/**
-	 * Counts what is crafted or smelted as it is taken out: a shift click
-	 * crafts as often as the fewest of the grid's ingredients allow, and a
-	 * furnace gives what its output slot holds. The furnace's own extract
-	 * event is no measure: it fires once for each recipe smelted since the
-	 * last take, and not at all for a second take before the next smelt.
+	 * Counts what is crafted or taken from a furnace, stonecutter or other
+	 * station as it is taken out: a shift click crafts as often as the
+	 * ingredients allow, and a furnace gives what its output slot holds.
+	 * A result whose inputs already held its material was had, not made,
+	 * so it credits nothing. The furnace's own extract event is no
+	 * measure: it fires once for each recipe smelted since the last take,
+	 * and not at all for a second take before the next smelt. A
+	 * grindstone is no measure either: its result is the input given back.
 	 */
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onResultTaken(InventoryClickEvent event) {
@@ -653,17 +711,60 @@ public class RandomQuestPlugin implements SubPlugin {
 			|| !(event.getWhoClicked() instanceof Player player)) {
 			return;
 		}
+		final Inventory top = event.getView().getTopInventory();
 		if (event instanceof CraftItemEvent craft) {
 			final CraftingInventory grid = craft.getInventory();
-			if (!reversible(grid)) {
-				measure(player, grid.getResult(),
+			final ItemStack result = grid.getResult();
+			if (!reversible(grid) && !hadInput(result, grid.getMatrix())) {
+				measure(player, result,
 					event.isShiftClick() ? fewest(grid.getMatrix()) : 1,
-					event.getView().getTopInventory(), event.getRawSlot());
+					top, event.getRawSlot());
 			}
-		} else if (SMELTERS.contains(event.getView().getTopInventory().getType())) {
-			measure(player, event.getCurrentItem(), 1,
-				event.getView().getTopInventory(), event.getRawSlot());
+		} else if (SMELTERS.contains(top.getType())) {
+			measure(player, event.getCurrentItem(), 1, top, event.getRawSlot());
+		} else if (STATIONS.contains(top.getType())) {
+			final ItemStack result = event.getCurrentItem();
+			if (!hadInput(result, inputsOf(top, event.getRawSlot()))) {
+				measure(player, result, stationTimes(event, top),
+					top, event.getRawSlot());
+			}
 		}
+	}
+
+	/** How many results a station's click takes, at most. */
+	private static int stationTimes(final InventoryClickEvent event,
+		final Inventory top) {
+
+		if (!event.isShiftClick()
+			|| top.getType() != InventoryType.STONECUTTER) {
+			return 1;
+		}
+		final ItemStack input = top.getItem(0);
+		return input == null ? 0 : input.getAmount();
+	}
+
+	/**
+	 * True when an input slot already held the result's material, as two
+	 * worn iron swords repaired into one: the input was had, so the result
+	 * was too.
+	 */
+	private static boolean hadInput(final ItemStack result,
+		final ItemStack[] inputs) {
+
+		if (result == null || result.isEmpty()) {
+			return false;
+		}
+		return Arrays.stream(inputs).anyMatch(input -> input != null
+			&& !input.isEmpty() && input.getType() == result.getType());
+	}
+
+	/** The top's slots other than the clicked result slot. */
+	private static ItemStack[] inputsOf(final Inventory top, final int resultSlot) {
+		final ItemStack[] inputs = top.getContents();
+		if (resultSlot >= 0 && resultSlot < inputs.length) {
+			inputs[resultSlot] = null;
+		}
+		return inputs;
 	}
 
 	/**
@@ -710,13 +811,22 @@ public class RandomQuestPlugin implements SubPlugin {
 
 	/**
 	 * Counts what a trade with a villager, a wandering trader or another
-	 * merchant brings in: a shift click trades again and again, each trade
-	 * announced on its own.
+	 * merchant brings in, at most the trade's own result. A shift click
+	 * trades again and again, each announced on its own, and each measures
+	 * against the count before its own announcement, so their sum is
+	 * right.
 	 */
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onTrade(PlayerPurchaseEvent event) {
+		final Player player = event.getPlayer();
 		final ItemStack result = event.getTrade().getResult();
-		collects.gathered(event.getPlayer(), result.getType(), result.getAmount());
+		collects.measure(player, result.getType(), result.getAmount(),
+			merchantTop(player), MERCHANT_RESULT_SLOT);
+	}
+
+	private static Inventory merchantTop(final Player player) {
+		final Inventory top = player.getOpenInventory().getTopInventory();
+		return top != null && top.getType() == InventoryType.MERCHANT ? top : null;
 	}
 
 	/** Hands in what was gathered in full and set down, once it is back. */
