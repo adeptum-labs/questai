@@ -198,9 +198,19 @@ public final class VillageWorksStore {
 
 	/**
 	 * Combines a departing row's tally, tier and finished sites onto the
-	 * survivor's, leaving the survivor's in-flight build untouched.
+	 * survivor's, leaving the survivor's in-flight build untouched. A
+	 * palisade taken over brings the gaps the mend pass works down, unless
+	 * the survivor is raising a ring of its own.
 	 */
 	private static void foldInto(final WorkState from, final WorkState into) {
+		final int palisade = VillageWork.PALISADE.ordinal();
+		final boolean raisingOwnRing =
+			into.getTier() == palisade && into.getSite() != null;
+		if (!raisingOwnRing && !into.getBuiltSites().containsKey(palisade)
+			&& from.getBuiltSites().containsKey(palisade)) {
+
+			into.getRingGaps().addAll(from.getRingGaps());
+		}
 		from.getTally().forEach((role, amount) ->
 			into.getTally().merge(role, amount, Integer::sum));
 		into.setTier(Math.max(into.getTier(), from.getTier()));

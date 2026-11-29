@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.adeptum.questai.villager.StoredLocation;
 import java.io.File;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
 import java.util.logging.Logger;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -356,6 +357,25 @@ class VillageWorksStoreTest {
 		final WorkState state = store.get("woldmere");
 		assertEquals(1, state.getSite().x());
 		assertEquals(1, state.getRotation());
+	}
+
+	@Test
+	void mergingCarriesAnAbsorbedPalisadeWithItsGaps(@TempDir final Path folder) {
+		final UUID world = UUID.randomUUID();
+		final VillageWorksStore store = new VillageWorksStore(pluginIn(folder));
+		store.donate("woldmere", "logs", 1);
+		store.donate("hawthorn", "logs", 1);
+		store.completeTier("hawthorn");
+		store.beginBuild("hawthorn", new StoredLocation(world, 9, 64, 9), 0);
+		store.recordGap("hawthorn", 17);
+		store.completeTier("hawthorn");
+
+		store.merge("hawthorn", "woldmere");
+
+		final WorkState state = store.get("woldmere");
+		assertNotNull(state.getBuiltSites().get(VillageWork.PALISADE.ordinal()));
+		assertEquals(List.of(17), state.getRingGaps(),
+			"the palisade taken over must go on being mended");
 	}
 
 	@Test
