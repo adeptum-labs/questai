@@ -203,7 +203,7 @@ public class ConversationManager {
 		return conversations.containsKey(player.getUniqueId());
 	}
 
-	public ConversationState getState(final Player player) {
+	/* default */ ConversationState getState(final Player player) {
 		return conversations.get(player.getUniqueId());
 	}
 
@@ -346,7 +346,7 @@ public class ConversationManager {
 		return state.isQuestAvailable() && questManager.hasRoomForQuest(player);
 	}
 
-	private boolean hasOpenWorks(final Player player,
+	/* default */ boolean hasOpenWorks(final Player player,
 		final ConversationState state) {
 
 		if (works == null || state.getVillageRowId() == null
@@ -404,7 +404,7 @@ public class ConversationManager {
 	 * fully fortified, the player trusted enough to trade, and no stone for
 	 * the village may already exist anywhere the world scan can reach.
 	 */
-	private boolean canClaimStone(final Player player,
+	/* default */ boolean canClaimStone(final Player player,
 		final ConversationState state) {
 
 		if (stones == null || works == null || state.getVillageRowId() == null
@@ -429,7 +429,7 @@ public class ConversationManager {
 	}
 
 	/** The piece this craftsman would take on, or null for none. */
-	private Commission commissionOffer(final Player player,
+	/* default */ Commission commissionOffer(final Player player,
 		final ConversationState state) {
 
 		return commissions == null ? null
@@ -438,7 +438,7 @@ public class ConversationManager {
 	}
 
 	/** The work this village already has in hand for the player, or null. */
-	private CommissionOrder openCommission(final Player player,
+	/* default */ CommissionOrder openCommission(final Player player,
 		final ConversationState state) {
 
 		return commissions == null ? null
@@ -447,7 +447,7 @@ public class ConversationManager {
 	}
 
 	/** Whether this villager will hand a finished piece over right now. */
-	private boolean canCollectCommission(final Player player,
+	/* default */ boolean canCollectCommission(final Player player,
 		final ConversationState state) {
 
 		return commissions != null

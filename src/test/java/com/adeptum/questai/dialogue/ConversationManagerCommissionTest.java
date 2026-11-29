@@ -9,7 +9,6 @@ import com.adeptum.questai.fortify.WorkState;
 import com.adeptum.questai.quest.QuestManager;
 import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import java.lang.reflect.Method;
 import java.util.UUID;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
@@ -71,19 +70,6 @@ class ConversationManagerCommissionTest {
 		return state;
 	}
 
-	private Object call(final String name, final PlayerMock player,
-		final ConversationState state) {
-
-		try {
-			final Method method = ConversationManager.class.getDeclaredMethod(
-				name, org.bukkit.entity.Player.class, ConversationState.class);
-			method.setAccessible(true);
-			return method.invoke(manager, player, state);
-		} catch (final ReflectiveOperationException e) {
-			throw new RuntimeException(e);
-		}
-	}
-
 	private void village(final int tier, final int rep) {
 		final WorkState works = new WorkState();
 		works.setTier(tier);
@@ -101,26 +87,26 @@ class ConversationManagerCommissionTest {
 	void theSmithOffersWhatTheVillageHasBuiltUpTo() {
 		village(1, 25);
 		assertEquals(Commission.KEEN_BLADE,
-			call("commissionOffer", server.addPlayer(), stateFor(SMITH)));
+			manager.commissionOffer(server.addPlayer(), stateFor(SMITH)));
 	}
 
 	@Test
 	void anUnbuiltVillageHasNothingForTheSmithToOffer() {
 		village(0, 25);
-		assertNull(call("commissionOffer", server.addPlayer(), stateFor(SMITH)));
+		assertNull(manager.commissionOffer(server.addPlayer(), stateFor(SMITH)));
 	}
 
 	@Test
 	void aSouredVillageOffersNothing() {
 		village(4, -50);
-		assertNull(call("commissionOffer", server.addPlayer(), stateFor(SMITH)));
+		assertNull(manager.commissionOffer(server.addPlayer(), stateFor(SMITH)));
 	}
 
 	@Test
 	void anIdleVillagerOffersNothing() {
 		village(4, 100);
 		assertNull(
-			call("commissionOffer", server.addPlayer(), stateFor("NITWIT")));
+			manager.commissionOffer(server.addPlayer(), stateFor("NITWIT")));
 	}
 
 	@Test
@@ -129,9 +115,9 @@ class ConversationManagerCommissionTest {
 		onTheBench(Commission.KEEN_BLADE, System.currentTimeMillis() + MINUTE);
 		final PlayerMock player = server.addPlayer();
 
-		assertNotNull(call("openCommission", player, stateFor(SMITH)));
-		assertEquals(false,
-			call("canCollectCommission", player, stateFor(SMITH)));
+		assertNotNull(manager.openCommission(player, stateFor(SMITH)));
+		assertFalse(
+			manager.canCollectCommission(player, stateFor(SMITH)));
 	}
 
 	@Test
@@ -139,7 +125,7 @@ class ConversationManagerCommissionTest {
 		village(1, 25);
 		onTheBench(Commission.KEEN_BLADE, System.currentTimeMillis() - MINUTE);
 
-		assertEquals(true, call("canCollectCommission", server.addPlayer(),
+		assertTrue(manager.canCollectCommission(server.addPlayer(),
 			stateFor(SMITH)));
 	}
 
@@ -148,7 +134,7 @@ class ConversationManagerCommissionTest {
 		village(1, 25);
 		onTheBench(Commission.KEEN_BLADE, System.currentTimeMillis() - MINUTE);
 
-		assertEquals(false, call("canCollectCommission", server.addPlayer(),
+		assertFalse(manager.canCollectCommission(server.addPlayer(),
 			stateFor("FARMER")));
 	}
 
@@ -157,8 +143,8 @@ class ConversationManagerCommissionTest {
 		village(4, 100);
 		manager = managerWith(DialogueFeatures.NONE);
 
-		assertNull(call("commissionOffer", server.addPlayer(), stateFor(SMITH)));
-		assertEquals(false, call("canCollectCommission", server.addPlayer(),
+		assertNull(manager.commissionOffer(server.addPlayer(), stateFor(SMITH)));
+		assertFalse(manager.canCollectCommission(server.addPlayer(),
 			stateFor(SMITH)));
 	}
 
@@ -170,8 +156,8 @@ class ConversationManagerCommissionTest {
 			.npcProfession(SMITH)
 			.build();
 
-		assertNull(call("commissionOffer", server.addPlayer(), nameless));
-		assertEquals(false,
-			call("canCollectCommission", server.addPlayer(), nameless));
+		assertNull(manager.commissionOffer(server.addPlayer(), nameless));
+		assertFalse(
+			manager.canCollectCommission(server.addPlayer(), nameless));
 	}
 }

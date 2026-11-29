@@ -30,7 +30,6 @@ import com.adeptum.questai.teleport.VillageTeleportStone;
 import com.adeptum.questai.teleport.VillageTeleportStones;
 import com.adeptum.questai.village.VillageRegistry;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.logging.Logger;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -100,19 +99,11 @@ class ConversationManagerStoneTest {
 	}
 
 	private boolean canClaim(final PlayerMock player) {
-		try {
-			final Method method = ConversationManager.class.getDeclaredMethod(
-				"canClaimStone", org.bukkit.entity.Player.class,
-				ConversationState.class);
-			method.setAccessible(true);
-			final ConversationState state = ConversationState.builder()
-				.phase(ConversationPhase.OPTIONS)
-				.build();
-			state.setVillageRowId(ROW_ID);
-			return (boolean) method.invoke(manager, player, state);
-		} catch (final ReflectiveOperationException e) {
-			throw new RuntimeException(e);
-		}
+		final ConversationState state = ConversationState.builder()
+			.phase(ConversationPhase.OPTIONS)
+			.build();
+		state.setVillageRowId(ROW_ID);
+		return manager.canClaimStone(player, state);
 	}
 
 	private void withTier(final int tier) {

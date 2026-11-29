@@ -26,9 +26,7 @@ import com.adeptum.questai.fortify.VillageWorksStore;
 import com.adeptum.questai.quest.QuestManager;
 import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import java.lang.reflect.Method;
 import java.util.function.Predicate;
-import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -65,18 +63,11 @@ class ConversationManagerWorksTest {
 			mock(Standings.class), new DialogueFeatures(
 				new DialogueFeatures.Works(worksStore, buildable,
 					(who, rowId) -> { }), null, null));
-		try {
-			final Method method = ConversationManager.class.getDeclaredMethod(
-				"hasOpenWorks", Player.class, ConversationState.class);
-			method.setAccessible(true);
-			final ConversationState state = ConversationState.builder()
-				.phase(ConversationPhase.OPTIONS)
-				.build();
-			state.setVillageRowId(ROW_ID);
-			return (boolean) method.invoke(manager, server.addPlayer(), state);
-		} catch (final ReflectiveOperationException e) {
-			throw new RuntimeException(e);
-		}
+		final ConversationState state = ConversationState.builder()
+			.phase(ConversationPhase.OPTIONS)
+			.build();
+		state.setVillageRowId(ROW_ID);
+		return manager.hasOpenWorks(server.addPlayer(), state);
 	}
 
 	@Test

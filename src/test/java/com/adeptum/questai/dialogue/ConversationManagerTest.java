@@ -23,230 +23,182 @@ package com.adeptum.questai.dialogue;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.quest.QuestManager;
 import com.adeptum.questai.reputation.Standings;
+import com.adeptum.questai.service.QuestGenerationService;
+import com.adeptum.questai.utility.ChatClient;
+import com.adeptum.questai.utility.TickedServerMock;
+import com.adeptum.questai.villager.ChainState;
 import com.adeptum.questai.villager.VillagerProfileStore;
-import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.plugin.PluginMock;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /**
- * Tests for {@link ConversationManager} — specifically verifying that
- * the THINKING phase blocks clicks while AI responses are pending.
+ * A conversation walked through as a player clicks it: the thinking
+ * screen holds every click until the villager's line is in, and a quest
+ * offered is taken on or turned down.
  */
 class ConversationManagerTest {
 
-	@Mock private Player player;
+	private static final UUID VILLAGER = UUID.randomUUID();
 
-	private AutoCloseable mocks;
-	private ConversationManager conversationManager;
+	private TickedServerMock server;
+	private PluginMock plugin;
+	private PlayerMock player;
+	private VillagerProfileStore profiles;
+	private QuestManager quests;
+	/** What the conversations take for the time, in milliseconds. */
+	private long now = 1_000_000L;
 
 	@BeforeEach
 	void setUp() {
-		mocks = MockitoAnnotations.openMocks(this);
-		when(player.getUniqueId()).thenReturn(UUID.randomUUID());
-		conversationManager = managerWith(mock(VillagerProfileStore.class),
-			(who, quest) -> { });
-	}
-
-	private static ConversationManager managerWith(
-		final VillagerProfileStore store,
-		final BiConsumer<Player, Quest> onAccepted) {
-
-		return new ConversationManager(null, null, store,
-			new QuestGiving(mock(QuestManager.class), null, onAccepted),
-			mock(Standings.class), DialogueFeatures.NONE);
+		server = MockBukkit.mock(new TickedServerMock());
+		plugin = MockBukkit.createMockPlugin();
+		server.addSimpleWorld("village");
+		player = server.addPlayer();
+		profiles = mock(VillagerProfileStore.class);
+		quests = mock(QuestManager.class);
+		when(quests.hasRoomForQuest(any())).thenReturn(true);
 	}
 
 	@AfterEach
-	void tearDown() throws Exception {
-		mocks.close();
+	void tearDown() {
+		MockBukkit.unmock();
 	}
 
-	/**
-	 * Reproduces the original bug: DialogueGui.wordWrap (called by
-	 * createOptions → createBase → dialogueItem) throws NPE when the
-	 * dialogue text is null. This is what happens when lastAiResponse
-	 * hasn't been set yet and the GUI tries to render it.
-	 */
-	@Test
-	void wordWrapThrowsNpeOnNullText() throws Exception {
-		final Method wordWrap = DialogueGui.class.getDeclaredMethod(
-			"wordWrap", String.class, int.class);
-		wordWrap.setAccessible(true);
+	private ConversationManager managerWith(
+		final BiConsumer<Player, Quest> onAccepted) {
 
-		assertThrows(NullPointerException.class,
-			() -> {
-				try {
-					wordWrap.invoke(null, null, 40);
-				} catch (final java.lang.reflect.InvocationTargetException e) {
-					throw e.getCause();
-				}
-			},
-			"wordWrap must throw NPE when text is null");
+		final ChatClient model = prompt -> "Turnip Trouble\nThe turnips are gone.";
+		return new ConversationManager(plugin, model, profiles,
+			new QuestGiving(quests, new QuestGenerationService(plugin, model,
+				profiles), onAccepted),
+			mock(Standings.class), DialogueFeatures.NONE, () -> now);
 	}
 
-	/**
-	 * Verifies that the THINKING phase prevents the NPE above. Clicking
-	 * any slot during THINKING does nothing — no exception, no phase
-	 * change, no attempt to build a GUI with null dialogue text.
-	 */
-	@Test
-	void clickDuringThinkingPhaseIsIgnored() {
-		final ConversationState state = ConversationState.builder()
-			.phase(ConversationPhase.THINKING)
-			.npcUuid(UUID.randomUUID())
-			.npcName("Test NPC")
-			.npcProfession("FARMER")
-			.questAvailable(true)
-			.tradeable(false)
-			.build();
+	private ConversationManager manager() {
+		return managerWith((who, quest) -> { });
+	}
 
-		assertNull(state.getLastAiResponse(),
-			"lastAiResponse should be null before AI responds");
-		injectConversation(player, state);
+	private void greet(final ConversationManager manager) {
+		manager.startConversation(player, VILLAGER, "Edric Stone", "FARMER",
+			true, false, null);
+	}
+
+	/** Lets the line asked for come back, and the cooldown after it pass. */
+	private void letTheLineLand() {
+		server.getScheduler().performTicks(10);
+		now += ConversationManager.REPLY_COOLDOWN_MILLIS;
+	}
+
+	/** Walks the dialogue up to the quest's accept and reject buttons. */
+	private void offeredAQuest(final ConversationManager manager) {
+		greet(manager);
+		letTheLineLand();
+		manager.handleClick(player, DialogueGui.CENTER_SLOT);
+		manager.handleClick(player, DialogueGui.OPTION_2_SLOT);
+		letTheLineLand();
+		manager.handleClick(player, DialogueGui.CENTER_SLOT);
+		assertSame(ConversationPhase.QUEST_ACCEPT_REJECT,
+			manager.getState(player).getPhase());
+	}
+
+	private void inAChain() {
+		when(profiles.chainState(VILLAGER, player.getUniqueId()))
+			.thenReturn(new ChainState(2, 3, "First Step"));
+	}
+
+	@Test
+	void clicksWhileTheVillagerThinksAreIgnored() {
+		final ConversationManager manager = manager();
+		greet(manager);
 
 		for (final int slot : new int[]{
 			DialogueGui.OPTION_1_SLOT, DialogueGui.OPTION_2_SLOT,
 			DialogueGui.OPTION_3_SLOT, DialogueGui.OPTION_4_SLOT,
 			DialogueGui.CENTER_SLOT}) {
 
-			assertDoesNotThrow(
-				() -> conversationManager.handleClick(player, slot));
+			assertDoesNotThrow(() -> manager.handleClick(player, slot));
 		}
 
-		assertSame(ConversationPhase.THINKING, state.getPhase(),
-			"Phase must remain THINKING when AI has not responded");
-	}
-
-	/**
-	 * Verifies that GREETING phase with a non-null response would
-	 * attempt to handle the click (proving the phase gate works).
-	 * We set the response so wordWrap won't NPE, and verify the phase
-	 * advances to OPTIONS — confirming clicks ARE processed once the
-	 * AI has responded and the phase transitions from THINKING.
-	 *
-	 * <p>Note: the actual GUI creation fails without a Bukkit server,
-	 * but the phase change happens before that, proving the handler ran.
-	 */
-	@Test
-	void greetingPhaseWithResponseAdvancesToOptions() {
-		final ConversationState state = ConversationState.builder()
-			.phase(ConversationPhase.GREETING)
-			.npcUuid(UUID.randomUUID())
-			.npcName("Test NPC")
-			.npcProfession("FARMER")
-			.questAvailable(true)
-			.tradeable(false)
-			.lastAiResponse("Hello traveler!")
-			.build();
-
-		injectConversation(player, state);
-
-		// The handler sets phase to OPTIONS before calling createOptions,
-		// so even though GUI creation fails without Bukkit, the phase
-		// change proves the handler executed.
-		try {
-			conversationManager.handleClick(player, DialogueGui.CENTER_SLOT);
-		} catch (final Exception ignored) {
-			// GUI creation fails without server — expected
-		}
-
-		assertSame(ConversationPhase.OPTIONS, state.getPhase(),
-			"Phase should advance to OPTIONS after clicking Continue");
+		assertSame(ConversationPhase.THINKING, manager.getState(player).getPhase());
 	}
 
 	@Test
-	void rejectingChainStepClearsTheChain() {
-		final VillagerProfileStore store = mock(VillagerProfileStore.class);
-		conversationManager = managerWith(store, (who, quest) -> { });
+	void continuingFromTheGreetingShowsTheOptions() {
+		final ConversationManager manager = manager();
+		greet(manager);
+		letTheLineLand();
 
-		final UUID playerId = player.getUniqueId();
-		rejectQuest(2, 3);
-		verify(store).clearChain(any(), eq(playerId));
+		manager.handleClick(player, DialogueGui.CENTER_SLOT);
+
+		assertSame(ConversationPhase.OPTIONS, manager.getState(player).getPhase());
 	}
 
 	@Test
-	void rejectingPlainQuestLeavesChainsAlone() {
-		final VillagerProfileStore store = mock(VillagerProfileStore.class);
-		conversationManager = managerWith(store, (who, quest) -> { });
+	void rejectingAChainStepClearsTheChain() {
+		inAChain();
+		final ConversationManager manager = manager();
+		offeredAQuest(manager);
 
-		rejectQuest(0, 0);
-		verify(store, never()).clearChain(any(), any());
+		manager.handleClick(player, DialogueGui.OPTION_4_SLOT);
+
+		verify(profiles).clearChain(VILLAGER, player.getUniqueId());
 	}
 
 	@Test
-	void acceptingAQuestNamesItByItsTitle() {
-		answerQuest(0, 0, DialogueGui.OPTION_1_SLOT);
+	void rejectingAPlainQuestLeavesChainsAlone() {
+		final ConversationManager manager = manager();
+		offeredAQuest(manager);
 
-		verify(player).sendMessage("\u00a7aYou have accepted the quest: Test Quest");
+		manager.handleClick(player, DialogueGui.OPTION_4_SLOT);
+
+		verify(profiles, never()).clearChain(any(), any());
+		assertFalse(manager.isInConversation(player));
+	}
+
+	@Test
+	void acceptingAQuestTakesItOnAndNamesItByItsTitle() {
+		final ConversationManager manager = manager();
+		offeredAQuest(manager);
+
+		manager.handleClick(player, DialogueGui.OPTION_1_SLOT);
+
+		verify(quests).assignQuest(eq(player), any());
+		assertTrue(messages().contains(
+			"\u00a7aYou have accepted the quest: Turnip Trouble"));
 	}
 
 	/** A quest's find whose ground is loaded may be lost at once. */
 	@Test
 	void aQuestIsToldAcceptedBeforeAnythingItsAcceptingSays() {
-		conversationManager = managerWith(mock(VillagerProfileStore.class),
+		final ConversationManager manager = managerWith(
 			(who, quest) -> who.sendMessage("The trail has gone cold."));
+		offeredAQuest(manager);
+		messages();
 
-		answerQuest(0, 0, DialogueGui.OPTION_1_SLOT);
+		manager.handleClick(player, DialogueGui.OPTION_1_SLOT);
 
-		final var order = inOrder(player);
-		order.verify(player).sendMessage(
-			"\u00a7aYou have accepted the quest: Test Quest");
-		order.verify(player).sendMessage("The trail has gone cold.");
+		assertEquals(List.of("\u00a7aYou have accepted the quest: Turnip Trouble",
+			"The trail has gone cold."), messages());
 	}
 
-	private void rejectQuest(final int chainStep, final int chainLength) {
-		answerQuest(chainStep, chainLength, DialogueGui.OPTION_4_SLOT);
-	}
-
-	private void answerQuest(final int chainStep, final int chainLength,
-		final int slot) {
-
-		final var quest = new Quest();
-		quest.setTitle("Test Quest");
-		quest.setDescription("A long tale of what is to be done.");
-		quest.setChainStep(chainStep);
-		quest.setChainLength(chainLength);
-
-		final ConversationState state = ConversationState.builder()
-			.phase(ConversationPhase.QUEST_ACCEPT_REJECT)
-			.npcUuid(UUID.randomUUID())
-			.npcName("Edric Stone")
-			.npcProfession("FARMER")
-			.pendingQuest(quest)
-			.build();
-		injectConversation(player, state);
-
-		// What is under test runs before the sound plays, and the Sound
-		// registry is unavailable without a server
-		try {
-			conversationManager.handleClick(player, slot);
-		} catch (final Throwable ignored) {
-			// Expected off-server
+	private List<String> messages() {
+		final List<String> said = new ArrayList<>();
+		for (String message = player.nextMessage(); message != null;
+			message = player.nextMessage()) {
+			said.add(message);
 		}
-	}
-
-	private void injectConversation(final Player player,
-		final ConversationState state) {
-
-		try {
-			final var field = ConversationManager.class
-				.getDeclaredField("conversations");
-			field.setAccessible(true);
-			@SuppressWarnings("unchecked")
-			final var map = (java.util.Map<UUID, ConversationState>) field.get(
-				conversationManager);
-			map.put(player.getUniqueId(), state);
-		} catch (final ReflectiveOperationException e) {
-			throw new RuntimeException(e);
-		}
+		return said;
 	}
 }
