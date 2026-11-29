@@ -858,6 +858,16 @@ class WorldQuestTest {
 			prompt -> "Edric Stone", profiles, mock(VillageEventManager.class), null).onEnable();
 	}
 
+	/** As after a start that threw before its quests were set up. */
+	@Test
+	void aStopAfterAStartThatNeverRanThrowsNothing() {
+		final RandomQuestPlugin neverStarted = new RandomQuestPlugin(plugin,
+			mock(ConversationManager.class), prompt -> "Edric Stone", profiles,
+			mock(VillageEventManager.class), null);
+
+		assertDoesNotThrow(neverStarted::onDisable);
+	}
+
 	private String chestRow(final Location where, final String extra) {
 		return "chests:\n- world: " + world.getUID() + "\n  x: "
 			+ where.getBlockX() + "\n  y: " + where.getBlockY() + "\n  z: "

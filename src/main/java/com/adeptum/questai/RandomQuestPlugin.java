@@ -216,7 +216,10 @@ public class RandomQuestPlugin implements SubPlugin {
 			if (ambientGreetingTask != null) {
 				ambientGreetingTask.cancel();
 			}
-			questManager.cleanupAllQuests();
+			// Either is missing only when the start threw before setting it
+			if (questManager != null) {
+				questManager.cleanupAllQuests();
+			}
 		} finally {
 			try {
 				sightLoadedVillagers();
@@ -224,7 +227,9 @@ public class RandomQuestPlugin implements SubPlugin {
 				// After the cleanup, which forgets every chest and NPC it
 				// removes, and even when it threw, so what is still placed
 				// is on record
-				placedEntityStore.flush();
+				if (placedEntityStore != null) {
+					placedEntityStore.flush();
+				}
 			}
 		}
 	}
