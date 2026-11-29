@@ -60,6 +60,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
+import org.bukkit.entity.Zombie;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
@@ -75,6 +76,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.entity.LivingEntityMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.map.MapViewMock;
 import org.mockbukkit.mockbukkit.plugin.PluginMock;
@@ -1157,6 +1159,29 @@ class WorldQuestTest {
 		quest.getObjective().setTarget(target);
 		quest.getObjective().setAmount(3);
 		return quest;
+	}
+
+	private static void killed(final Player killer, final Zombie zombie) {
+		((LivingEntityMock) zombie).setKiller(killer);
+		zombie.damage(100);
+	}
+
+	@Test
+	void aKillQuestCountsItsPlayersKillsAndIsDoneAtItsCount() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = takeOn(player, killing("ZOMBIE"));
+		final Location near = new Location(world, 5, 64, 5);
+
+		killed(player, world.spawn(near, Zombie.class));
+		assertEquals(1, collected(player, quest));
+		killed(player, world.spawn(near, Zombie.class));
+		killed(server.addPlayer(), world.spawn(near, Zombie.class));
+		assertEquals(2, collected(player, quest));
+		killed(player, world.spawn(near, Zombie.class));
+
+		assertFalse(isActive(player, quest));
+		xp.verify(() -> ExperienceAPI.addXP(eq(player), eq("MINING"), eq(100),
+			anyString()));
 	}
 
 	@Test
