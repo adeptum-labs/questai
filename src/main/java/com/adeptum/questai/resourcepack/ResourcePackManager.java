@@ -34,9 +34,11 @@ import com.google.gson.JsonObject;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
@@ -124,9 +126,8 @@ public class ResourcePackManager implements SubPlugin {
 
 		// Save a copy for debugging / manual hosting
 		try {
-			final var packFile = new java.io.File(
-				plugin.getDataFolder(), "questai-pack.zip");
-			java.nio.file.Files.write(packFile.toPath(), packBytes);
+			final File packFile = new File(plugin.getDataFolder(), "questai-pack.zip");
+			Files.write(packFile.toPath(), packBytes);
 			plugin.getLogger().info("Saved pack to "
 				+ packFile.getAbsolutePath());
 		} catch (final IOException e) {

@@ -75,6 +75,7 @@ public class QuestManager {
 	public QuestLogBook getQuestLogBook() {
 		return questLogBook;
 	}
+
 	/**
 	 * Assigns a quest to a player, initialises BossBars, and ensures the
 	 * player has a quest log book.
@@ -326,6 +327,7 @@ public class QuestManager {
 		progress.setCurrent(progress.getCurrent() + amount);
 		return progress;
 	}
+
 	private void updateAllQuests(final Player player) {
 		final List<QuestProgress> quests = playerQuests.get(player.getUniqueId());
 		if (quests == null || quests.isEmpty()) {
@@ -425,6 +427,7 @@ public class QuestManager {
 			task.cancel();
 		}
 	}
+
 	public void noteQuestGiven(final UUID villagerId) {
 		questsGivenAt.put(villagerId, System.currentTimeMillis());
 	}

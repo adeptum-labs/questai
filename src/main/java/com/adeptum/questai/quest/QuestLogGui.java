@@ -119,6 +119,7 @@ public final class QuestLogGui {
 		}
 		return inv;
 	}
+
 	private static ItemStack questItem(final QuestProgress progress) {
 		final Quest quest = progress.getQuest();
 		final QuestObjective obj = quest.getObjective();
@@ -154,6 +155,7 @@ public final class QuestLogGui {
 		return GuiItems.item(Material.BARRIER, "\u00a7c\u00a7lAbandon Quest",
 			List.of("\u00a77Click to abandon this quest"));
 	}
+
 	private static Inventory createEmpty() {
 		final Inventory inv = createBase(List.of());
 		inv.setItem(13, GuiItems.item(Material.PAPER, "\u00a77No active quests",
@@ -161,6 +163,7 @@ public final class QuestLogGui {
 			ResourcePackManager.CMD));
 		return inv;
 	}
+
 	private static void fillBorder(final Inventory inv) {
 		final ItemStack filler = GuiItems.filler();
 		for (final int slot : BORDER_SLOTS) {

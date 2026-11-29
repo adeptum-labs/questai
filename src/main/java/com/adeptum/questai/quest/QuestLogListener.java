@@ -46,6 +46,7 @@ public class QuestLogListener implements SubPlugin {
 	public QuestLogListener(final QuestManager questManager) {
 		this.questManager = questManager;
 	}
+
 	/** Runs after a plugin guarding land has had its say, as relics do. */
 	@EventHandler(priority = EventPriority.HIGH)
 	public void onPlayerInteract(final PlayerInteractEvent event) {
@@ -60,6 +61,7 @@ public class QuestLogListener implements SubPlugin {
 		final List<QuestProgress> quests = questManager.getActiveQuests(player);
 		player.openInventory(QuestLogGui.create(quests));
 	}
+
 	/** A drop another plugin cancelled hands the book back: nothing ends. */
 	@EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
 	public void onDropQuestLogBook(final PlayerDropItemEvent event) {
@@ -78,6 +80,7 @@ public class QuestLogListener implements SubPlugin {
 				Sound.BLOCK_FIRE_EXTINGUISH, 0.8f, 1.2f);
 		}
 	}
+
 	/** Only a death that happens: one another plugin cancelled is none. */
 	@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
 	public void onPlayerDeath(final PlayerDeathEvent event) {
@@ -89,6 +92,7 @@ public class QuestLogListener implements SubPlugin {
 		event.getDrops().removeIf(questManager.getQuestLogBook()::isQuestLogBook);
 		questManager.abandonAllQuests(player);
 	}
+
 	@EventHandler
 	public void onInventoryClick(final InventoryClickEvent event) {
 		if (!QuestLogGui.isQuestLogInventory(event.getView())) {

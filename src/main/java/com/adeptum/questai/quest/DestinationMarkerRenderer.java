@@ -34,7 +34,6 @@ public final class DestinationMarkerRenderer extends MapRenderer {
 	private boolean hasRendered;
 
 	public DestinationMarkerRenderer(Location destination) {
-		super();
 		this.destination = destination;
 	}
 

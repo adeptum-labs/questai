@@ -73,7 +73,6 @@ public class AutoVillagerPlugin implements SubPlugin, VillageScanner {
 	public AutoVillagerPlugin(JavaPlugin plugin,
 		List<VillageCheckListener> villageCheckListeners) {
 
-		super();
 		this.plugin = plugin;
 		this.villageCheckListeners = List.copyOf(villageCheckListeners);
 	}

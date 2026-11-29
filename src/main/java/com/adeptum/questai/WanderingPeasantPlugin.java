@@ -70,7 +70,6 @@ public class WanderingPeasantPlugin implements SubPlugin {
 	public WanderingPeasantPlugin(JavaPlugin plugin,
 		ConversationManager conversationManager, ChatClient chatClient) {
 
-		super();
 		this.plugin = plugin;
 		this.conversationManager = conversationManager;
 		this.chatClient = chatClient;
@@ -96,6 +95,7 @@ public class WanderingPeasantPlugin implements SubPlugin {
 		peasantIds.clear();
 		peasantNames.clear();
 	}
+
 	private void trySpawnPeasant(Player player) {
 		if (ThreadLocalRandom.current().nextDouble() > SPAWN_CHANCE) {
 			return;
@@ -188,6 +188,7 @@ public class WanderingPeasantPlugin implements SubPlugin {
 		peasantIds.remove(traderId);
 		peasantNames.remove(traderId);
 	}
+
 	/**
 	 * Both hands click: only the main one talks, the other is cancelled. A
 	 * click a plugin guarding land cancelled is no click at all.

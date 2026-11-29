@@ -123,7 +123,6 @@ public class FlyingPigPlugin implements SubPlugin {
 	);
 
 	public FlyingPigPlugin(JavaPlugin plugin) {
-		super();
 		this.plugin = plugin;
 	}
 

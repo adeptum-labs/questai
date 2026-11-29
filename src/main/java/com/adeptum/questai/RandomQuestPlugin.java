@@ -61,6 +61,7 @@ import java.util.logging.Logger;
 import java.util.stream.Stream;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
@@ -343,7 +344,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			return false;
 		}
 		player.playSound(player.getLocation(),
-			org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
+			Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
 		return true;
 	}
 
@@ -401,9 +402,9 @@ public class RandomQuestPlugin implements SubPlugin {
 			"§aYou delivered the package to " + recipientName + ".");
 		recordParcelReceived(quest, player);
 		player.playSound(player.getLocation(),
-			org.bukkit.Sound.ENTITY_VILLAGER_YES, 1.0f, 1.0f);
+			Sound.ENTITY_VILLAGER_YES, 1.0f, 1.0f);
 		player.playSound(player.getLocation(),
-			org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
+			Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
 		return true;
 	}
 
@@ -535,6 +536,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			}
 		}
 	}
+
 	/** Counts what a player collecting it holds, once the pickup is in. */
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onItemPickup(EntityPickupItemEvent event) {
@@ -641,6 +643,7 @@ public class RandomQuestPlugin implements SubPlugin {
 				+ verb + ".");
 		}
 	}
+
 	/**
 	 * Takes away a treasure chest whose hunt ended while its chunk, as far
 	 * off as hunts are sent, was not loaded.

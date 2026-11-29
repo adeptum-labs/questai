@@ -20,6 +20,10 @@
 
 package com.adeptum.questai.service;
 
+import static com.adeptum.questai.model.world.quest.QuestObjective.Type.COLLECT;
+import static com.adeptum.questai.model.world.quest.QuestObjective.Type.DELIVERY;
+import static com.adeptum.questai.model.world.quest.QuestObjective.Type.KILL;
+
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.quest.QuestDestinations;
@@ -28,16 +32,11 @@ import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.Pick;
 import com.adeptum.questai.utility.SkillXp;
 import com.adeptum.questai.villager.VillagerProfileStore;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.plugin.java.JavaPlugin;
-
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
-
-import static com.adeptum.questai.model.world.quest.QuestObjective.Type.COLLECT;
-import static com.adeptum.questai.model.world.quest.QuestObjective.Type.DELIVERY;
-import static com.adeptum.questai.model.world.quest.QuestObjective.Type.KILL;
 
 /**
  * Stateless service that generates random quests and their AI descriptions.
