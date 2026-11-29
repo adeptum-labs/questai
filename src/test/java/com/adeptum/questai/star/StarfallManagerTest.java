@@ -161,6 +161,29 @@ class StarfallManagerTest {
 		tickUntilLanded();
 	}
 
+	/** Else a poll meanwhile would start a second fall over the first. */
+	@Test
+	void aFallStaysUnderWayUntilItsGroundHasLoaded() {
+		world.holdChunkLoads();
+		stars.land(anchor, impact());
+		assertTrue(stars.fallUnderWay());
+
+		world.finishChunkLoads();
+
+		assertFalse(stars.fallUnderWay());
+	}
+
+	@Test
+	void aFallWhoseGroundWouldNotLoadIsNoLongerUnderWay() {
+		world.cancelledLoad = "19,19";
+
+		stars.land(anchor, impact());
+		server.getScheduler().performTicks(10);
+
+		assertFalse(stars.fallUnderWay());
+		assertFalse(landed());
+	}
+
 	@Test
 	void onlyTheImpactsOwnChunkIsHeldOnceTheStarIsDown() {
 		stars.land(anchor, impact());

@@ -62,7 +62,10 @@ public class StarfallManager implements SubPlugin {
 	private final MobForge mobForge;
 
 	private long cooldownUntil;
-	/** True while the ground of a fall is still being looked for. */
+	/**
+	 * True while a fall is under way and its cooldown not yet started: its
+	 * ground still being looked for or loaded.
+	 */
 	private boolean seeking;
 	private BukkitTask pollTask;
 	private BukkitTask smokeTask;
@@ -103,18 +106,28 @@ public class StarfallManager implements SubPlugin {
 		seeking = true;
 		final Location from = anchor.getLocation();
 		GroundSearch.find(plugin, () -> impactCandidate(from), Starfall.MAX_IMPACT_TRIES,
-			StarfallManager::impactAt, impact -> {
-				seeking = false;
-				land(anchor, impact);
-			}, () -> seeking = false);
+			StarfallManager::impactAt, impact -> land(anchor, impact),
+			() -> seeking = false);
 	}
 
-	/** Brings the star down on the impact found, seen from the anchor. */
+	/**
+	 * Brings the star down on the impact found, seen from the anchor. The
+	 * fall stays under way while the ground round it loads, so no poll
+	 * starts a second one meanwhile.
+	 */
 	/* default */ void land(final Player anchor, final Location impact) {
 		if (plugin.isEnabled() && anchor.isOnline()
 			&& anchor.getWorld() == impact.getWorld()) {
+			seeking = true;
 			holdGroundRound(impact, () -> beginStreak(anchor, impact));
+		} else {
+			seeking = false;
 		}
+	}
+
+	/** Whether a fall is under way before its cooldown has started. */
+	/* default */ boolean fallUnderWay() {
+		return seeking;
 	}
 
 	/**
@@ -134,11 +147,16 @@ public class StarfallManager implements SubPlugin {
 		}
 		CompletableFuture.allOf(loads.toArray(CompletableFuture[]::new))
 			.whenComplete((loaded, failure) -> {
-				if (failure != null) {
-					plugin.getLogger().log(Level.WARNING,
-						"Could not load the ground round a falling star", failure);
-				} else if (plugin.isEnabled()) {
-					holdAll(loads, impact, then);
+				try {
+					if (failure != null) {
+						plugin.getLogger().log(Level.WARNING,
+							"Could not load the ground round a falling star", failure);
+					} else if (plugin.isEnabled()) {
+						holdAll(loads, impact, then);
+					}
+				} finally {
+					// Down with its cooldown started, or given up
+					seeking = false;
 				}
 			});
 	}
