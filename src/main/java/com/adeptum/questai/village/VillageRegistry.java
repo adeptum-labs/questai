@@ -273,7 +273,12 @@ public class VillageRegistry {
 			return;
 		}
 		for (final String id : alias.getKeys(false)) {
-			aliases.put(id, alias.getString(id));
+			if (alias.isString(id)) {
+				aliases.put(id, alias.getString(id));
+			} else {
+				plugin.getLogger().warning("Skipping the alias of " + id
+					+ " in village-names.yml: it names no village");
+			}
 		}
 	}
 
@@ -285,9 +290,10 @@ public class VillageRegistry {
 		}
 		final UUID worldId = UUID.fromString(world);
 		final StoredLocation centre = new StoredLocation(worldId,
-			sec.getDouble("x"), sec.getDouble("y"), sec.getDouble("z"));
+			YamlFile.readDouble(sec, "x"), YamlFile.readDouble(sec, "y"),
+			YamlFile.readDouble(sec, "z"));
 		villages.put(id, new NamedVillage(id, centre, name,
-			sec.getLong("discoveredAt")));
+			YamlFile.readLong(sec, "discoveredAt")));
 	}
 
 	private void writeTo(final YamlConfiguration cfg) {

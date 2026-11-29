@@ -217,6 +217,32 @@ class VillageRegistryTest {
 	}
 
 	@Test
+	void aRowWithACorruptCoordinateIsKeptAsFound() throws Exception {
+		final Path file = tempDir.resolve("village-names.yml");
+		Files.writeString(file, "villages:\n  east_row:\n    name: Eastmoor\n"
+			+ "    world: " + WORLD_ID + "\n    x: east\n    y: 64\n    z: 10\n");
+
+		final VillageRegistry registry = registry();
+		assertNull(registry.byRowId("east_row"),
+			"a village with no readable place must not move to the origin");
+		registry.claim(at(500, 500), "Ravenhollow");
+		registry.flush();
+
+		assertEquals("east", YamlConfiguration.loadConfiguration(file.toFile())
+			.getString("villages.east_row.x"));
+	}
+
+	@Test
+	void anAliasThatIsNotAnIdIsWarnedAbout() throws Exception {
+		Files.writeString(tempDir.resolve("village-names.yml"),
+			"aliases:\n  gone_row:\n    nested: value\n");
+
+		registry();
+
+		assertTrue(loggedAtLeast(Level.WARNING));
+	}
+
+	@Test
 	void anUnreadableRowGoesWithTheVillageAbsorbedUnderItsId()
 		throws Exception {
 
