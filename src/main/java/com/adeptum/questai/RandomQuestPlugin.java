@@ -39,6 +39,7 @@ import com.adeptum.questai.quest.QuestDestinations;
 import com.adeptum.questai.quest.QuestManager;
 import com.adeptum.questai.quest.QuestProgress;
 import com.adeptum.questai.quest.QuestTags;
+import com.adeptum.questai.quest.TreasureLoot;
 import com.adeptum.questai.relic.QuestRelic;
 import com.adeptum.questai.relic.RelicEffects;
 import com.adeptum.questai.relic.RelicItems;
@@ -51,7 +52,6 @@ import com.adeptum.questai.utility.AiChat;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.Cooldowns;
 import com.adeptum.questai.utility.Inventories;
-import com.adeptum.questai.utility.Pick;
 import com.adeptum.questai.utility.SkillXp;
 import com.adeptum.questai.villager.AmbientGreetingTask;
 import com.adeptum.questai.villager.MemoryEvent;
@@ -941,59 +941,10 @@ public class RandomQuestPlugin implements SubPlugin {
 			// Tagged first: the update writes the state back, contents too
 			QuestTags.tag(chest, quest);
 			chest.update();
-			fillTreasureLoot(chest.getInventory(),
+			TreasureLoot.fill(chest.getInventory(),
 				RelicItems.ownedRelics(player.getInventory().getContents()));
 		}
 		placedEntityStore.recordChest(loc, quest.getId());
-	}
-
-	private void fillTreasureLoot(final Inventory inv,
-		final java.util.Set<QuestRelic> owned) {
-		final var rng = ThreadLocalRandom.current();
-		final ItemStack[] common = {
-			new ItemStack(Material.IRON_INGOT, 4 + rng.nextInt(5)),
-			new ItemStack(Material.BREAD, 4 + rng.nextInt(4)),
-			new ItemStack(Material.ARROW, 8 + rng.nextInt(9)),
-			new ItemStack(Material.GOLDEN_CARROT, 2 + rng.nextInt(3)),
-			new ItemStack(Material.EMERALD, 1 + rng.nextInt(3)),
-		};
-		final ItemStack[] uncommon = {
-			new ItemStack(Material.DIAMOND, 1 + rng.nextInt(3)),
-			new ItemStack(Material.GOLDEN_APPLE, 1),
-			new ItemStack(Material.ENCHANTED_BOOK, 1),
-			new ItemStack(Material.EXPERIENCE_BOTTLE, 2 + rng.nextInt(4)),
-			new ItemStack(Material.NAME_TAG, 1),
-		};
-		final ItemStack[] rare = {
-			new ItemStack(Material.NETHERITE_SCRAP, 1),
-			new ItemStack(Material.ENCHANTED_GOLDEN_APPLE, 1),
-			new ItemStack(Material.TOTEM_OF_UNDYING, 1),
-			new ItemStack(Material.NETHER_STAR, 1),
-		};
-
-		// Always give 2-3 common drops, 1-2 uncommon, and a 15% rare
-		for (int i = 0; i < 2 + rng.nextInt(2); i++) {
-			inv.addItem(Pick.oneOf(common).clone());
-		}
-		for (int i = 0; i < 1 + rng.nextInt(2); i++) {
-			inv.addItem(Pick.oneOf(uncommon).clone());
-		}
-		addTreasureExtras(inv, rng, rare, owned);
-	}
-
-	private void addTreasureExtras(final Inventory inv,
-		final ThreadLocalRandom rng, final ItemStack[] rare,
-		final java.util.Set<QuestRelic> owned) {
-
-		if (rng.nextDouble() < RelicEffects.treasureRareChance(
-			owned.contains(QuestRelic.PROSPECTORS_CHARM))) {
-			inv.addItem(Pick.oneOf(rare).clone());
-		}
-		final QuestRelic jackpot = RelicRoll.roll(rng,
-			RelicRoll.TREASURE_JACKPOT_CHANCE, owned);
-		if (jackpot != null) {
-			inv.addItem(RelicItems.create(jackpot));
-		}
 	}
 
 	private void spawnHiddenVillager(final Quest quest, final String questTitle) {
