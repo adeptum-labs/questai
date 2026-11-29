@@ -21,6 +21,7 @@
 package com.adeptum.questai;
 
 import com.adeptum.questai.resourcepack.ResourcePackManager;
+import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
 import com.adeptum.questai.utility.Keys;
 import com.adeptum.questai.utility.RiderDisplays;
 import java.util.Collection;
@@ -41,6 +42,7 @@ import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Pig;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.ItemStack;
@@ -98,8 +100,8 @@ public class FlyingPigPlugin implements SubPlugin {
 	private final Random random = new Random();
 	private final JavaPlugin plugin;
 	/**
-	 * Every flying pig loaded, taken up as it spawns or its chunk's entities
-	 * load rather than looked for among every pig of every world.
+	 * Every flying pig loaded, taken up as it spawns, joins a world or is
+	 * named one, rather than looked for among every pig of every world.
 	 */
 	private final Set<Pig> flyingPigs = new LinkedHashSet<>();
 	/** Every flying pig's wings, each riding its pig. */
@@ -142,6 +144,29 @@ public class FlyingPigPlugin implements SubPlugin {
 	public void onEntitiesLoad(final EntitiesLoadEvent event) {
 		admitPigs(event.getEntities());
 		fittedWings.admit(event.getEntities());
+	}
+
+	/** A pig spawned or summoned with its name, or brought by a chunk. */
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onEntityAddToWorld(final EntityAddToWorldEvent event) {
+		admitPigs(List.of(event.getEntity()));
+	}
+
+	/**
+	 * A pig a name tag makes a flying pig, once the name is on: the tag is
+	 * applied only after the click has been heard.
+	 */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onNameTagged(final PlayerInteractEntityEvent event) {
+		if (event.getRightClicked() instanceof Pig pig && event.getPlayer()
+			.getInventory().getItem(event.getHand()).getType() == Material.NAME_TAG) {
+			Bukkit.getScheduler().runTask(plugin, () -> admitPigs(List.of(pig)));
+		}
+	}
+
+	/** How many flying pigs are taken up. */
+	/* default */ int flyingPigCount() {
+		return flyingPigs.size();
 	}
 
 	private void admitPigs(final Collection<? extends Entity> loaded) {

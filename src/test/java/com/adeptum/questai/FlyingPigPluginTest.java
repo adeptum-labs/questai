@@ -22,16 +22,21 @@
 package com.adeptum.questai;
 
 import com.adeptum.questai.utility.AsyncChunkWorldMock;
+import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.entity.Pig;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -94,5 +99,42 @@ class FlyingPigPluginTest {
 		pigs.onEnable();
 
 		assertFalse(flown(flyingPig()));
+	}
+
+	@Test
+	void aFlyingPigJoiningTheWorldIsFlown() {
+		pigs.onEnable();
+		final Pig pig = flyingPig();
+
+		pigs.onEntityAddToWorld(new EntityAddToWorldEvent(pig, world));
+
+		assertTrue(flown(pig));
+	}
+
+	@Test
+	void aPigNameTaggedAFlyingPigIsFlown() {
+		pigs.onEnable();
+		final Pig pig = world.spawn(new Location(world, 0, 80, 0), Pig.class);
+		final PlayerMock player = server.addPlayer();
+		player.getInventory().setItemInMainHand(new ItemStack(Material.NAME_TAG));
+
+		pigs.onNameTagged(new PlayerInteractEntityEvent(player, pig));
+		pig.customName(Component.text("Flying Pig"));
+
+		assertTrue(flown(pig));
+	}
+
+	@Test
+	void aFlyingPigDeadOrRenamedIsLetGo() {
+		final Pig dead = flyingPig();
+		final Pig renamed = flyingPig();
+		pigs.onEnable();
+		assertEquals(2, pigs.flyingPigCount());
+
+		dead.remove();
+		renamed.customName(Component.text("Porky"));
+		server.getScheduler().performTicks(4);
+
+		assertEquals(0, pigs.flyingPigCount());
 	}
 }
