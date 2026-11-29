@@ -81,4 +81,21 @@ class WanderingPeasantPluginTest {
 		verify(conversations, times(1)).startConversation(any(), any(), any(),
 			any(), anyBoolean(), anyBoolean(), any());
 	}
+
+	@Test
+	void aClickAnotherPluginCancelledDoesNotTalk() {
+		final PlayerMock player = server.addPlayer();
+		assertTrue(peasants.summonPeasant(player));
+		final WanderingTrader peasant =
+			world.getEntitiesByClass(WanderingTrader.class).iterator().next();
+		server.getPluginManager().registerEvents(peasants,
+			MockBukkit.createMockPlugin());
+		final PlayerInteractEntityEvent click =
+			new PlayerInteractEntityEvent(player, peasant, EquipmentSlot.HAND);
+		click.setCancelled(true);
+
+		server.getPluginManager().callEvent(click);
+
+		verifyNoInteractions(conversations);
+	}
 }

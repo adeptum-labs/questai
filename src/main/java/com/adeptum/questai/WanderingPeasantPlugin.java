@@ -187,8 +187,11 @@ public class WanderingPeasantPlugin implements SubPlugin {
 		peasantIds.remove(traderId);
 		peasantNames.remove(traderId);
 	}
-	/** Both hands click: only the main one talks, the other is cancelled. */
-	@EventHandler(priority = EventPriority.HIGH)
+	/**
+	 * Both hands click: only the main one talks, the other is cancelled. A
+	 * click a plugin guarding land cancelled is no click at all.
+	 */
+	@EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
 	public void onTraderInteract(PlayerInteractEntityEvent event) {
 		final Entity clicked = event.getRightClicked();
 		if (!peasantIds.contains(clicked.getUniqueId())) {

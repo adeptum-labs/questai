@@ -49,8 +49,10 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Villager;
 import org.bukkit.entity.ZombieVillager;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
@@ -469,6 +471,22 @@ class VillagerLifecycleTest {
 		assertEquals(List.of(true), profiledAtDeath);
 		assertFalse(profiles.hasProfile(villager.getUniqueId()),
 			"the dead are forgotten once their body is gone");
+	}
+
+	/** Such as a region where mobs may not spawn, or an entity limit. */
+	@Test
+	void aVillagerSpawnAnotherPluginCancelledIsNotNamed() {
+		server.getPluginManager().registerEvents(new Listener() {
+			@EventHandler(priority = EventPriority.HIGHEST)
+			public void onCreatureSpawn(final CreatureSpawnEvent event) {
+				event.setCancelled(true);
+			}
+		}, plugin);
+
+		world.spawn(at(0, 0), Villager.class);
+		settle();
+
+		assertEquals(0, asked.get());
 	}
 
 	/** Zombified or struck into a witch, removed by a plugin, or discarded. */

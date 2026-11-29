@@ -256,6 +256,24 @@ class WorldQuestTest {
 		return event;
 	}
 
+	/** Such as a plugin guarding the land the villager stands on. */
+	@Test
+	void aClickAnotherPluginCancelledNeitherSellsNorTalks() {
+		final Player player = server.addPlayer();
+		final Villager villager =
+			villagerNamed("Edric Stone", new Location(world, 0, 64, 0));
+		player.getInventory().setItemInMainHand(StarFragment.create());
+		final PlayerInteractEntityEvent click =
+			new PlayerInteractEntityEvent(player, villager, EquipmentSlot.HAND);
+		click.setCancelled(true);
+
+		server.getPluginManager().callEvent(click);
+
+		assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
+		verify(conversations, never()).startConversation(any(), any(), any(),
+			any(), anyBoolean(), anyBoolean(), any());
+	}
+
 	@Test
 	void theOffHandOfAClickOnTheHiddenVillagerIsCancelledAndFindsNothing() {
 		final Player player = server.addPlayer();

@@ -214,8 +214,10 @@ public class RandomQuestPlugin implements SubPlugin {
 	 * is cancelled too, or the server would trade or interact on it. One
 	 * the model has not named yet talks under a stand-in name meanwhile, so
 	 * its trades still go through the dialogue and the standing it asks.
+	 * Runs after a plugin guarding land has had its say: a click it
+	 * cancelled is no click at all.
 	 */
-	@EventHandler
+	@EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
 	public void onVillagerClick(PlayerInteractEntityEvent event) {
 		if (!(event.getRightClicked() instanceof Villager villager)) {
 			return;
@@ -482,7 +484,8 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 	}
 
-	@EventHandler
+	/** Only a spawn that goes through: a cancelled one has none to name. */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onCreatureSpawn(CreatureSpawnEvent event) {
 		if (!(event.getEntity() instanceof Villager villager)
 			|| QuestTags.questIdOf(villager) != null) {
