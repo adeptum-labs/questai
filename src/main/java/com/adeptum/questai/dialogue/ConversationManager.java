@@ -145,6 +145,11 @@ public class ConversationManager {
 
 		conversations.put(player.getUniqueId(), state);
 		player.openInventory(DialogueGui.createThinking(npcName, profession));
+		// Another plugin may keep the window shut: then there is no dialogue
+		if (!DialogueGui.isDialogueInventory(player.getOpenInventory())) {
+			conversations.remove(player.getUniqueId());
+			return;
+		}
 		player.playSound(player.getLocation(),
 			Sound.ENTITY_VILLAGER_AMBIENT, 1.0f, 1.0f);
 

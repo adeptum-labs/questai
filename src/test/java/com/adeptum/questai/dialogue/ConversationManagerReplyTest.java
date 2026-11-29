@@ -29,6 +29,9 @@ import com.adeptum.questai.utility.TickedServerMock;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
 import org.junit.jupiter.api.AfterEach;
@@ -158,6 +161,21 @@ class ConversationManagerReplyTest {
 			"Edric's window must stay open");
 		assertSame(edric, manager.getState(player));
 		assertEquals("Hello there, traveler.", edric.getLastAiResponse());
+	}
+
+	@Test
+	void aDialogueWhoseWindowAnotherPluginKeptShutIsNone() {
+		final ConversationManager manager = manager();
+		server.getPluginManager().registerEvent(InventoryOpenEvent.class,
+			new Listener() { }, EventPriority.HIGHEST,
+			(listener, event) -> ((InventoryOpenEvent) event).setCancelled(true),
+			plugin);
+
+		talk(manager, player, "Aldric Vale");
+		letRepliesLand();
+
+		assertFalse(manager.isInConversation(player));
+		assertEquals(0, asked.get());
 	}
 
 	@Test
