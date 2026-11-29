@@ -27,6 +27,7 @@ import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.quest.QuestTags;
 import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.star.StarFragment;
+import com.adeptum.questai.star.Starfall;
 import com.adeptum.questai.utility.AsyncChunkWorldMock;
 import com.adeptum.questai.utility.GuiItems;
 import com.adeptum.questai.utility.TickedServerMock;
@@ -552,8 +553,8 @@ class WorldQuestTest {
 	}
 
 	@Test
-	void aFragmentIsKeptWhenItsRewardFails() {
-		final Player player = server.addPlayer();
+	void aFragmentIsHandedBackWhenItsRewardFails() {
+		final PlayerMock player = server.addPlayer();
 		final Villager buyer =
 			villagerNamed("Edric Stone", new Location(world, 0, 64, 0));
 		player.getInventory().setItemInMainHand(StarFragment.create());
@@ -561,39 +562,64 @@ class WorldQuestTest {
 
 		click(player, buyer);
 
-		assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
+		assertEquals(1, fragmentsHeldBy(player));
+		assertTrue(messages(player).contains(
+			"§eThe villager cannot take the fragment just now and hands it back."));
 	}
 
 	@Test
-	void aFragmentSoldIsTaken() {
+	void aFragmentSoldTakesExactlyOneAndPays() {
 		final Player player = server.addPlayer();
 		final Villager buyer =
 			villagerNamed("Edric Stone", new Location(world, 0, 64, 0));
-		player.getInventory().setItemInMainHand(StarFragment.create());
+		final ItemStack fragments = StarFragment.create();
+		fragments.setAmount(2);
+		player.getInventory().setItemInMainHand(fragments);
 
 		click(player, buyer);
 
-		assertTrue(player.getInventory().getItemInMainHand().isEmpty());
+		assertEquals(1, fragmentsHeldBy(player));
+		xp.verify(() -> ExperienceAPI.addXP(eq(player), anyString(),
+			eq(Starfall.SELL_XP), anyString()));
 	}
 
-	/** The fragment is taken from the hand as it is once paid for. */
+	/** Whatever runs on the payment cannot leave it paid for nothing. */
 	@Test
-	void aFragmentSoldIsTakenFromTheHandAsItIsAfterThePayment() {
+	void aFragmentIsTakenBeforeItIsPaidFor() {
 		final Player player = server.addPlayer();
 		final Villager buyer =
 			villagerNamed("Edric Stone", new Location(world, 0, 64, 0));
 		player.getInventory().setItemInMainHand(StarFragment.create());
+		final List<Integer> heldAtPayment = new ArrayList<>();
 		xp.when(() -> ExperienceAPI.addXP(any(Player.class), anyString(),
 			anyInt(), anyString())).thenAnswer(payment -> {
-				final ItemStack restacked = StarFragment.create();
-				restacked.setAmount(2);
-				player.getInventory().setItemInMainHand(restacked);
+				heldAtPayment.add(fragmentsHeldBy(player));
 				return null;
 			});
 
 		click(player, buyer);
 
-		assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
+		assertEquals(List.of(0), heldAtPayment);
+		assertEquals(0, fragmentsHeldBy(player));
+	}
+
+	@Test
+	void noFragmentInHandIsNothingToPayFor() {
+		final Player player = server.addPlayer();
+		final Villager buyer =
+			villagerNamed("Edric Stone", new Location(world, 0, 64, 0));
+
+		click(player, buyer);
+
+		xp.verifyNoInteractions();
+	}
+
+	private static int fragmentsHeldBy(final Player player) {
+		return Arrays.stream(player.getInventory().getContents())
+			.filter(Objects::nonNull)
+			.filter(StarFragment::isFragment)
+			.mapToInt(ItemStack::getAmount)
+			.sum();
 	}
 
 	@Test

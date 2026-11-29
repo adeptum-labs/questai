@@ -580,17 +580,20 @@ public class RandomQuestPlugin implements SubPlugin {
 	/**
 	 * Buys a star fragment held in the player's main hand: pays a hefty
 	 * reward, consumes it, remembers the sale and rolls a boosted relic. The
-	 * fragment is taken only once paid for, so a payment that fails leaves
-	 * the player holding it and nothing to give back.
+	 * fragment is taken before it is paid for, so nothing a payment runs can
+	 * leave it paid for and kept; a payment that fails hands it back.
 	 *
 	 * @return true when the click was a fragment offered
 	 */
 	private boolean trySellFragment(final Player player, final Villager villager,
 		final String name) {
 
-		if (!StarFragment.isFragment(player.getInventory().getItemInMainHand())) {
+		final ItemStack hand = player.getInventory().getItemInMainHand();
+		if (!StarFragment.isFragment(hand)) {
 			return false;
 		}
+		final ItemStack fragment = hand.asOne();
+		hand.setAmount(hand.getAmount() - 1);
 		final String skill =
 			SkillXp.randomRewardSkill(ThreadLocalRandom.current());
 		try {
@@ -598,13 +601,10 @@ public class RandomQuestPlugin implements SubPlugin {
 		} catch (final RuntimeException e) {
 			plugin.getLogger().log(Level.WARNING, "[RandomQuestPlugin] Could not"
 				+ " pay " + player.getName() + " for a star fragment", e);
-			player.sendMessage("§eThe villager cannot take the fragment just now.");
+			Inventories.giveOrDrop(player, fragment);
+			player.sendMessage("§eThe villager cannot take the fragment just now"
+				+ " and hands it back.");
 			return true;
-		}
-		// Read again: whatever ran on the payment may have changed the hand
-		final ItemStack hand = player.getInventory().getItemInMainHand();
-		if (StarFragment.isFragment(hand)) {
-			hand.setAmount(hand.getAmount() - 1);
 		}
 
 		player.sendMessage("§b" + name + " turns the fragment over in wonder"
