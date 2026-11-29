@@ -1,5 +1,5 @@
 <p align="center">
-	<img src="docs/assets/questai-logo.svg" alt="QuestAI logo">
+	<img src="docs/assets/questai-banner.png" alt="QuestAI banner">
 </p>
 
 # QuestAI
