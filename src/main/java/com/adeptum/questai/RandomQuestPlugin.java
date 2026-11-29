@@ -62,6 +62,7 @@ import java.util.stream.Stream;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
 import org.bukkit.block.DoubleChest;
 import org.bukkit.entity.Entity;
@@ -70,7 +71,10 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
@@ -278,6 +282,51 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 	}
 
+	/**
+	 * Completes a hunt whose hunter breaks the chest instead, the loot
+	 * spilling out for them, and calls off one whose chest someone else
+	 * broke: it can no longer be found.
+	 */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onTreasureBroken(BlockBreakEvent event) {
+		final UUID questId = treasureQuestOf(event.getBlock());
+		if (questId == null) {
+			return;
+		}
+		final QuestProgress hunt = questManager.findQuest(event.getPlayer(), questId);
+		if (hunt == null || !completeFound(event.getPlayer(), hunt)) {
+			callOffHuntFor(questId);
+		}
+		placedEntityStore.forget(PlacedEntityStore.Kind.CHEST,
+			event.getBlock().getLocation());
+	}
+
+	/** Calls off the hunts whose chest an explosion took. */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onEntityExplode(EntityExplodeEvent event) {
+		event.blockList().forEach(this::treasureBlownUp);
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onBlockExplode(BlockExplodeEvent event) {
+		event.blockList().forEach(this::treasureBlownUp);
+	}
+
+	private void treasureBlownUp(final Block block) {
+		final UUID questId = treasureQuestOf(block);
+		if (questId != null) {
+			callOffHuntFor(questId);
+			placedEntityStore.forget(PlacedEntityStore.Kind.CHEST, block.getLocation());
+		}
+	}
+
+	/** The hunt a treasure chest was placed for, or null for any other block. */
+	private static UUID treasureQuestOf(final Block block) {
+		return block.getType() == Material.CHEST
+			&& block.getState() instanceof Chest chest ? QuestTags.questIdOf(chest)
+			: null;
+	}
+
 	private static List<Chest> chestsOf(final InventoryHolder holder) {
 		if (holder instanceof DoubleChest both) {
 			return Stream.of(both.getLeftSide(), both.getRightSide())
@@ -465,6 +514,11 @@ public class RandomQuestPlugin implements SubPlugin {
 		callOff(quest -> quest.getObjective().getType() == DELIVERY
 			&& recipientId.equals(quest.getRecipientUuid()),
 			"§cThe recipient of your delivery '%s' is gone.");
+	}
+
+	private void callOffHuntFor(final UUID questId) {
+		callOff(quest -> quest.getId().equals(questId),
+			"§cThe treasure your quest '%s' sought is gone.");
 	}
 
 	/** Calls off the search for a hidden villager gone before it is found. */

@@ -53,11 +53,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.ExplosionResult;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Chest;
 import org.bukkit.block.DoubleChest;
+import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
@@ -67,7 +69,9 @@ import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
@@ -868,6 +872,52 @@ class WorldQuestTest {
 			said.add(message);
 		}
 		return said;
+	}
+
+	@Test
+	void aHunterBreakingTheirChestFindsItAllTheSame() {
+		final Player player = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		final Quest quest = takeOn(player, QuestObjective.Type.TREASURE,
+			destination);
+
+		server.getPluginManager().callEvent(
+			new BlockBreakEvent(destination.getBlock(), player));
+
+		assertFalse(isActive(player, quest));
+		xp.verify(() -> ExperienceAPI.addXP(eq(player), eq("MINING"), eq(100),
+			anyString()));
+	}
+
+	@Test
+	void aChestBrokenBySomeoneElseCallsTheHuntOff() {
+		final PlayerMock hunter = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		final Quest quest = takeOn(hunter, QuestObjective.Type.TREASURE,
+			destination);
+
+		server.getPluginManager().callEvent(
+			new BlockBreakEvent(destination.getBlock(), server.addPlayer()));
+
+		assertFalse(isActive(hunter, quest));
+		assertEquals(0, count(hunter, Material.FILLED_MAP));
+		assertTrue(messages(hunter).stream().anyMatch(m -> m.contains("Far Away")));
+		xp.verifyNoInteractions();
+	}
+
+	@Test
+	void aChestBlownUpCallsTheHuntOff() {
+		final Player hunter = server.addPlayer();
+		final Location destination = new Location(world, 900, 64, 900);
+		final Quest quest = takeOn(hunter, QuestObjective.Type.TREASURE,
+			destination);
+
+		server.getPluginManager().callEvent(new EntityExplodeEvent(
+			world.spawn(destination, Creeper.class), destination,
+			new ArrayList<>(List.of(destination.getBlock())), 1.0f,
+			ExplosionResult.DESTROY));
+
+		assertFalse(isActive(hunter, quest));
 	}
 
 	@Test
