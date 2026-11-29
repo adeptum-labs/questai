@@ -580,9 +580,10 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
-	 * Completes a collect quest and takes its items. What another quest for
-	 * the item held on taking it on, and goes in with these, leaves that
-	 * quest's baseline: it was handed in, not set down.
+	 * Completes a collect quest and takes its items. Another quest for the
+	 * item keeps its baseline only as far as the player still holds it:
+	 * what went in with these was handed in, not set down, and what is left
+	 * of a stock held before both quests still pays neither.
 	 */
 	private void handIn(final Player player, final QuestProgress progress,
 		final Material material) {
@@ -592,9 +593,10 @@ public class RandomQuestPlugin implements SubPlugin {
 			+ objective.getAmount() + " " + objective.getTarget() + "(s).")) {
 			return;
 		}
-		final int taken = Inventories.take(player, material, objective.getAmount());
+		Inventories.take(player, material, objective.getAmount());
+		final int held = Inventories.count(player, material);
 		for (final QuestProgress other : collecting(player, material)) {
-			other.setHeldOnAccept(Math.max(0, other.getHeldOnAccept() - taken));
+			other.setHeldOnAccept(Math.min(other.getHeldOnAccept(), held));
 		}
 	}
 

@@ -433,6 +433,21 @@ class WorldQuestTest {
 		assertEquals(0, held(player, Material.OAK_LOG));
 	}
 
+	@Test
+	void aStockHeldBeforeBothQuestsPaysNeitherOfThem() {
+		final Player player = server.addPlayer();
+		player.getInventory().addItem(new ItemStack(Material.OAK_LOG, 50));
+		final Quest first = collecting(player, Material.OAK_LOG, 5);
+		final Quest second = collecting(player, Material.OAK_LOG, 5);
+
+		pickUp(player, Material.OAK_LOG, 5, 5);
+
+		assertFalse(isActive(player, first));
+		assertTrue(isActive(player, second));
+		assertEquals(0, collected(player, second));
+		assertEquals(50, held(player, Material.OAK_LOG));
+	}
+
 	/** What the second quest held on accepting went to the first. */
 	@Test
 	void aQuestTakenOnMidwayCountsWhatComesAfterTheFirstIsHandedIn() {
