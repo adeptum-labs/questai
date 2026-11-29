@@ -232,6 +232,11 @@ class WorldQuestTest {
 			.filter(item -> item != null && item.getType() == type).count();
 	}
 
+	private void abandonFirst(final Player player) {
+		questSystem.manager().abandonQuest(player, questSystem.manager()
+			.getActiveQuests(player).get(0).getQuest().getId());
+	}
+
 	private boolean isActive(final Player player, final Quest quest) {
 		return questSystem.manager().getActiveQuests(player).stream()
 			.anyMatch(progress -> progress.getQuest() == quest);
@@ -896,7 +901,7 @@ class WorldQuestTest {
 		takeOn(player, QuestObjective.Type.FIND_NPC, destination);
 		final Villager hidden = hiddenVillagerAt(destination);
 
-		questSystem.manager().abandonQuest(player, 0);
+		abandonFirst(player);
 
 		assertFalse(hidden.isValid());
 	}
@@ -951,7 +956,7 @@ class WorldQuestTest {
 		final Location destination = new Location(world, 900, 64, 900);
 		takeOn(player, QuestObjective.Type.TREASURE, destination);
 
-		questSystem.manager().abandonQuest(player, 0);
+		abandonFirst(player);
 
 		assertEquals(Material.AIR, destination.getBlock().getType());
 	}
@@ -974,7 +979,7 @@ class WorldQuestTest {
 		final Location destination = new Location(world, 900, 64, 900);
 		takeOn(player, QuestObjective.Type.TREASURE, destination);
 		unload(destination);
-		questSystem.manager().abandonQuest(player, 0);
+		abandonFirst(player);
 		chestAt(destination);
 
 		chunkLoads(destination);
@@ -1001,7 +1006,7 @@ class WorldQuestTest {
 		takeOn(player, QuestObjective.Type.TREASURE, destination);
 		putOwnChest(destination);
 
-		questSystem.manager().abandonQuest(player, 0);
+		abandonFirst(player);
 
 		assertOwnChestStands(destination);
 	}
@@ -1250,7 +1255,7 @@ class WorldQuestTest {
 		final Player player = server.addPlayer();
 		final Quest step = takeOn(player, chainStep(player, killing("ZOMBIE")));
 
-		questSystem.manager().abandonQuest(player, 0);
+		abandonFirst(player);
 
 		assertFalse(chainKept(step, player));
 	}
@@ -1331,7 +1336,7 @@ class WorldQuestTest {
 		final Quest kept = takeOn(player, QuestObjective.Type.TREASURE,
 			new Location(world, -900, 64, 900));
 
-		questSystem.manager().abandonQuest(player, 0);
+		abandonFirst(player);
 
 		assertEquals(1, count(player, Material.FILLED_MAP));
 		assertEquals(kept.getId(), Arrays.stream(player.getInventory().getContents())

@@ -178,7 +178,7 @@ class QuestManagerTest {
 		questManager.assignQuest(player, quest);
 		assertTrue(questManager.isLive(quest.getId()));
 
-		questManager.abandonQuest(player, 0);
+		questManager.abandonQuest(player, quest.getId());
 
 		assertFalse(questManager.isLive(quest.getId()));
 	}
@@ -254,13 +254,13 @@ class QuestManagerTest {
 		assertFalse(questManager.completeQuest(player, quest));
 	}
 	@Test
-	void abandonQuestByIndexRemovesCorrectQuest() {
+	void abandonQuestRemovesThatQuest() {
 		final Quest zombie = createKillQuest(5, "ZOMBIE");
 		final Quest skeleton = createKillQuest(3, "SKELETON");
 		questManager.assignQuest(player, zombie);
 		questManager.assignQuest(player, skeleton);
 
-		final Quest abandoned = questManager.abandonQuest(player, 0);
+		final Quest abandoned = questManager.abandonQuest(player, zombie.getId());
 		assertSame(zombie, abandoned);
 
 		final List<QuestProgress> remaining = questManager.getActiveQuests(player);
@@ -270,9 +270,10 @@ class QuestManagerTest {
 
 	@Test
 	void abandonLastQuestCleansUpCompletely() {
-		questManager.assignQuest(player, createKillQuest(5, "ZOMBIE"));
+		final Quest quest = createKillQuest(5, "ZOMBIE");
+		questManager.assignQuest(player, quest);
 
-		final Quest abandoned = questManager.abandonQuest(player, 0);
+		final Quest abandoned = questManager.abandonQuest(player, quest.getId());
 		assertNotNull(abandoned);
 		assertFalse(questManager.hasActiveQuest(player));
 		verify(bossBar1).removePlayer(player);
@@ -286,7 +287,7 @@ class QuestManagerTest {
 
 		final Quest quest = createKillQuest(5, "ZOMBIE");
 		questManager.assignQuest(player, quest);
-		questManager.abandonQuest(player, 0);
+		questManager.abandonQuest(player, quest.getId());
 
 		verify(cleanup).clear(player, quest);
 		verify(cleanup).breakChain(player, quest);
@@ -320,11 +321,11 @@ class QuestManagerTest {
 	}
 
 	@Test
-	void abandonQuestReturnsNullForInvalidIndex() {
+	void abandonQuestReturnsNullForAQuestThePlayerIsNotOn() {
 		questManager.assignQuest(player, createKillQuest(5, "ZOMBIE"));
 
-		assertNull(questManager.abandonQuest(player, -1));
-		assertNull(questManager.abandonQuest(player, 5));
+		assertNull(questManager.abandonQuest(player, UUID.randomUUID()));
+		assertTrue(questManager.hasActiveQuest(player));
 	}
 	@Test
 	void abandonAllQuestsReturnsAllQuests() {

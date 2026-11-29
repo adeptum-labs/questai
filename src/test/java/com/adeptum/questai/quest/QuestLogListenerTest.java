@@ -198,6 +198,19 @@ class QuestLogListenerTest {
 			"the log shows what is left");
 	}
 
+	/** Such as one expired or completed meanwhile. */
+	@Test
+	void aQuestEndedWhileTheLogWasOpenLeavesItsNeighbourAlone() {
+		final Quest first = takeOn("Turnip Trouble");
+		final Quest second = takeOn("Beet Blight");
+		player.openInventory(QuestLogGui.create(quests.getActiveQuests(player)));
+		quests.completeQuest(player, first);
+
+		clickLog(QuestLogGui.ABANDON_START_SLOT);
+
+		assertTrue(isActive(second));
+	}
+
 	@Test
 	void theLastQuestAbandonedClosesTheLog() {
 		takeOn("Turnip Trouble");

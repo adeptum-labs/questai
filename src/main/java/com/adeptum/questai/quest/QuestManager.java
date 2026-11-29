@@ -173,18 +173,19 @@ public class QuestManager {
 	}
 
 	/**
-	 * Abandons a specific quest by index. Cleans up boss bars and
-	 * spawned quest entities. Removes the quest log book if no quests remain.
+	 * Abandons a specific quest. Cleans up boss bars and spawned quest
+	 * entities. Removes the quest log book if no quests remain.
 	 *
-	 * @return the abandoned quest, or null if index is invalid
+	 * @return the abandoned quest, or null if the player is not on it
 	 */
-	public Quest abandonQuest(final Player player, final int questIndex) {
+	public Quest abandonQuest(final Player player, final UUID questId) {
 		final List<QuestProgress> quests = playerQuests.get(player.getUniqueId());
-		if (quests == null || questIndex < 0 || questIndex >= quests.size()) {
+		final QuestProgress progress = findQuest(player, questId);
+		if (progress == null) {
 			return null;
 		}
 
-		final QuestProgress progress = quests.remove(questIndex);
+		quests.remove(progress);
 		final Quest quest = progress.getQuest();
 		removeBossBars(player, progress);
 		giveUp(player, quest);

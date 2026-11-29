@@ -21,6 +21,7 @@
 package com.adeptum.questai.quest;
 
 import java.util.List;
+import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -107,13 +108,13 @@ public class QuestLogListener implements Listener {
 			return;
 		}
 
-		final int questIndex = QuestLogGui.abandonSlotToIndex(event.getRawSlot());
-		if (questIndex < 0) {
+		final UUID questId = QuestLogGui.questAt(event.getView(), event.getRawSlot());
+		if (questId == null) {
 			return;
 		}
 
 		final Player player = (Player) event.getWhoClicked();
-		final var quest = questManager.abandonQuest(player, questIndex);
+		final var quest = questManager.abandonQuest(player, questId);
 		if (quest != null) {
 			player.sendMessage("\u00a7cYou have abandoned the quest: "
 				+ quest.getTitle());

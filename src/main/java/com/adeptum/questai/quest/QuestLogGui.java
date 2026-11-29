@@ -25,6 +25,7 @@ import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.resourcepack.ResourcePackManager;
 import com.adeptum.questai.utility.GuiItems;
 import java.util.List;
+import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.inventory.Inventory;
@@ -60,12 +61,14 @@ public final class QuestLogGui {
 	}
 
 	/**
-	 * Converts a raw inventory slot to a quest index, or -1 if the slot
-	 * is not an abandon button.
+	 * The quest whose abandon button the slot of this log is, or null for
+	 * any other slot or window. The log keeps the quests it was opened
+	 * with: one that ended while it was open is no neighbour's button.
 	 */
-	public static int abandonSlotToIndex(final int slot) {
+	public static UUID questAt(final InventoryView view, final int slot) {
 		final int index = slot - ABANDON_START_SLOT;
-		return index >= 0 && index < MAX_DISPLAY ? index : -1;
+		return view.getTopInventory().getHolder() instanceof QuestLogHolder log
+			&& index >= 0 && index < log.shown.size() ? log.shown.get(index) : null;
 	}
 
 	/**
@@ -79,7 +82,12 @@ public final class QuestLogGui {
 
 	/** Marker holder identifying quest log inventories. */
 	private static final class QuestLogHolder implements InventoryHolder {
+		private final List<UUID> shown;
 		private Inventory inventory;
+
+		private QuestLogHolder(final List<UUID> shown) {
+			this.shown = shown;
+		}
 
 		@Override
 		public Inventory getInventory() {
@@ -87,8 +95,8 @@ public final class QuestLogGui {
 		}
 	}
 
-	private static Inventory createBase() {
-		final QuestLogHolder holder = new QuestLogHolder();
+	private static Inventory createBase(final List<UUID> shown) {
+		final QuestLogHolder holder = new QuestLogHolder(shown);
 		final Inventory inv = Bukkit.createInventory(holder, ROWS, TITLE);
 		holder.inventory = inv;
 		fillBorder(inv);
@@ -100,11 +108,12 @@ public final class QuestLogGui {
 			return createEmpty();
 		}
 
-		final Inventory inv = createBase();
-
-		final int count = Math.min(quests.size(), MAX_DISPLAY);
-		for (int i = 0; i < count; i++) {
-			final QuestProgress progress = quests.get(i);
+		final List<QuestProgress> shown =
+			quests.subList(0, Math.min(quests.size(), MAX_DISPLAY));
+		final Inventory inv = createBase(shown.stream()
+			.map(progress -> progress.getQuest().getId()).toList());
+		for (int i = 0; i < shown.size(); i++) {
+			final QuestProgress progress = shown.get(i);
 			inv.setItem(QUEST_START_SLOT + i, questItem(progress));
 			inv.setItem(ABANDON_START_SLOT + i, abandonButton());
 		}
@@ -146,7 +155,7 @@ public final class QuestLogGui {
 			List.of("\u00a77Click to abandon this quest"));
 	}
 	private static Inventory createEmpty() {
-		final Inventory inv = createBase();
+		final Inventory inv = createBase(List.of());
 		inv.setItem(13, GuiItems.item(Material.PAPER, "\u00a77No active quests",
 			List.of("\u00a77Talk to villagers to discover quests!"),
 			ResourcePackManager.CMD));
