@@ -51,6 +51,8 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -891,7 +893,8 @@ class WorldQuestTest {
 
 		assertEquals(0, asked.get(), "no name is asked for");
 		assertFalse(profiles.hasProfile(hidden.getUniqueId()));
-		assertEquals("§6Hidden NPC: Hidden NPC", hidden.getCustomName());
+		assertEquals(Component.text("Hidden NPC", NamedTextColor.GOLD),
+			hidden.customName());
 	}
 
 	@Test

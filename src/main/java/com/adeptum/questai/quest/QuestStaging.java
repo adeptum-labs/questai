@@ -28,6 +28,7 @@ import com.adeptum.questai.relic.RelicItems;
 import com.adeptum.questai.utility.Inventories;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -94,7 +95,7 @@ public final class QuestStaging implements QuestCleanup {
 			spawnTreasureChest(quest, player);
 			Inventories.giveOrDrop(player, createMapItem(quest, "Treasure Hunt"));
 		} else {
-			spawnHiddenVillager(quest, "Hidden NPC");
+			spawnHiddenVillager(quest);
 			Inventories.giveOrDrop(player, createMapItem(quest, "Find NPC"));
 		}
 	}
@@ -131,9 +132,7 @@ public final class QuestStaging implements QuestCleanup {
 		}
 
 		QuestTags.removeFrom(player.getInventory(), quest);
-		if (quest.getVillagerUuid() != null) {
-			questManager.forgetQuestGiven(quest.getVillagerUuid());
-		}
+		questManager.forgetQuestGiven(quest.getVillagerUuid());
 	}
 
 	@Override
@@ -156,12 +155,12 @@ public final class QuestStaging implements QuestCleanup {
 		placed.recordChest(loc, quest.getId());
 	}
 
-	private void spawnHiddenVillager(final Quest quest, final String questTitle) {
+	private void spawnHiddenVillager(final Quest quest) {
 		final Location loc = quest.getDestination();
 		final Villager hidden = loc.getWorld().spawn(loc, Villager.class, v -> {
 			QuestTags.tag(v, quest);
 			v.setPersistent(true);
-			v.customName(Component.text("§6Hidden NPC: " + questTitle));
+			v.customName(Component.text("Hidden NPC", NamedTextColor.GOLD));
 			v.setCustomNameVisible(true);
 			v.setProfession(Villager.Profession.NITWIT);
 		});

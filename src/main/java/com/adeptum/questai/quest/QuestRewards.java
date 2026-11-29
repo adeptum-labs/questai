@@ -87,18 +87,15 @@ public final class QuestRewards {
 		QuestTags.removeFrom(player.getInventory(), quest);
 		questManager.forgetQuestGiven(quest.getVillagerUuid());
 
-		String completionMessage = message;
-		final int standingBefore = readStandingBefore(player, quest);
-		if (quest.getVillagerUuid() != null) {
-			profileStore.recordEvent(quest.getVillagerUuid(), player.getUniqueId(),
-				MemoryEvent.Type.QUEST_COMPLETED, quest.getTitle());
-			awardQuestStanding(player, quest.getVillagerUuid());
-			final String giverName = profileStore.getName(quest.getVillagerUuid());
-			if (giverName != null) {
-				completionMessage = message + " §7— §a" + giverName
-					+ "§7 is grateful.";
-			}
-		}
+		final UUID giver = quest.getVillagerUuid();
+		final int standingBefore = standings.at(questAnchor(player, giver),
+			player.getUniqueId());
+		profileStore.recordEvent(giver, player.getUniqueId(),
+			MemoryEvent.Type.QUEST_COMPLETED, quest.getTitle());
+		awardQuestStanding(player, giver);
+		final String giverName = profileStore.getName(giver);
+		final String completionMessage = giverName == null ? message
+			: message + " §7— §a" + giverName + "§7 is grateful.";
 		final double relicChance = progressChain(player, quest);
 		player.sendMessage(completionMessage);
 		try {
@@ -109,19 +106,6 @@ public final class QuestRewards {
 		}
 		offerRelic(player, relicChance);
 		return true;
-	}
-
-	/**
-	 * Standing with the quest's anchor village before this completion's
-	 * award lands; zero when the quest names no giver, so its reward stays
-	 * unscaled.
-	 */
-	private int readStandingBefore(final Player player, final Quest quest) {
-		if (quest.getVillagerUuid() == null) {
-			return 0;
-		}
-		return standings.at(questAnchor(player, quest.getVillagerUuid()),
-			player.getUniqueId());
 	}
 
 	/**
@@ -154,9 +138,6 @@ public final class QuestRewards {
 	 */
 	private double progressChain(final Player player, final Quest quest) {
 		final UUID giver = quest.getVillagerUuid();
-		if (giver == null) {
-			return RelicRoll.QUEST_AWARD_CHANCE;
-		}
 		if (quest.getChainStep() > 0) {
 			return advanceChain(player, quest, giver);
 		}
