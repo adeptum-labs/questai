@@ -61,11 +61,6 @@ public enum VillageWork {
 		return ACCEPTED.getOrDefault(role, Set.of());
 	}
 
-	/** How this project reads inside a villager's memory of the player. */
-	public String getMemoryTitle() {
-		return displayName;
-	}
-
 	private static Map<String, Integer> requirements(final Object... pairs) {
 		final Map<String, Integer> map = new LinkedHashMap<>();
 		for (int i = 0; i < pairs.length; i += 2) {

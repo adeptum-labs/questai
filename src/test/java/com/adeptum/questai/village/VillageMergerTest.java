@@ -22,7 +22,6 @@ package com.adeptum.questai.village;
 
 import com.adeptum.questai.craft.CommissionStore;
 import com.adeptum.questai.fortify.VillageWorksStore;
-import com.adeptum.questai.fortify.WorkState;
 import com.adeptum.questai.reputation.VillageReputationStore;
 import com.adeptum.questai.teleport.TeleportStoneStore;
 import com.adeptum.questai.villager.StoredLocation;
@@ -72,16 +71,6 @@ class VillageMergerTest {
 			discoveredAt);
 	}
 
-	private WorkState tierFour() {
-		return tier(4);
-	}
-
-	private WorkState tier(final int reached) {
-		final WorkState state = new WorkState();
-		state.setTier(reached);
-		return state;
-	}
-
 	/**
 	 * Settles a village against its overlaps, with a standing ledger that
 	 * really moves when the store is told to merge, as the live one does.
@@ -115,7 +104,7 @@ class VillageMergerTest {
 	void ageOutweighsWhatHasBeenBuiltWhenBothClaimsAreStamped() {
 		final NamedVillage older = village("larkspur", 1000L);
 		final NamedVillage built = village("woldmere", 2000L);
-		when(works.get("woldmere")).thenReturn(tierFour());
+		when(works.tierOf("woldmere")).thenReturn(4);
 
 		assertEquals(older, merger().survivorOf(older, built));
 		assertEquals(older, merger().survivorOf(built, older));
@@ -126,8 +115,7 @@ class VillageMergerTest {
 		// Both predate the discovery stamp, as every live row does
 		final NamedVillage plain = village("larkspur", 0L);
 		final NamedVillage built = village("woldmere", 0L);
-		when(works.get("woldmere")).thenReturn(tierFour());
-		when(works.get("larkspur")).thenReturn(null);
+		when(works.tierOf("woldmere")).thenReturn(4);
 
 		assertEquals(built, merger().survivorOf(plain, built));
 	}
@@ -138,7 +126,7 @@ class VillageMergerTest {
 		// founded at the epoch, so it must not win the age comparison
 		final NamedVillage unstamped = village("larkspur", 0L);
 		final NamedVillage built = village("woldmere", 5000L);
-		when(works.get("woldmere")).thenReturn(tierFour());
+		when(works.tierOf("woldmere")).thenReturn(4);
 
 		assertEquals(built, merger().survivorOf(unstamped, built));
 		assertEquals(built, merger().survivorOf(built, unstamped));
@@ -148,7 +136,7 @@ class VillageMergerTest {
 	void survivorChoiceDoesNotDependOnArgumentOrder() {
 		final NamedVillage plain = village("larkspur", 0L);
 		final NamedVillage built = village("woldmere", 0L);
-		when(works.get("woldmere")).thenReturn(tierFour());
+		when(works.tierOf("woldmere")).thenReturn(4);
 
 		assertEquals(merger().survivorOf(plain, built),
 			merger().survivorOf(built, plain));
@@ -185,7 +173,7 @@ class VillageMergerTest {
 		final NamedVillage plain = village("larkspur", 0L);
 		final NamedVillage built = village("woldmere", 0L);
 		final NamedVillage third = village("marrowfen", 0L);
-		when(works.get("woldmere")).thenReturn(tierFour());
+		when(works.tierOf("woldmere")).thenReturn(4);
 		when(stones.issued("woldmere")).thenReturn(true);
 		when(registry.overlapping(plain)).thenReturn(List.of(built, third));
 
@@ -207,7 +195,7 @@ class VillageMergerTest {
 		final NamedVillage third = village("creekmoor", 0L);
 		final Map<String, Integer> standing =
 			Map.of("brookvale", 25, "creekmoor", 30);
-		when(works.get("ashford")).thenReturn(tierFour());
+		when(works.tierOf("ashford")).thenReturn(4);
 
 		assertEquals(built, settleAmong(plain, List.of(built, third), standing));
 		assertEquals(built, settleAmong(plain, List.of(third, built), standing));
@@ -226,7 +214,7 @@ class VillageMergerTest {
 		final NamedVillage undated = village("creekmoor", 0L);
 		final NamedVillage youngest = village("duskmere", 300L);
 		final Map<String, Integer> standing = Map.of("creekmoor", 30);
-		when(works.get("brookvale")).thenReturn(tier(6));
+		when(works.tierOf("brookvale")).thenReturn(6);
 
 		assertEquals(
 			settleAmong(youngest, List.of(elder, built, undated), standing),
@@ -246,7 +234,7 @@ class VillageMergerTest {
 		final NamedVillage plain = village("larkspur", 0L);
 		final NamedVillage built = village("woldmere", 0L);
 		final NamedVillage third = village("marrowfen", 0L);
-		when(works.get("woldmere")).thenReturn(tierFour());
+		when(works.tierOf("woldmere")).thenReturn(4);
 		when(registry.all()).thenReturn(List.of(plain, built, third));
 		when(registry.isLive("larkspur")).thenReturn(true);
 		when(registry.overlapping(plain)).thenReturn(List.of(built, third));
@@ -284,7 +272,7 @@ class VillageMergerTest {
 		final NamedVillage first = village("hawthorn", 0L);
 		final NamedVillage woldmere = village("woldmere", 0L);
 		final NamedVillage third = village("marrowfen", 0L);
-		when(works.get("woldmere")).thenReturn(tierFour());
+		when(works.tierOf("woldmere")).thenReturn(4);
 		when(stones.issued("woldmere")).thenReturn(true);
 		when(registry.overlapping(first)).thenReturn(List.of(third, woldmere));
 

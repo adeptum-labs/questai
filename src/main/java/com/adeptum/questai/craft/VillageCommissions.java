@@ -188,7 +188,7 @@ public class VillageCommissions implements SubPlugin {
 		final Commission commission, final String rowId) {
 
 		profileStore.recordEvent(order.craftsman(), player.getUniqueId(),
-			MemoryEvent.Type.COMMISSION_FILLED, commission.getMemoryTitle());
+			MemoryEvent.Type.COMMISSION_FILLED, commission.getDisplayName());
 		standings.change(player, registry.byRowId(rowId), STANDING_REWARD);
 	}
 }

@@ -152,11 +152,6 @@ public enum Commission {
 		return outputs.get(0).supply();
 	}
 
-	/** How this piece of work reads inside a villager's memory. */
-	public String getMemoryTitle() {
-		return displayName;
-	}
-
 	/** Resolves a stored name, or null when the catalogue no longer has it. */
 	public static Commission byName(final String name) {
 		for (final Commission commission : values()) {

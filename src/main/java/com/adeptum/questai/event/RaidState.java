@@ -45,7 +45,6 @@ public final class RaidState {
 	private final VillageKey key;
 	@Getter
 	private final StoredLocation center;
-	@Getter
 	private final long deadline;
 	@Getter
 	private final int raiderCount;

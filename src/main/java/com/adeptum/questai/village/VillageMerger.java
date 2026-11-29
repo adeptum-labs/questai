@@ -22,7 +22,6 @@ package com.adeptum.questai.village;
 
 import com.adeptum.questai.craft.CommissionStore;
 import com.adeptum.questai.fortify.VillageWorksStore;
-import com.adeptum.questai.fortify.WorkState;
 import com.adeptum.questai.reputation.VillageReputationStore;
 import com.adeptum.questai.teleport.TeleportStoneStore;
 import java.util.ArrayList;
@@ -100,8 +99,7 @@ public final class VillageMerger {
 
 	/** How much a village has had put into it, for breaking an age tie. */
 	private int investmentIn(final NamedVillage village) {
-		final WorkState state = works.get(village.id());
-		return (state == null ? 0 : state.getTier() * WORKS_WEIGHT)
+		return works.tierOf(village.id()) * WORKS_WEIGHT
 			+ reputation.playerCount(village.id()) * STANDING_WEIGHT
 			+ (stones.issued(village.id()) ? STONE_WEIGHT : 0)
 			+ commissions.orderCount(village.id());

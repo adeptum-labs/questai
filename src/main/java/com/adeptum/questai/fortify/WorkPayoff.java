@@ -135,7 +135,7 @@ class WorkPayoff {
 			Nearby.villagers(site, witnessRadius).stream()
 				.map(Villager::getUniqueId).toList(),
 			nearby.stream().map(Player::getUniqueId).toList(),
-			MemoryEvent.Type.RAISED_WORKS, work.getMemoryTitle());
+			MemoryEvent.Type.RAISED_WORKS, work.getDisplayName());
 	}
 
 	/** The payoff moment: the village audibly enjoys its new structure. */
