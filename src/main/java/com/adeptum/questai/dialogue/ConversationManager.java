@@ -225,7 +225,9 @@ public class ConversationManager {
 		final CommissionOrder open = openCommission(player, state);
 		final boolean ready = canCollectCommission(player, state);
 		return DialogueOptions.builder()
-			.questAvailable(state.isQuestAvailable())
+			.questAvailable(offersQuest(player, state))
+			.questsFull(state.isQuestAvailable()
+				&& !questManager.hasRoomForQuest(player))
 			.tradeable(state.isTradeable())
 			.worksOpen(hasOpenWorks(player, state))
 			.stoneOffer(canClaimStone(player, state))
@@ -241,7 +243,7 @@ public class ConversationManager {
 
 		if (slot == DialogueGui.OPTION_1_SLOT) {
 			startCasualChat(player, state, npcName, profession);
-		} else if (slot == DialogueGui.OPTION_2_SLOT && state.isQuestAvailable()) {
+		} else if (slot == DialogueGui.OPTION_2_SLOT && offersQuest(player, state)) {
 			startQuestOffer(player, state, npcName, profession);
 		} else if (slot == DialogueGui.OPTION_3_SLOT && state.isTradeable()) {
 			openVillagerTrade(player, state.getNpcUuid());
@@ -325,11 +327,21 @@ public class ConversationManager {
 
 		if (slot == DialogueGui.OPTION_1_SLOT) {
 			startCasualChat(player, state, npcName, profession);
-		} else if (slot == DialogueGui.OPTION_2_SLOT && state.isQuestAvailable()) {
+		} else if (slot == DialogueGui.OPTION_2_SLOT && offersQuest(player, state)) {
 			startQuestOffer(player, state, npcName, profession);
 		} else if (slot == DialogueGui.OPTION_4_SLOT) {
 			endConversation(player);
 		}
+	}
+
+	/**
+	 * Whether the villager offers the player work right now: it has some,
+	 * and the player has room for another quest.
+	 */
+	private boolean offersQuest(final Player player,
+		final ConversationState state) {
+
+		return state.isQuestAvailable() && questManager.hasRoomForQuest(player);
 	}
 
 	private boolean hasOpenWorks(final Player player,
@@ -525,7 +537,7 @@ public class ConversationManager {
 	private void startQuestOffer(final Player player, final ConversationState state,
 		final String npcName, final String profession) {
 
-		if (!state.isQuestAvailable()) {
+		if (!offersQuest(player, state)) {
 			return;
 		}
 
@@ -581,7 +593,7 @@ public class ConversationManager {
 		state.setPhase(ConversationPhase.THINKING);
 		player.openInventory(DialogueGui.createThinking(npcName, profession));
 
-		final boolean canOfferHelp = state.isQuestAvailable();
+		final boolean canOfferHelp = offersQuest(player, state);
 		final String context = contextFor(state.getNpcUuid(), player,
 			state.getVillageRowId());
 		final String prompt = canOfferHelp

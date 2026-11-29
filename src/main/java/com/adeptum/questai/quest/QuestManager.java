@@ -46,6 +46,8 @@ import org.bukkit.scheduler.BukkitTask;
  * quests per player.
  */
 public class QuestManager {
+	/** The most quests a player has on at once. */
+	public static final int MAX_ACTIVE_QUESTS = 3;
 	private static final long QUEST_GIVEN_MILLIS = 2L * 60 * 60 * 1000;
 
 	private final Map<UUID, List<QuestProgress>> playerQuests = new ConcurrentHashMap<>();
@@ -125,6 +127,11 @@ public class QuestManager {
 	public List<QuestProgress> getActiveQuests(final Player player) {
 		final List<QuestProgress> quests = playerQuests.get(player.getUniqueId());
 		return quests == null ? List.of() : Collections.unmodifiableList(quests);
+	}
+
+	/** Whether the player may take another quest on. */
+	public boolean hasRoomForQuest(final Player player) {
+		return getActiveQuests(player).size() < MAX_ACTIVE_QUESTS;
 	}
 
 	public boolean hasActiveQuest(final Player player) {

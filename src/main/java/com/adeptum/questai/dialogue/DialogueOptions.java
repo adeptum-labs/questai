@@ -31,6 +31,8 @@ import lombok.Builder;
  * limit besides.
  *
  * @param questAvailable the villager has work to hand out
+ * @param questsFull the villager has work, but the player has as many
+ *                   quests on as they may
  * @param tradeable the villager will open a merchant screen
  * @param worksOpen the village is short of materials for its next project
  * @param stoneOffer the finished village will part with a teleport stone
@@ -39,7 +41,8 @@ import lombok.Builder;
  * @param commissionReady a finished piece is waiting to be collected
  */
 @Builder
-public record DialogueOptions(boolean questAvailable, boolean tradeable,
+public record DialogueOptions(boolean questAvailable, boolean questsFull,
+	boolean tradeable,
 	boolean worksOpen, boolean stoneOffer, boolean commissionOffer,
 	boolean commissionWaiting, boolean commissionReady) {
 }

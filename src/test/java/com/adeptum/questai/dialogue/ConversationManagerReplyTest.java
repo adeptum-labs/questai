@@ -78,8 +78,10 @@ class ConversationManagerReplyTest {
 			return "Aldric speaks";
 		};
 		final VillagerProfileStore profiles = new VillagerProfileStore(plugin);
+		final QuestManager quests = mock(QuestManager.class);
+		when(quests.hasRoomForQuest(any())).thenReturn(true);
 		return new ConversationManager(plugin, model, profiles,
-			new QuestGiving(mock(QuestManager.class),
+			new QuestGiving(quests,
 				new QuestGenerationService(plugin, model, profiles),
 				(who, quest) -> { }),
 			mock(Standings.class), DialogueFeatures.NONE, () -> now);

@@ -26,6 +26,7 @@ import static com.adeptum.questai.resourcepack.ResourcePackManager.DIALOGUE_BANN
 import com.adeptum.questai.craft.Commission;
 import com.adeptum.questai.fortify.VillageWork;
 import com.adeptum.questai.model.world.quest.Quest;
+import com.adeptum.questai.quest.QuestManager;
 import com.adeptum.questai.teleport.VillageTeleportStone;
 import com.adeptum.questai.utility.GuiItems;
 import net.kyori.adventure.key.Key;
@@ -141,6 +142,11 @@ public final class DialogueGui {
 			inv.setItem(OPTION_2_SLOT,
 				button(Material.GREEN_DYE,
 					"\u00a7a\u00a7lDo you need help with anything?", CMD));
+		} else if (options.questsFull()) {
+			inv.setItem(OPTION_2_SLOT, GuiItems.item(Material.GRAY_DYE,
+				"\u00a77\u00a7lYou have enough on your hands",
+				List.of("\u00a78Finish one of your " + QuestManager.MAX_ACTIVE_QUESTS
+					+ " quests first"), CMD));
 		}
 		if (options.tradeable()) {
 			inv.setItem(OPTION_3_SLOT,
