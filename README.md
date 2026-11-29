@@ -17,9 +17,11 @@ Runs on Paper 26.3 with Java 25. Requires mcMMO.
 - **Living villagers.** Every villager gets an AI-generated name and personality. They remember your deeds,
   pass them on as gossip, form kinships and rivalries, and greet you as you pass. Villages are named on first
   visit and kept populated around online players.
-- **Quests.** Found through conversation rather than buttons. Five objectives: `KILL`, `COLLECT`, `TREASURE`,
-  `FIND_NPC` and `DELIVERY`. Quests can chain into short storylines. A player holds at most three at once,
-  tracked with boss bars, quest maps and a quest log book.
+- **Quests.** Found through conversation rather than buttons. Six objectives: `KILL`, `COLLECT`, `TREASURE`,
+  `FIND_NPC`, `DELIVERY` and `ESCORT`. Quests can chain into short storylines. A player holds at most three at
+  once, tracked with boss bars, quest maps and a quest log book.
+- **Caravans.** Escort a trader and its pack llamas to a neighbouring village, fending off ambushes on the road.
+  Both villages gain standing and remember you, and the surviving llamas pay out their cargo.
 - **Village works.** Players donate materials toward a watchtower, palisade, gate and bell tower, which rise
   stage by stage. A fully fortified village grants a trusted player its teleport stone.
 - **Reputation.** Each village keeps a standing per player. It scales quest offers and pay; a soured village
