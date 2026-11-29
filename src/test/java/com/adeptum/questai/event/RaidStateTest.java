@@ -77,6 +77,18 @@ class RaidStateTest {
 		assertEquals(RaidState.Outcome.DEFENDED, raid.check(1000L, true));
 	}
 
+	@Test
+	void aRaidWhoseRaidersAllUnloadedUnslainIsCalledOff() {
+		final UUID first = UUID.randomUUID();
+		final UUID second = UUID.randomUUID();
+		final RaidState raid = raid(Set.of(first, second));
+
+		raid.onRaiderUnloaded(first);
+		raid.onRaiderUnloaded(second);
+
+		assertEquals(RaidState.Outcome.CALLED_OFF, raid.check(1000L, true));
+	}
+
 	/** It went with the players who left, so no one saw it won or lost. */
 	@Test
 	void aRaidEndingWithNoDefenderNearIsCalledOff() {

@@ -29,10 +29,11 @@ import lombok.Getter;
 /**
  * Tracks one ongoing raid: which raiders still live and whether anything
  * happened that forfeits a defended outcome. A raid is DEFENDED when no
- * raider is left, none fled and no watched villager died, with defenders
- * still near; a raider that went with its unloading chunk is simply no
- * longer there. With nobody near, as when everyone walked away, the raid
- * is CALLED_OFF: nobody saw it won or lost.
+ * raider is left, at least one was slain, none fled and no watched
+ * villager died, with defenders still near; a raider that went with its
+ * unloading chunk is simply no longer there. With nobody near, as when
+ * everyone walked away, or with every raider carried off unslain, the
+ * raid is CALLED_OFF: nobody fought it to be won or lost.
  */
 public final class RaidState {
 
@@ -51,6 +52,7 @@ public final class RaidState {
 
 	private final Set<UUID> raidersAlive = new HashSet<>();
 	private boolean raiderEscaped;
+	private boolean raiderSlain;
 	private int villagersLost;
 
 	public RaidState(final VillageKey key, final StoredLocation center,
@@ -69,7 +71,9 @@ public final class RaidState {
 	 * @return true when the entity was one of this raid's raiders
 	 */
 	public boolean onRaiderDeath(final UUID raiderId) {
-		return raidersAlive.remove(raiderId);
+		final boolean ours = raidersAlive.remove(raiderId);
+		raiderSlain |= ours;
+		return ours;
 	}
 
 	/** Marks a raider as gone without being killed, such as despawned. */
@@ -103,7 +107,8 @@ public final class RaidState {
 			if (raiderEscaped || villagersLost > 0) {
 				return Outcome.FAILED;
 			}
-			return defendersNear ? Outcome.DEFENDED : Outcome.CALLED_OFF;
+			return defendersNear && raiderSlain
+				? Outcome.DEFENDED : Outcome.CALLED_OFF;
 		}
 		return now > deadline ? Outcome.FAILED : Outcome.ONGOING;
 	}

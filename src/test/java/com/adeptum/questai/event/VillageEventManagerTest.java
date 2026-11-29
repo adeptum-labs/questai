@@ -22,9 +22,12 @@ package com.adeptum.questai.event;
 
 import com.adeptum.questai.reputation.Reputation;
 import com.adeptum.questai.reputation.Standings;
+import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.StoredLocation;
 import com.adeptum.questai.villager.VillagerProfileStore;
+import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
@@ -34,6 +37,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.plugin.PluginMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
@@ -47,9 +51,11 @@ class VillageEventManagerTest {
 	private ServerMock server;
 	private WorldMock world;
 	private Standings standings;
+	private VillagerProfileStore profiles;
 	private VillageEventManager events;
 	private Zombie raider;
-	private Player defender;
+	private PlayerMock defender;
+	private Location centre;
 
 	@BeforeEach
 	void setUp() {
@@ -57,16 +63,13 @@ class VillageEventManagerTest {
 		final PluginMock plugin = MockBukkit.createMockPlugin();
 		world = server.addSimpleWorld("village");
 		standings = mock(Standings.class);
-		events = new VillageEventManager(plugin, new VillagerProfileStore(plugin),
-			standings);
+		profiles = spy(new VillagerProfileStore(plugin));
+		events = new VillageEventManager(plugin, profiles, standings);
 		server.getPluginManager().registerEvents(events, plugin);
 
-		final Location centre = new Location(world, 0, 64, 0);
+		centre = new Location(world, 0, 64, 0);
 		raider = world.spawn(centre.clone().add(30, 0, 0), Zombie.class);
-		final VillageKey key = VillageKey.from(world.getUID(), 0, 0);
-		events.track(new RaidState(key, StoredLocation.from(centre),
-			System.currentTimeMillis() + VillageEvents.RAID_WINDOW_MILLIS,
-			Set.of(raider.getUniqueId())));
+		trackRaidOf(Set.of(raider));
 		defender = server.addPlayer();
 		defender.teleport(centre);
 	}
@@ -76,19 +79,52 @@ class VillageEventManagerTest {
 		MockBukkit.unmock();
 	}
 
-	private void raiderGone(final EntityRemoveEvent.Cause cause) {
-		server.getPluginManager().callEvent(new EntityRemoveEvent(raider, cause));
-		raider.remove();
+	private void trackRaidOf(final Set<Zombie> raiders) {
+		events.track(new RaidState(VillageKey.from(world.getUID(), 0, 0),
+			StoredLocation.from(centre),
+			System.currentTimeMillis() + VillageEvents.RAID_WINDOW_MILLIS,
+			raiders.stream().map(Zombie::getUniqueId)
+				.collect(Collectors.toUnmodifiableSet())));
+	}
+
+	private void gone(final Zombie zombie, final EntityRemoveEvent.Cause cause) {
+		server.getPluginManager().callEvent(new EntityRemoveEvent(zombie, cause));
+		zombie.remove();
 		events.tick();
 	}
 
+	private void raiderGone(final EntityRemoveEvent.Cause cause) {
+		gone(raider, cause);
+	}
+
 	@Test
-	void aRaiderCarriedOffWithItsChunkLeavesTheRaidToItsDefenders() {
+	void aRaidWhoseRaidersAllUnloadedUnslainIsCalledOffWithoutPay() {
 		raiderGone(EntityRemoveEvent.Cause.UNLOAD);
+
+		assertFalse(events.raidUnderWay());
+		verify(standings, never()).change(any(Player.class), any(Location.class),
+			anyInt());
+	}
+
+	@Test
+	void aRaiderSlainAfterAnotherUnloadedDefendsTheVillage() {
+		final Zombie slain = world.spawn(centre.clone().add(-30, 0, 0),
+			Zombie.class);
+		trackRaidOf(Set.of(raider, slain));
+
+		gone(raider, EntityRemoveEvent.Cause.UNLOAD);
+		assertTrue(events.raidUnderWay());
+		slain.setHealth(0);
 
 		assertFalse(events.raidUnderWay());
 		verify(standings).change(eq(defender), any(Location.class),
 			eq(Reputation.RAID_DEFENDED));
+		assertEquals(
+			"\u00a7aThe raid is broken! The villagers will remember this.",
+			defender.nextMessage());
+		verify(profiles).recordWitnessed(anyCollection(),
+			eq(List.of(defender.getUniqueId())),
+			eq(MemoryEvent.Type.DEFENDED_VILLAGE), anyString());
 	}
 
 	@Test
