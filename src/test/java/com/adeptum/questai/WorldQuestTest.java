@@ -73,6 +73,7 @@ import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -1032,6 +1033,42 @@ class WorldQuestTest {
 		file.getParentFile().mkdirs();
 		Files.writeString(file.toPath(), placed);
 		questsOn(questSystem(), prompt -> "Edric Stone").onEnable();
+	}
+
+	/** As after a crash, which ran no cleanup. */
+	@Test
+	void whatQuestsNoLongerOnLeftIsTakenAsThePlayerJoins() {
+		final PlayerMock player = server.addPlayer();
+		final Quest kept = takeOn(player, QuestObjective.Type.TREASURE,
+			new Location(world, 900, 64, 900));
+		final ItemStack leftOver = new ItemStack(Material.FILLED_MAP);
+		QuestTags.tag(leftOver, new Quest());
+		player.getInventory().addItem(leftOver);
+
+		server.getPluginManager().callEvent(new PlayerJoinEvent(player,
+			Component.empty()));
+
+		assertEquals(1, count(player, Material.FILLED_MAP));
+		assertEquals(kept.getId(), Arrays.stream(player.getInventory().getContents())
+			.map(QuestTags::questIdOf).filter(Objects::nonNull).findFirst()
+			.orElseThrow());
+		assertEquals(1, count(player, Material.WRITTEN_BOOK), "the log stays too");
+	}
+
+	@Test
+	void aPlayerWithNoQuestOnJoinsWithoutTheLogBook() {
+		final PlayerMock player = server.addPlayer();
+		takeOn(player, QuestObjective.Type.TREASURE, new Location(world, 900, 64, 900));
+		final ItemStack book = Arrays.stream(player.getInventory().getContents())
+			.filter(item -> item != null && item.getType() == Material.WRITTEN_BOOK)
+			.findFirst().orElseThrow();
+		abandonFirst(player);
+		player.getInventory().addItem(book);
+
+		server.getPluginManager().callEvent(new PlayerJoinEvent(player,
+			Component.empty()));
+
+		assertEquals(0, count(player, Material.WRITTEN_BOOK));
 	}
 
 	/** After a reload their buttons would be items anyone could take. */

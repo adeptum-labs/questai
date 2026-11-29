@@ -76,11 +76,13 @@ import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -179,6 +181,26 @@ public class RandomQuestPlugin implements SubPlugin {
 	@EventHandler
 	public void onPlayerQuit(final PlayerQuitEvent event) {
 		questManager.leaveAllQuests(event.getPlayer());
+	}
+
+	/**
+	 * Takes away what quests no longer on left in a joining player's
+	 * inventory: a crash runs no cleanup, so maps, packages and the log
+	 * book of quests long over would stay for good.
+	 */
+	@EventHandler
+	public void onPlayerJoin(final PlayerJoinEvent event) {
+		final Player player = event.getPlayer();
+		final PlayerInventory inventory = player.getInventory();
+		for (int slot = 0; slot < inventory.getSize(); slot++) {
+			final UUID questId = QuestTags.questIdOf(inventory.getItem(slot));
+			if (questId != null && !questManager.isLive(questId)) {
+				inventory.setItem(slot, null);
+			}
+		}
+		if (!questManager.hasActiveQuest(player)) {
+			questManager.getQuestLogBook().remove(player);
+		}
 	}
 
 	/**
