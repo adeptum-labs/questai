@@ -43,12 +43,10 @@ import com.adeptum.questai.relic.RelicEffects;
 import com.adeptum.questai.relic.RelicItems;
 import com.adeptum.questai.reputation.Reputation;
 import com.adeptum.questai.reputation.Standings;
-import com.adeptum.questai.star.StarFragment;
-import com.adeptum.questai.star.Starfall;
+import com.adeptum.questai.star.FragmentBuyer;
 import com.adeptum.questai.utility.AiChat;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.Inventories;
-import com.adeptum.questai.utility.SkillXp;
 import com.adeptum.questai.villager.AmbientGreetingTask;
 import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.MemorySummarizer;
@@ -64,7 +62,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
@@ -125,6 +122,7 @@ public class RandomQuestPlugin implements SubPlugin {
 
 	private QuestManager questManager;
 	private QuestRewards rewards;
+	private FragmentBuyer fragmentBuyer;
 	private PlacedEntityStore placedEntityStore;
 	private BukkitTask ambientGreetingTask;
 	private BukkitTask gossipTask;
@@ -159,6 +157,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		questManager.setQuestCleanup(this::cleanupQuestEntities);
 		this.rewards = new QuestRewards(logger, questManager, profileStore,
 			standings, eventManager, fortification);
+		this.fragmentBuyer = new FragmentBuyer(logger, profileStore, rewards);
 		this.placedEntityStore = new PlacedEntityStore(plugin);
 		final int swept = placedEntityStore.sweepOrphans();
 		if (swept > 0) {
@@ -268,7 +267,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		if (tryDeliveryHandover(player, villager)) {
 			return;
 		}
-		if (trySellFragment(player, villager, uniqueName)) {
+		if (fragmentBuyer.trySell(player, villager, uniqueName)) {
 			return;
 		}
 
@@ -401,49 +400,6 @@ public class RandomQuestPlugin implements SubPlugin {
 			org.bukkit.Sound.ENTITY_VILLAGER_YES, 1.0f, 1.0f);
 		player.playSound(player.getLocation(),
 			org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
-		return true;
-	}
-
-	/**
-	 * Buys a star fragment held in the player's main hand: pays a hefty
-	 * reward, consumes it, remembers the sale and rolls a boosted relic. The
-	 * fragment is taken before it is paid for, so nothing a payment runs can
-	 * leave it paid for and kept; a payment that fails hands it back.
-	 *
-	 * @return true when the click was a fragment offered
-	 */
-	private boolean trySellFragment(final Player player, final Villager villager,
-		final String name) {
-
-		final ItemStack hand = player.getInventory().getItemInMainHand();
-		if (!StarFragment.isFragment(hand)) {
-			return false;
-		}
-		final ItemStack fragment = hand.asOne();
-		hand.setAmount(hand.getAmount() - 1);
-		final String skill =
-			SkillXp.randomRewardSkill(ThreadLocalRandom.current());
-		try {
-			SkillXp.award(player, skill, Starfall.SELL_XP);
-		} catch (final RuntimeException e) {
-			plugin.getLogger().log(Level.WARNING, "[RandomQuestPlugin] Could not"
-				+ " pay " + player.getName() + " for a star fragment", e);
-			Inventories.giveOrDrop(player, fragment);
-			player.sendMessage("§eThe villager cannot take the fragment just now"
-				+ " and hands it back.");
-			return true;
-		}
-
-		player.sendMessage("§b" + name + " turns the fragment over in wonder"
-			+ " — §a" + Starfall.SELL_XP + " MCMMO XP in " + skill + "!");
-		player.playSound(player.getLocation(),
-			org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.2f);
-		player.playSound(player.getLocation(),
-			org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
-
-		profileStore.recordEvent(villager.getUniqueId(), player.getUniqueId(),
-			MemoryEvent.Type.CLAIMED_STAR, "a fragment of a fallen star");
-		rewards.offerRelic(player, Starfall.SELL_RELIC_CHANCE);
 		return true;
 	}
 
