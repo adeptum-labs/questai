@@ -22,10 +22,13 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
 /**
- * Turns donated material into buildings that go up stage by stage.
+ * The village works as a sub-plugin. It takes donations toward each
+ * village's next tier, starts the build once the tier is funded, and on
+ * its tick raises a point structure stage by stage where somebody watches.
  *
- * <p>Deliberately thin: every decision it makes lives in a pure class beside
- * it, because this one cannot be constructed without a running server.
+ * <p>Where a work goes up is {@link WorkSiting}'s to say, the palisade is
+ * {@link PalisadeBuilder}'s to raise, and what a finished work brings is
+ * {@link WorkPayoff}'s to hand out.
  */
 public class VillageFortification implements SubPlugin {
 
