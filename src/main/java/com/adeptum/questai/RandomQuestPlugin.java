@@ -664,19 +664,19 @@ public class RandomQuestPlugin implements SubPlugin {
 	 */
 	@EventHandler(priority = EventPriority.MONITOR)
 	public void onWindowClosed(InventoryCloseEvent event) {
-		if (event.getPlayer() instanceof Player player) {
-			Bukkit.getScheduler().runTask(plugin,
-				() -> countAllCollected(player));
+		if (event.getPlayer() instanceof Player player
+			&& !collectedMaterials(player).isEmpty()) {
+			Bukkit.getScheduler().runTask(plugin, () -> collectedMaterials(player)
+				.forEach(material -> countCollected(player, material)));
 		}
 	}
 
-	private void countAllCollected(final Player player) {
-		questManager.getActiveQuests(player).stream()
+	private List<Material> collectedMaterials(final Player player) {
+		return questManager.getActiveQuests(player).stream()
 			.map(progress -> progress.getQuest().getObjective())
 			.filter(objective -> objective.getType() == COLLECT)
 			.map(objective -> Material.matchMaterial(objective.getTarget()))
-			.filter(Objects::nonNull).distinct().toList()
-			.forEach(material -> countCollected(player, material));
+			.filter(Objects::nonNull).distinct().toList();
 	}
 
 	private void handleKill(final Player killer, final String target) {

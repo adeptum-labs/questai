@@ -484,6 +484,17 @@ class WorldQuestTest {
 	}
 
 	@Test
+	void aWindowClosedWithNothingToCollectSchedulesNothing() {
+		final PlayerMock player = server.addPlayer();
+		player.openInventory(server.createInventory(null, 9));
+		final int pending = server.getScheduler().getPendingTasks().size();
+
+		player.closeInventory();
+
+		assertEquals(pending, server.getScheduler().getPendingTasks().size());
+	}
+
+	@Test
 	void aTreasureIsPlacedAndMappedOnlyOnceItsGroundHasLoaded() {
 		final Player player = server.addPlayer();
 		final Location destination = new Location(world, 900, 64, 900);
