@@ -55,17 +55,13 @@ public final class PalisadeRing {
 	}
 
 	/** The ring index the forward front builds next. */
-	public static int nextForward(final int gateIndex, final int placed,
-		final int size) {
-
-		return Math.floorMod(gateIndex + placed, size);
+	public static int nextForward(final int placed, final int size) {
+		return Math.floorMod(GATE_INDEX + placed, size);
 	}
 
 	/** The ring index the backward front builds next. */
-	public static int nextBackward(final int gateIndex, final int placed,
-		final int size) {
-
-		return Math.floorMod(gateIndex - 1 - placed, size);
+	public static int nextBackward(final int placed, final int size) {
+		return Math.floorMod(GATE_INDEX - 1 - placed, size);
 	}
 
 	/** How many wall cells a piece of this kind covers walking the ring. */

@@ -75,12 +75,6 @@ class PalisadeBuilder {
 	/** Each village's ring line as its mend pass last drew it, by row. */
 	private final Map<String, DrawnRing> mendRings = new HashMap<>();
 
-	/** Forgets where every mend pass left off, as the works stop. */
-	/* default */ void forgetMends() {
-		mendCursors.clear();
-		mendRings.clear();
-	}
-
 	/** Forgets the mend passes of rows gone, taken into another village. */
 	/* default */ void forgetMendsBut(final Collection<String> rowIds) {
 		mendCursors.keySet().retainAll(rowIds);
@@ -101,8 +95,7 @@ class PalisadeBuilder {
 		final List<PalisadeRing.RingModule> ring = PalisadeRing.ring(
 			centre.getBlockX(), centre.getBlockZ());
 		final PulseContext context = new PulseContext(rowId, state, centre,
-			new SiteGround(centre.getWorld()), ring,
-			PalisadeRing.GATE_INDEX, ring.size());
+			new SiteGround(centre.getWorld()), ring);
 		final Fronts fronts =
 			new Fronts(state.getFrontForward(), state.getFrontBackward());
 
@@ -113,10 +106,10 @@ class PalisadeBuilder {
 		worksStore.advanceFronts(rowId, fronts.forward, fronts.backward, now);
 
 		if (PalisadeRing.complete(fronts.forward, fronts.backward,
-			context.size())) {
+			ring.size())) {
 
 			sweepStakes(centre.getWorld(), ring, state.getRingGaps());
-			celebrateSeam(centre, ring, context.gate(), context.size());
+			celebrateSeam(centre, ring);
 			payoff.payOff(rowId, VillageWork.PALISADE, centre);
 		}
 	}
@@ -239,10 +232,14 @@ class PalisadeBuilder {
 	 */
 	private record PulseContext(String rowId, WorkState state,
 		Location centre, SiteGround ground,
-		List<PalisadeRing.RingModule> ring, int gate, int size) {
+		List<PalisadeRing.RingModule> ring) {
 
 		World world() {
 			return centre.getWorld();
+		}
+
+		int size() {
+			return ring.size();
 		}
 	}
 
@@ -272,8 +269,8 @@ class PalisadeBuilder {
 		}
 		final int placed = forwards ? fronts.forward : fronts.backward;
 		final int index = forwards
-			? PalisadeRing.nextForward(context.gate(), placed, context.size())
-			: PalisadeRing.nextBackward(context.gate(), placed, context.size());
+			? PalisadeRing.nextForward(placed, context.size())
+			: PalisadeRing.nextBackward(placed, context.size());
 		final boolean lastSlot =
 			fronts.forward + fronts.backward == context.size() - 1;
 		if (!buildSlot(context, index, lastSlot)) {
@@ -344,11 +341,10 @@ class PalisadeBuilder {
 
 	/** The topping-out moment happens at the seam, on the far side. */
 	private static void celebrateSeam(final Location centre,
-		final List<PalisadeRing.RingModule> ring, final int gate,
-		final int size) {
+		final List<PalisadeRing.RingModule> ring) {
 
-		final PalisadeRing.RingModule seam =
-			ring.get(Math.floorMod(gate + size / 2, size));
+		final PalisadeRing.RingModule seam = ring.get(Math.floorMod(
+			PalisadeRing.GATE_INDEX + ring.size() / 2, ring.size()));
 		final Location top = new Location(centre.getWorld(),
 			seam.x(), centre.getBlockY() + 4, seam.z());
 		centre.getWorld().spawnParticle(Particle.HAPPY_VILLAGER,

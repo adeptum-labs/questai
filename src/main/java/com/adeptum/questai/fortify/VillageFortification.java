@@ -113,7 +113,6 @@ public class VillageFortification implements SubPlugin {
 			task.cancel();
 			task = null;
 		}
-		palisade.forgetMends();
 	}
 
 	/** True while the fortify feature is switched on in config. */

@@ -144,19 +144,18 @@ class PalisadeRingTest {
 	void theFrontsCoverEveryIndexExactlyOnceAndMeetOnce(
 	) {
 		final int size = RING.size();
-		final int gate = PalisadeRing.GATE_INDEX;
 		final Set<Integer> built = new HashSet<>();
 		int forward = 0;
 		int backward = 0;
 		while (!PalisadeRing.complete(forward, backward, size)) {
 			assertTrue(built.add(
-				PalisadeRing.nextForward(gate, forward, size)));
+				PalisadeRing.nextForward(forward, size)));
 			forward++;
 			if (PalisadeRing.complete(forward, backward, size)) {
 				break;
 			}
 			assertTrue(built.add(
-				PalisadeRing.nextBackward(gate, backward, size)));
+				PalisadeRing.nextBackward(backward, size)));
 			backward++;
 		}
 		assertEquals(size, built.size(), "the fronts missed or repeated");
