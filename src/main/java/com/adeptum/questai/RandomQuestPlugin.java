@@ -27,6 +27,7 @@ import com.adeptum.questai.dialogue.DialogueGui;
 import com.adeptum.questai.dialogue.DialoguePrompts;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
+import com.adeptum.questai.quest.CollectCounter;
 import com.adeptum.questai.quest.DeliveryPackage;
 import com.adeptum.questai.quest.PlacedEntityStore;
 import com.adeptum.questai.quest.QuestLogGui;
@@ -43,7 +44,6 @@ import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.star.FragmentBuyer;
 import com.adeptum.questai.utility.AiChat;
 import com.adeptum.questai.utility.ChatClient;
-import com.adeptum.questai.utility.Inventories;
 import com.adeptum.questai.villager.AmbientGreetingTask;
 import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.MemorySummarizer;
@@ -52,8 +52,10 @@ import com.adeptum.questai.villager.VillagerProfile;
 import com.adeptum.questai.villager.VillagerLifecycle;
 import com.adeptum.questai.villager.VillagerNamer;
 import com.adeptum.questai.villager.VillagerProfileStore;
+import io.papermc.paper.event.player.PlayerPurchaseEvent;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
@@ -67,36 +69,47 @@ import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
 import org.bukkit.block.DoubleChest;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.inventory.BlockInventoryHolder;
+import org.bukkit.inventory.CraftingInventory;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
 /**
  * Sees the quests villagers hand out through in the world: a click on a
- * villager opens its dialogue or hands a delivery over, and kills, pickups
- * and finds count towards the quests they serve.
+ * villager opens its dialogue or hands a delivery over, and kills, finds
+ * and what is gathered count towards the quests they serve.
  */
 public class RandomQuestPlugin implements SubPlugin {
+
+	private static final Set<InventoryType> SMELTERS = Set.of(InventoryType.FURNACE,
+		InventoryType.SMOKER, InventoryType.BLAST_FURNACE);
 
 	private final JavaPlugin plugin;
 	private final ConversationManager conversationManager;
@@ -107,6 +120,7 @@ public class RandomQuestPlugin implements SubPlugin {
 	private final PlacedEntityStore placedEntityStore;
 	private final QuestRewards rewards;
 	private final FragmentBuyer fragmentBuyer;
+	private final CollectCounter collects;
 	private final VillagerNamer namer;
 
 	private BukkitTask ambientGreetingTask;
@@ -127,6 +141,7 @@ public class RandomQuestPlugin implements SubPlugin {
 		this.rewards = quests.rewards();
 		this.fragmentBuyer =
 			new FragmentBuyer(plugin.getLogger(), profileStore, rewards);
+		this.collects = new CollectCounter(plugin, questManager, rewards);
 		this.namer = namer;
 	}
 
@@ -537,92 +552,78 @@ public class RandomQuestPlugin implements SubPlugin {
 		}
 	}
 
-	/** Counts what a player collecting it holds, once the pickup is in. */
+	/** Counts what fit of an item picked up that was not had already. */
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onItemPickup(EntityPickupItemEvent event) {
-		final Material material = event.getItem().getItemStack().getType();
+		final Item item = event.getItem();
 		if (event.getEntity() instanceof Player player
-			&& !collecting(player, material).isEmpty()) {
-			Bukkit.getScheduler().runTask(plugin,
-				() -> countCollected(player, material));
+			&& !CollectCounter.wasHad(item)) {
+			final ItemStack stack = item.getItemStack();
+			collects.gathered(player, stack.getType(),
+				stack.getAmount() - event.getRemaining());
+		}
+	}
+
+	/** What a broken store spills was stored, not gathered. */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onBlockDrops(BlockDropItemEvent event) {
+		if (event.getBlockState() instanceof BlockInventoryHolder) {
+			event.getItems().forEach(CollectCounter::markSpilled);
 		}
 	}
 
 	/**
-	 * A collect quest counts what the player holds beyond what they held on
-	 * taking it on: an item dropped and picked up again counts once, and
-	 * only what fit is counted. The count is of possession, not of where an
-	 * item came from: the baseline never drops, so items set down in a chest
-	 * before taking the quest on count once fetched back. A quest done
-	 * takes its items, so two quests for one item each want their own.
+	 * Counts what is crafted or smelted as it is taken out: a shift click
+	 * crafts as often as the fewest of the grid's ingredients allow, and a
+	 * furnace gives what its output slot holds. The furnace's own extract
+	 * event is no measure: it fires once for each recipe smelted since the
+	 * last take, and not at all for a second take before the next smelt.
 	 */
-	private void countCollected(final Player player, final Material material) {
-		for (final QuestProgress progress : collecting(player, material)) {
-			final int count = Math.max(0, Inventories.count(player, material)
-				- progress.getHeldOnAccept());
-			if (count >= progress.getQuest().getObjective().getAmount()) {
-				handIn(player, progress, material);
-			} else if (count != progress.getCurrent()) {
-				progress.setCurrent(count);
-				reportProgress(player, progress, "collected");
-			}
-		}
-	}
-
-	private List<QuestProgress> collecting(final Player player,
-		final Material material) {
-
-		return questManager.getActiveQuests(player).stream()
-			.filter(progress -> progress.getQuest().getObjective().getType() == COLLECT
-				&& material == Material.matchMaterial(
-					progress.getQuest().getObjective().getTarget()))
-			.toList();
-	}
-
-	/**
-	 * Completes a collect quest and takes its items. Another quest for the
-	 * item loses from its baseline only what the hand-in could not take from
-	 * beyond it: that much was handed in, not set down, and what is left of
-	 * a stock held before both quests still pays neither.
-	 */
-	private void handIn(final Player player, final QuestProgress progress,
-		final Material material) {
-
-		final QuestObjective objective = progress.getQuest().getObjective();
-		if (!rewards.complete(player, progress, "§6Quest Update: You hand over "
-			+ objective.getAmount() + " " + objective.getTarget() + "(s).")) {
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onResultTaken(InventoryClickEvent event) {
+		if (event.getSlotType() != InventoryType.SlotType.RESULT
+			|| !(event.getWhoClicked() instanceof Player player)) {
 			return;
 		}
-		final int held = Inventories.count(player, material);
-		final int taken = Inventories.take(player, material, objective.getAmount());
-		for (final QuestProgress other : collecting(player, material)) {
-			final int baseline = other.getHeldOnAccept();
-			final int beyond = Math.max(0, held - baseline);
-			other.setHeldOnAccept(Math.max(0, baseline - Math.max(0, taken - beyond)));
+		if (event instanceof CraftItemEvent craft) {
+			final CraftingInventory grid = craft.getInventory();
+			measure(player, grid.getResult(),
+				event.isShiftClick() ? fewest(grid.getMatrix()) : 1);
+		} else if (SMELTERS.contains(event.getView().getTopInventory().getType())) {
+			measure(player, event.getCurrentItem(), 1);
 		}
+	}
+
+	private void measure(final Player player, final ItemStack result,
+		final int times) {
+
+		if (result != null && !result.isEmpty()) {
+			collects.measure(player, result.getType(), result.getAmount() * times);
+		}
+	}
+
+	private static int fewest(final ItemStack[] grid) {
+		return Arrays.stream(grid).filter(item -> item != null && !item.isEmpty())
+			.mapToInt(ItemStack::getAmount).min().orElse(0);
 	}
 
 	/**
-	 * Counts what came in other than by a pickup, crafted, traded or taken
-	 * from a chest, once the window it came through shuts. That is a tick
-	 * on: the cursor's and the crafting grid's items go back to the player
-	 * only after the close is announced.
+	 * Counts what a trade with a villager, a wandering trader or another
+	 * merchant brings in: a shift click trades again and again, each trade
+	 * announced on its own.
 	 */
-	@EventHandler(priority = EventPriority.MONITOR)
-	public void onWindowClosed(InventoryCloseEvent event) {
-		if (event.getPlayer() instanceof Player player
-			&& !collectedMaterials(player).isEmpty()) {
-			Bukkit.getScheduler().runTask(plugin, () -> collectedMaterials(player)
-				.forEach(material -> countCollected(player, material)));
-		}
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onTrade(PlayerPurchaseEvent event) {
+		final ItemStack result = event.getTrade().getResult();
+		collects.gathered(event.getPlayer(), result.getType(), result.getAmount());
 	}
 
-	private List<Material> collectedMaterials(final Player player) {
-		return questManager.getActiveQuests(player).stream()
-			.map(progress -> progress.getQuest().getObjective())
-			.filter(objective -> objective.getType() == COLLECT)
-			.map(objective -> Material.matchMaterial(objective.getTarget()))
-			.filter(Objects::nonNull).distinct().toList();
+	/** Hands in what was gathered in full and set down, once it is back. */
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onWindowClosed(InventoryCloseEvent event) {
+		if (event.getPlayer() instanceof Player player) {
+			collects.recheck(player);
+		}
 	}
 
 	private void handleKill(final Player killer, final String target) {

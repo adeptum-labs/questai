@@ -73,9 +73,6 @@ public final class QuestStaging implements QuestCleanup {
 		} else if (type == DELIVERY) {
 			Inventories.giveOrDrop(player, createMapItem(quest, "Delivery"));
 			Inventories.giveOrDrop(player, DeliveryPackage.create(quest));
-		} else if (type == COLLECT) {
-			questManager.findQuest(player, quest.getId()).setHeldOnAccept(
-				Inventories.count(player, Material.matchMaterial(quest.getObjective().getTarget())));
 		}
 	}
 

@@ -41,6 +41,7 @@ import com.adeptum.questai.villager.VillagerNamer;
 import com.adeptum.questai.villager.VillagerPersona;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import com.gmail.nossr50.api.ExperienceAPI;
+import io.papermc.paper.event.player.PlayerTradeEvent;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -56,7 +57,9 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.ExplosionResult;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
 import org.bukkit.block.DoubleChest;
 import org.bukkit.entity.Creeper;
@@ -70,20 +73,29 @@ import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.InventoryAction;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.inventory.CraftingInventory;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.FurnaceInventory;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.MerchantRecipe;
+import org.bukkit.inventory.ShapelessRecipe;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -353,12 +365,38 @@ class WorldQuestTest {
 	private void pickUp(final Player player, final Material material,
 		final int offered, final int taken) {
 
-		final Item item = world.dropItem(player.getLocation(),
-			new ItemStack(material, offered));
-		server.getPluginManager().callEvent(
-			new EntityPickupItemEvent(player, item, offered - taken));
-		player.getInventory().addItem(new ItemStack(material, taken));
+		pickUp(player, world.dropItem(player.getLocation(),
+			new ItemStack(material, offered)), taken);
+	}
+
+	private void pickUp(final Player player, final Item item, final int taken) {
+		final ItemStack stack = item.getItemStack();
+		server.getPluginManager().callEvent(new EntityPickupItemEvent(player,
+			item, stack.getAmount() - taken));
+		player.getInventory().addItem(stack.asQuantity(taken));
 		server.getScheduler().performOneTick();
+	}
+
+	/** Sets everything the player holds of the material down in a chest. */
+	private Inventory stash(final Player player, final Material material) {
+		final Inventory chest = server.createInventory(null, 27);
+		chest.addItem(new ItemStack(material, held(player, material)));
+		player.getInventory().remove(material);
+		return chest;
+	}
+
+	/** Takes everything back out of the chest and shuts it. */
+	private void fetch(final PlayerMock player, final Inventory chest) {
+		player.openInventory(chest);
+		player.getInventory().addItem(Arrays.stream(chest.getContents())
+			.filter(Objects::nonNull).toArray(ItemStack[]::new));
+		chest.clear();
+		player.closeInventory();
+		server.getScheduler().performOneTick();
+	}
+
+	private void call(final Event event) {
+		server.getPluginManager().callEvent(event);
 	}
 
 	private int collected(final Player player, final Quest quest) {
@@ -410,11 +448,15 @@ class WorldQuestTest {
 	@Test
 	void anItemInTheOffHandIsHandedInToo() {
 		final Player player = server.addPlayer();
-		collecting(player, Material.OAK_LOG, 5);
-		player.getInventory().setItemInOffHand(new ItemStack(Material.OAK_LOG, 2));
-
+		final Quest quest = collecting(player, Material.OAK_LOG, 5);
 		pickUp(player, Material.OAK_LOG, 3, 3);
 
+		call(new EntityPickupItemEvent(player, world.dropItem(
+			player.getLocation(), new ItemStack(Material.OAK_LOG, 2)), 0));
+		player.getInventory().setItemInOffHand(new ItemStack(Material.OAK_LOG, 2));
+		server.getScheduler().performOneTick();
+
+		assertFalse(isActive(player, quest));
 		assertEquals(0, held(player, Material.OAK_LOG));
 	}
 
@@ -470,9 +512,205 @@ class WorldQuestTest {
 		pickUp(player, Material.OAK_LOG, 3, 3);
 
 		player.getInventory().remove(Material.OAK_LOG);
-		pickUp(player, Material.OAK_LOG, 3, 3);
+		final Item dropped = world.dropItem(player.getLocation(),
+			new ItemStack(Material.OAK_LOG, 3));
+		dropped.setThrower(player.getUniqueId());
+		pickUp(player, dropped, 3);
 
 		assertEquals(3, collected(player, quest));
+	}
+
+	@Test
+	void anItemAnotherPlayerThrewDoesNotCount() {
+		final Player player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_LOG, 5);
+		final Item thrown = world.dropItem(player.getLocation(),
+			new ItemStack(Material.OAK_LOG, 3));
+		thrown.setThrower(server.addPlayer().getUniqueId());
+
+		pickUp(player, thrown, 3);
+
+		assertEquals(0, collected(player, quest));
+	}
+
+	@Test
+	void whatABrokenChestSpillsDoesNotCount() {
+		final Player player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_LOG, 5);
+		final Block block = world.getBlockAt(5, 64, 5);
+		block.setType(Material.CHEST);
+		final Item spilled = world.dropItem(block.getLocation(),
+			new ItemStack(Material.OAK_LOG, 3));
+
+		call(new BlockDropItemEvent(block, block.getState(), player,
+			new ArrayList<>(List.of(spilled))));
+		pickUp(player, spilled, 3);
+
+		assertEquals(0, collected(player, quest));
+	}
+
+	@Test
+	void whatABrokenLogDropsCounts() {
+		final Player player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_LOG, 5);
+		final Block block = world.getBlockAt(5, 64, 5);
+		block.setType(Material.OAK_LOG);
+		final Item log = world.dropItem(block.getLocation(),
+			new ItemStack(Material.OAK_LOG, 1));
+
+		call(new BlockDropItemEvent(block, block.getState(), player,
+			new ArrayList<>(List.of(log))));
+		pickUp(player, log, 1);
+
+		assertEquals(1, collected(player, quest));
+	}
+
+	@Test
+	void aStockStashedBeforeAcceptingAndFetchedAfterDoesNotCount() {
+		final PlayerMock player = server.addPlayer();
+		player.getInventory().addItem(new ItemStack(Material.OAK_LOG, 5));
+		final Inventory chest = stash(player, Material.OAK_LOG);
+		final Quest quest = collecting(player, Material.OAK_LOG, 5);
+
+		fetch(player, chest);
+
+		assertTrue(isActive(player, quest));
+		assertEquals(0, collected(player, quest));
+	}
+
+	@Test
+	void aStockStashedAroundAnotherQuestsHandInDoesNotCount() {
+		final PlayerMock player = server.addPlayer();
+		player.getInventory().addItem(new ItemStack(Material.OAK_LOG, 5));
+		final Quest first = collecting(player, Material.OAK_LOG, 5);
+		final Quest second = collecting(player, Material.OAK_LOG, 5);
+		final Inventory chest = stash(player, Material.OAK_LOG);
+
+		pickUp(player, Material.OAK_LOG, 5, 5);
+		fetch(player, chest);
+
+		assertFalse(isActive(player, first));
+		assertTrue(isActive(player, second));
+		assertEquals(0, collected(player, second));
+	}
+
+	@Test
+	void aQuestGatheredInFullWaitsUntilItsItemsAreHeld() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_LOG, 5);
+		pickUp(player, Material.OAK_LOG, 3, 3);
+		final Inventory chest = stash(player, Material.OAK_LOG);
+
+		pickUp(player, Material.OAK_LOG, 2, 2);
+		assertTrue(isActive(player, quest));
+		assertEquals(5, collected(player, quest));
+		fetch(player, chest);
+
+		assertFalse(isActive(player, quest));
+		assertEquals(0, held(player, Material.OAK_LOG));
+	}
+
+	/** A workbench with one slot of its grid filled, its result ready. */
+	private void workbench(final PlayerMock player, final ItemStack ingredient,
+		final ItemStack result) {
+
+		final CraftingInventory bench = (CraftingInventory)
+			server.createInventory(null, InventoryType.WORKBENCH);
+		final ItemStack[] grid = new ItemStack[9];
+		grid[0] = ingredient;
+		bench.setMatrix(grid);
+		bench.setResult(result);
+		player.openInventory(bench);
+	}
+
+	private void craft(final PlayerMock player, final boolean shift) {
+		final InventoryView view = player.getOpenInventory();
+		final CraftingInventory bench = (CraftingInventory) view.getTopInventory();
+		call(new CraftItemEvent(new ShapelessRecipe(
+			new NamespacedKey("test", "craft"), bench.getResult()), view,
+			InventoryType.SlotType.RESULT, 0,
+			shift ? ClickType.SHIFT_LEFT : ClickType.LEFT,
+			shift ? InventoryAction.MOVE_TO_OTHER_INVENTORY
+				: InventoryAction.PICKUP_ALL));
+	}
+
+	@Test
+	void whatIsCraftedOntoTheCursorCounts() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_PLANKS, 8);
+		workbench(player, new ItemStack(Material.OAK_LOG, 2),
+			new ItemStack(Material.OAK_PLANKS, 4));
+
+		craft(player, false);
+		player.setItemOnCursor(new ItemStack(Material.OAK_PLANKS, 4));
+		server.getScheduler().performOneTick();
+
+		assertEquals(4, collected(player, quest));
+	}
+
+	@Test
+	void aShiftClickCountsEveryCraftItMakes() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_PLANKS, 8);
+		workbench(player, new ItemStack(Material.OAK_LOG, 2),
+			new ItemStack(Material.OAK_PLANKS, 4));
+
+		craft(player, true);
+		player.getInventory().addItem(new ItemStack(Material.OAK_PLANKS, 8));
+		server.getScheduler().performOneTick();
+
+		assertFalse(isActive(player, quest));
+		assertEquals(0, held(player, Material.OAK_PLANKS));
+	}
+
+	@Test
+	void aShiftClickCountsNoMoreThanTheGridCanMake() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.OAK_PLANKS, 20);
+		workbench(player, new ItemStack(Material.OAK_LOG, 2),
+			new ItemStack(Material.OAK_PLANKS, 4));
+
+		craft(player, true);
+		player.getInventory().addItem(new ItemStack(Material.OAK_PLANKS, 12));
+		server.getScheduler().performOneTick();
+
+		assertEquals(8, collected(player, quest));
+	}
+
+	@Test
+	void whatIsTakenOutOfAFurnaceCounts() {
+		final PlayerMock player = server.addPlayer();
+		final Quest quest = collecting(player, Material.IRON_INGOT, 5);
+		final FurnaceInventory furnace = (FurnaceInventory)
+			server.createInventory(null, InventoryType.FURNACE);
+		furnace.setResult(new ItemStack(Material.IRON_INGOT, 3));
+		final InventoryView view = player.openInventory(furnace);
+
+		call(new InventoryClickEvent(view, InventoryType.SlotType.RESULT, 2,
+			ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY));
+		player.getInventory().addItem(new ItemStack(Material.IRON_INGOT, 3));
+		server.getScheduler().performOneTick();
+
+		assertEquals(3, collected(player, quest));
+	}
+
+	/** A shift-click trades again and again, each trade announced. */
+	@Test
+	void everyTradeCountsWhatItBringsIn() {
+		final Player player = server.addPlayer();
+		final Quest quest = collecting(player, Material.BREAD, 6);
+		final Villager baker =
+			villagerNamed("Edric Stone", new Location(world, 0, 64, 0));
+		final MerchantRecipe trade =
+			new MerchantRecipe(new ItemStack(Material.BREAD, 3), 12);
+
+		call(new PlayerTradeEvent(player, baker, trade, true, true));
+		call(new PlayerTradeEvent(player, baker, trade, true, true));
+		player.getInventory().addItem(new ItemStack(Material.BREAD, 6));
+		server.getScheduler().performOneTick();
+
+		assertFalse(isActive(player, quest));
+		assertEquals(0, held(player, Material.BREAD));
 	}
 
 	@Test
@@ -487,18 +725,6 @@ class WorldQuestTest {
 	}
 
 	@Test
-	void holdingLessThanOnAcceptingCountsNothing() {
-		final Player player = server.addPlayer();
-		player.getInventory().addItem(new ItemStack(Material.OAK_LOG, 4));
-		final Quest quest = collecting(player, Material.OAK_LOG, 5);
-		player.getInventory().remove(Material.OAK_LOG);
-
-		pickUp(player, Material.OAK_LOG, 2, 2);
-
-		assertEquals(0, collected(player, quest));
-	}
-
-	@Test
 	void aPickupOnlyPartlyTakenCountsWhatWasTaken() {
 		final Player player = server.addPlayer();
 		final Quest quest = collecting(player, Material.OAK_LOG, 5);
@@ -508,19 +734,17 @@ class WorldQuestTest {
 		assertEquals(2, collected(player, quest));
 	}
 
-	/** Crafted, traded or taken from a chest: in once the window shuts. */
 	@Test
-	void whatComesInThroughAWindowCountsOnceItCloses() {
+	void whatComesOutOfAChestDoesNotCount() {
 		final PlayerMock player = server.addPlayer();
 		final Quest quest = collecting(player, Material.OAK_LOG, 5);
 		final Inventory chest = server.createInventory(null, 9);
-		player.openInventory(chest);
+		chest.addItem(new ItemStack(Material.OAK_LOG, 5));
 
-		player.getInventory().addItem(new ItemStack(Material.OAK_LOG, 3));
-		player.closeInventory();
-		server.getScheduler().performOneTick();
+		fetch(player, chest);
 
-		assertEquals(3, collected(player, quest));
+		assertTrue(isActive(player, quest));
+		assertEquals(0, collected(player, quest));
 	}
 
 	/**
@@ -528,16 +752,20 @@ class WorldQuestTest {
 	 * only once the window's close has been announced.
 	 */
 	@Test
-	void whatComesBackFromTheCursorAsAWindowClosesCounts() {
+	void aQuestGatheredInFullIsHandedInOnceItsWindowCloses() {
 		final PlayerMock player = server.addPlayer();
-		final Quest quest = collecting(player, Material.OAK_LOG, 5);
-		player.openInventory(server.createInventory(null, 9));
-
-		player.closeInventory();
-		player.getInventory().addItem(new ItemStack(Material.OAK_LOG, 3));
+		final Quest quest = collecting(player, Material.OAK_PLANKS, 4);
+		workbench(player, new ItemStack(Material.OAK_LOG, 1),
+			new ItemStack(Material.OAK_PLANKS, 4));
+		craft(player, false);
+		player.setItemOnCursor(new ItemStack(Material.OAK_PLANKS, 4));
 		server.getScheduler().performOneTick();
 
-		assertEquals(3, collected(player, quest));
+		player.closeInventory();
+		player.getInventory().addItem(new ItemStack(Material.OAK_PLANKS, 4));
+		server.getScheduler().performOneTick();
+
+		assertFalse(isActive(player, quest));
 	}
 
 	@Test

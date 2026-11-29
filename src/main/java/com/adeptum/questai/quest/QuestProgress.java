@@ -37,8 +37,11 @@ public class QuestProgress {
 
 	private Quest quest;
 	private int current;
-	/** How many of a collect quest's items the player held on taking it on. */
-	private int heldOnAccept;
+	/**
+	 * How many of a collect quest's items the player gathered while on it,
+	 * less what other quests for the item took on being handed in.
+	 */
+	private int gathered;
 	private long startTime;
 	private BossBar objectiveBossBar;
 	private BossBar timerBossBar;
