@@ -35,6 +35,8 @@ public record VillagerPersona(String name, List<String> traits, String greeting)
 
 	private static final int MAX_TRAITS = 3;
 	private static final int MAX_GREETING_LENGTH = 80;
+	private static final int MAX_NAME_LENGTH = 32;
+	private static final Pattern COLOUR_CODE = Pattern.compile("§.?");
 	private static final Pattern LINE_LABEL =
 		Pattern.compile("(?i)^(name|traits|greeting)\\s*:\\s*");
 
@@ -59,9 +61,22 @@ public record VillagerPersona(String name, List<String> traits, String greeting)
 	}
 
 	/**
+	 * A name as the model wrote it, made fit for a name tag, a file key and
+	 * a window title: its first line only, short, and without colour codes.
+	 */
+	public static String cleanName(final String raw) {
+		final String name = COLOUR_CODE.matcher(
+			raw.lines().findFirst().orElse("")).replaceAll("").trim();
+		return name.length() > MAX_NAME_LENGTH
+			? name.substring(0, MAX_NAME_LENGTH).trim() : name;
+	}
+
+	/**
 	 * Parses the model reply leniently: blank lines are skipped, optional
 	 * labels and quotes are stripped, and missing lines fall back so a
 	 * name-only reply still yields a valid persona.
+	 *
+	 * @return the persona, or null for a reply with no name in it
 	 */
 	public static VillagerPersona parse(final String response) {
 		final List<String> lines = new ArrayList<>();
@@ -72,7 +87,10 @@ public record VillagerPersona(String name, List<String> traits, String greeting)
 			}
 		}
 
-		final String name = lines.isEmpty() ? "Villager" : lines.get(0);
+		final String name = lines.isEmpty() ? "" : cleanName(lines.get(0));
+		if (name.isEmpty()) {
+			return null;
+		}
 		final List<String> traits =
 			lines.size() > 1 ? parseTraits(lines.get(1)) : List.of();
 		return new VillagerPersona(name, traits, parseGreeting(lines));

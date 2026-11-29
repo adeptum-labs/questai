@@ -243,6 +243,20 @@ class VillagerLifecycleTest {
 		assertEquals("§aEdric Stone", villager.getCustomName());
 	}
 
+	@Test
+	void aVillagerWhoseReplyHoldsNoNameIsLeftUnnamedAndNotAskedAgainSoon() {
+		model = prompt -> "§a§l";
+		final Villager villager = world.spawn(at(0, 0), Villager.class);
+		settle();
+
+		server.getPluginManager().callEvent(new EntitiesLoadEvent(
+			villager.getLocation().getChunk(), List.of(villager)));
+		settle();
+
+		assertEquals(1, asked.get());
+		assertFalse(profiles.hasProfile(villager.getUniqueId()));
+	}
+
 	/** Leaves a villager unnamed, as an outage would. */
 	private Villager unnamedVillager() {
 		model = prompt -> {

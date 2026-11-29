@@ -77,12 +77,16 @@ class VillagerPersonaTest {
 	}
 
 	@Test
-	void emptyResponseFallsBackToVillager() {
-		final VillagerPersona persona = VillagerPersona.parse("  \n \n");
+	void aReplyWithNoNameInItNamesNoOne() {
+		assertNull(VillagerPersona.parse("  \n \n"));
+		assertNull(VillagerPersona.parse("§a§l\ngruff"));
+	}
 
-		assertEquals("Villager", persona.name());
-		assertTrue(persona.traits().isEmpty());
-		assertNull(persona.greeting());
+	@Test
+	void aNameLosesItsColourCodesAndIsKeptShort() {
+		assertEquals("Edric Stone", VillagerPersona.parse("§aEdric §lStone").name());
+		assertEquals(32, VillagerPersona.parse("Bartholomew Aldersgate-Wolverhampton"
+			+ " of the Northern Reaches").name().length());
 	}
 
 	@Test

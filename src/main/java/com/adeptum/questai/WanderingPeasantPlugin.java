@@ -23,6 +23,7 @@ package com.adeptum.questai;
 import com.adeptum.questai.dialogue.ConversationManager;
 import com.adeptum.questai.utility.AiChat;
 import com.adeptum.questai.utility.ChatClient;
+import com.adeptum.questai.villager.VillagerPersona;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -50,6 +51,8 @@ import org.bukkit.plugin.java.JavaPlugin;
  */
 public class WanderingPeasantPlugin implements SubPlugin {
 
+	/** What a peasant is called until, or unless, the model names it. */
+	private static final String STAND_IN = "Wandering Peasant";
 	private static final long SPAWN_INTERVAL_TICKS = 12000L;
 	private static final double SPAWN_CHANCE = 0.2;
 	private static final double QUEST_CHANCE = 0.5;
@@ -170,7 +173,9 @@ public class WanderingPeasantPlugin implements SubPlugin {
 			+ " traveler in Minecraft."
 			+ " *Output only first name and surname*";
 		AiChat.askAsync(plugin, chatClient, "a peasant's name", prompt,
-			"Wandering Peasant", name -> {
+			STAND_IN, reply -> {
+			final String cleaned = VillagerPersona.cleanName(reply);
+			final String name = cleaned.isEmpty() ? STAND_IN : cleaned;
 			peasantNames.put(traderId, name);
 			final Entity entity = Bukkit.getEntity(traderId);
 			if (entity instanceof WanderingTrader wt) {
@@ -206,7 +211,7 @@ public class WanderingPeasantPlugin implements SubPlugin {
 
 		final Player player = event.getPlayer();
 		final UUID traderId = clicked.getUniqueId();
-		final String name = peasantNames.getOrDefault(traderId, "Wandering Peasant");
+		final String name = peasantNames.getOrDefault(traderId, STAND_IN);
 		final boolean questAvailable =
 			ThreadLocalRandom.current().nextDouble() <= QUEST_CHANCE;
 

@@ -152,10 +152,14 @@ public final class VillagerNamer {
 				Bukkit.getCurrentTick(), RETRY_TICKS)));
 	}
 
+	/** A reply without a name in it is no better than none: asked again later. */
 	private void name(final UUID villagerId, final String reply) {
-		if (Bukkit.getEntity(villagerId) instanceof Villager named) {
-			final String uniqueName = profileStore.register(villagerId,
-				VillagerPersona.parse(reply), named.getProfession().name());
+		final VillagerPersona persona = VillagerPersona.parse(reply);
+		if (persona == null) {
+			retry.start(villagerId, Bukkit.getCurrentTick(), RETRY_TICKS);
+		} else if (Bukkit.getEntity(villagerId) instanceof Villager named) {
+			final String uniqueName = profileStore.register(villagerId, persona,
+				named.getProfession().name());
 			named.setCustomName("§a" + uniqueName);
 			named.setCustomNameVisible(true);
 			sight(named);
