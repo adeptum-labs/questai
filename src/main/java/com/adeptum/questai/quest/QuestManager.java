@@ -30,7 +30,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BiConsumer;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -57,7 +56,7 @@ public class QuestManager {
 	private final Logger logger;
 	private final QuestLogBook questLogBook;
 
-	private BiConsumer<Player, Quest> questCleanup;
+	private QuestCleanup questCleanup;
 
 	public QuestManager(final JavaPlugin plugin) {
 		this(plugin, new QuestLogBook());
@@ -69,7 +68,7 @@ public class QuestManager {
 		this.questLogBook = questLogBook;
 	}
 
-	public void setQuestCleanup(final BiConsumer<Player, Quest> questCleanup) {
+	public void setQuestCleanup(final QuestCleanup questCleanup) {
 		this.questCleanup = questCleanup;
 	}
 
@@ -181,10 +180,7 @@ public class QuestManager {
 		final QuestProgress progress = quests.remove(questIndex);
 		final Quest quest = progress.getQuest();
 		removeBossBars(player, progress);
-
-		if (questCleanup != null) {
-			questCleanup.accept(player, quest);
-		}
+		giveUp(player, quest);
 
 		logger.info("[QuestManager] abandonQuest() -> Player "
 			+ player.getName() + " abandoned quest: " + quest.getTitle());
@@ -228,31 +224,63 @@ public class QuestManager {
 	}
 
 	/**
-	 * Abandons all active quests for a player. Called when the quest log
-	 * book is dropped or destroyed.
+	 * Abandons all active quests for a player: the quest log book was
+	 * dropped, or its player died. Each is cleaned up, and a chain it is a
+	 * step of ends.
 	 *
 	 * @return list of abandoned quests
 	 */
 	public List<Quest> abandonAllQuests(final Player player) {
+		final List<Quest> abandoned = endAllQuests(player);
+		if (!abandoned.isEmpty()) {
+			abandoned.forEach(quest -> breakChain(player, quest));
+			logger.info("[QuestManager] abandonAllQuests() -> Player "
+				+ player.getName() + " abandoned " + abandoned.size() + " quest(s).");
+		}
+		return abandoned;
+	}
+
+	/**
+	 * Ends every quest of a player leaving the server. Each is cleaned up
+	 * like an abandoned one, but leaving is no fault of the player's, so a
+	 * chain it is a step of stands.
+	 */
+	public void leaveAllQuests(final Player player) {
+		endAllQuests(player);
+	}
+
+	private List<Quest> endAllQuests(final Player player) {
 		final List<QuestProgress> quests = playerQuests.remove(player.getUniqueId());
 		if (quests == null || quests.isEmpty()) {
 			return List.of();
 		}
 
-		final List<Quest> abandoned = new ArrayList<>();
+		final List<Quest> ended = new ArrayList<>();
 		for (final QuestProgress progress : quests) {
 			removeBossBars(player, progress);
-			final Quest quest = progress.getQuest();
-			if (questCleanup != null) {
-				questCleanup.accept(player, quest);
-			}
-			abandoned.add(quest);
+			clear(player, progress.getQuest());
+			ended.add(progress.getQuest());
 		}
 		cancelQuestTask(player);
+		return ended;
+	}
 
-		logger.info("[QuestManager] abandonAllQuests() -> Player "
-			+ player.getName() + " abandoned " + abandoned.size() + " quest(s).");
-		return abandoned;
+	/** Clears up after a quest the player gave up, and ends its chain. */
+	private void giveUp(final Player player, final Quest quest) {
+		clear(player, quest);
+		breakChain(player, quest);
+	}
+
+	private void clear(final Player player, final Quest quest) {
+		if (questCleanup != null) {
+			questCleanup.clear(player, quest);
+		}
+	}
+
+	private void breakChain(final Player player, final Quest quest) {
+		if (questCleanup != null) {
+			questCleanup.breakChain(player, quest);
+		}
 	}
 
 	/**
@@ -328,9 +356,7 @@ public class QuestManager {
 			player.sendMessage("§cYour quest '"
 				+ quest.getTitle() + "' has expired.");
 			removeBossBars(player, progress);
-			if (questCleanup != null) {
-				questCleanup.accept(player, quest);
-			}
+			giveUp(player, quest);
 		}
 		if (!expired.isEmpty()) {
 			removePlayerIfEmpty(player, quests);
@@ -424,8 +450,8 @@ public class QuestManager {
 
 	/**
 	 * Cleans up all active quests, BossBars, and scheduled tasks for all
-	 * players. Called on plugin disable. Fires the questCleanup callback
-	 * for every active quest so spawned blocks and entities are removed.
+	 * players as the server stops, so spawned blocks and entities are
+	 * removed. A stop is no fault of the players', so their chains stand.
 	 */
 	public void cleanupAllQuests() {
 		for (final var entry : new HashMap<>(playerQuests).entrySet()) {
@@ -433,9 +459,7 @@ public class QuestManager {
 			if (player != null) {
 				for (final QuestProgress progress : entry.getValue()) {
 					removeBossBars(player, progress);
-					if (questCleanup != null) {
-						questCleanup.accept(player, progress.getQuest());
-					}
+					clear(player, progress.getQuest());
 				}
 				cancelQuestTask(player);
 				questLogBook.remove(player);

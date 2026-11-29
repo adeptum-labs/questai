@@ -280,17 +280,43 @@ class QuestManagerTest {
 	}
 
 	@Test
-	void abandonQuestCallsCleanupCallback() {
-		@SuppressWarnings("unchecked")
-		final java.util.function.BiConsumer<Player, Quest> cleanup = mock(
-			java.util.function.BiConsumer.class);
+	void abandonQuestClearsItAndBreaksItsChain() {
+		final QuestCleanup cleanup = mock(QuestCleanup.class);
 		questManager.setQuestCleanup(cleanup);
 
 		final Quest quest = createKillQuest(5, "ZOMBIE");
 		questManager.assignQuest(player, quest);
 		questManager.abandonQuest(player, 0);
 
-		verify(cleanup).accept(player, quest);
+		verify(cleanup).clear(player, quest);
+		verify(cleanup).breakChain(player, quest);
+	}
+
+	@Test
+	void abandonAllQuestsClearsThemAndBreaksTheirChains() {
+		final QuestCleanup cleanup = mock(QuestCleanup.class);
+		questManager.setQuestCleanup(cleanup);
+		final Quest quest = createKillQuest(5, "ZOMBIE");
+		questManager.assignQuest(player, quest);
+
+		questManager.abandonAllQuests(player);
+
+		verify(cleanup).clear(player, quest);
+		verify(cleanup).breakChain(player, quest);
+	}
+
+	@Test
+	void leavingEndsEveryQuestButKeepsTheirChains() {
+		final QuestCleanup cleanup = mock(QuestCleanup.class);
+		questManager.setQuestCleanup(cleanup);
+		final Quest quest = createKillQuest(5, "ZOMBIE");
+		questManager.assignQuest(player, quest);
+
+		questManager.leaveAllQuests(player);
+
+		assertFalse(questManager.hasActiveQuest(player));
+		verify(cleanup).clear(player, quest);
+		verify(cleanup, never()).breakChain(any(), any());
 	}
 
 	@Test
@@ -355,10 +381,8 @@ class QuestManagerTest {
 	}
 
 	@Test
-	void cleanupAllQuestsFiresCleanupCallback() {
-		@SuppressWarnings("unchecked")
-		final java.util.function.BiConsumer<Player, Quest> cleanup = mock(
-			java.util.function.BiConsumer.class);
+	void cleanupAllQuestsClearsEachButKeepsTheirChains() {
+		final QuestCleanup cleanup = mock(QuestCleanup.class);
 		questManager.setQuestCleanup(cleanup);
 
 		final Quest zombie = createKillQuest(5, "ZOMBIE");
@@ -371,8 +395,9 @@ class QuestManagerTest {
 
 		questManager.cleanupAllQuests();
 
-		verify(cleanup).accept(player, zombie);
-		verify(cleanup).accept(player, skeleton);
+		verify(cleanup).clear(player, zombie);
+		verify(cleanup).clear(player, skeleton);
+		verify(cleanup, never()).breakChain(any(), any());
 	}
 	/** Assigns the quest and hands back its update task, as scheduled. */
 	private Runnable assignAndCaptureUpdates(final Quest quest) {
@@ -427,14 +452,14 @@ class QuestManagerTest {
 	@Test
 	void aWithdrawnQuestEndsWithoutTheCleanupOfAnAbandonedOne() {
 		questManager.assignQuest(player, createKillQuest(5, "ZOMBIE"));
-		final List<Quest> cleaned = new ArrayList<>();
-		questManager.setQuestCleanup((who, quest) -> cleaned.add(quest));
+		final QuestCleanup cleanup = mock(QuestCleanup.class);
+		questManager.setQuestCleanup(cleanup);
 		final QuestProgress progress = questManager.getActiveQuests(player).get(0);
 
 		assertTrue(questManager.withdrawQuest(player, progress));
 
 		assertFalse(questManager.hasActiveQuest(player));
-		assertTrue(cleaned.isEmpty());
+		verifyNoInteractions(cleanup);
 		verify(bossBar1).removePlayer(player);
 		assertFalse(questManager.withdrawQuest(player, progress));
 	}
@@ -450,9 +475,17 @@ class QuestManagerTest {
 			.setStartTime(System.currentTimeMillis()
 				- QuestProgress.DURATION_MILLIS - 1000));
 		final List<Quest> cleaned = new ArrayList<>();
-		questManager.setQuestCleanup((who, quest) -> {
-			cleaned.add(quest);
-			questManager.completeQuest(who, second);
+		questManager.setQuestCleanup(new QuestCleanup() {
+			@Override
+			public void clear(final Player who, final Quest quest) {
+				cleaned.add(quest);
+				questManager.completeQuest(who, second);
+			}
+
+			@Override
+			public void breakChain(final Player who, final Quest quest) {
+				// No chain to break here
+			}
 		});
 
 		updates.run();

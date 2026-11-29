@@ -45,7 +45,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * mapped or its parcel handed over, and clears it away once the quest is
  * over.
  */
-public final class QuestStaging {
+public final class QuestStaging implements QuestCleanup {
 
 	private final JavaPlugin plugin;
 	private final QuestManager questManager;
@@ -114,9 +114,10 @@ public final class QuestStaging {
 	}
 
 	/**
-	 * Cleans up spawned entities and items associated with an abandoned or
-	 * expired quest: treasure chests, hidden NPCs, quest maps.
+	 * Cleans up spawned entities and items associated with a quest ended
+	 * before it was done: treasure chests, hidden NPCs, quest maps.
 	 */
+	@Override
 	public void clear(final Player player, final Quest quest) {
 		final QuestObjective.Type type = quest.getObjective().getType();
 		final Location dest = quest.getDestination();
@@ -130,14 +131,15 @@ public final class QuestStaging {
 		}
 
 		QuestTags.removeFrom(player.getInventory(), quest);
-
-		// Clear the giver's given quest and any broken chain
 		if (quest.getVillagerUuid() != null) {
-			if (quest.getChainStep() > 0) {
-				profileStore.clearChain(quest.getVillagerUuid(),
-					player.getUniqueId());
-			}
 			questManager.forgetQuestGiven(quest.getVillagerUuid());
+		}
+	}
+
+	@Override
+	public void breakChain(final Player player, final Quest quest) {
+		if (quest.getChainStep() > 0) {
+			profileStore.clearChain(quest.getVillagerUuid(), player.getUniqueId());
 		}
 	}
 

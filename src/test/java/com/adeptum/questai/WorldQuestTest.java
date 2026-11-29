@@ -984,6 +984,45 @@ class WorldQuestTest {
 		assertTrue(messages(player).stream().anyMatch(m -> m.contains("Far Away")));
 	}
 
+	private Quest killing(final String target) {
+		final Quest quest = questTo(QuestObjective.Type.KILL, null);
+		quest.getObjective().setTarget(target);
+		quest.getObjective().setAmount(3);
+		return quest;
+	}
+
+	@Test
+	void aChainStepEndedByLeavingTheServerKeepsTheChain() {
+		final PlayerMock player = server.addPlayer();
+		final Quest step = takeOn(player, chainStep(player, killing("ZOMBIE")));
+
+		player.disconnect();
+
+		assertFalse(isActive(player, step));
+		assertTrue(chainKept(step, player));
+	}
+
+	@Test
+	void aChainStepEndedByAServerStopKeepsTheChain() {
+		final Player player = server.addPlayer();
+		final Quest step = takeOn(player, chainStep(player, killing("ZOMBIE")));
+
+		quests.onDisable();
+
+		assertFalse(isActive(player, step));
+		assertTrue(chainKept(step, player));
+	}
+
+	@Test
+	void aChainStepGivenUpEndsTheChain() {
+		final Player player = server.addPlayer();
+		final Quest step = takeOn(player, chainStep(player, killing("ZOMBIE")));
+
+		questSystem.manager().abandonQuest(player, 0);
+
+		assertFalse(chainKept(step, player));
+	}
+
 	@Test
 	void aFoundHiddenVillagerTakenAwayEndsNothingMore() {
 		final PlayerMock player = server.addPlayer();

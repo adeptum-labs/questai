@@ -42,7 +42,7 @@ public record QuestSystem(QuestManager manager, PlacedEntityStore placed,
 		final PlacedEntityStore placed = new PlacedEntityStore(plugin);
 		final QuestStaging staging =
 			new QuestStaging(plugin, manager, placed, profileStore);
-		manager.setQuestCleanup(staging::clear);
+		manager.setQuestCleanup(staging);
 		return new QuestSystem(manager, placed, staging, new QuestRewards(
 			plugin.getLogger(), manager, profileStore, standings, eventManager,
 			fortification));

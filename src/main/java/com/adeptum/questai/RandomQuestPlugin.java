@@ -198,13 +198,13 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	/**
-	 * Abandons all active quests when the player disconnects so that any
+	 * Ends all active quests when the player disconnects so that any
 	 * placed treasure chests or hidden NPCs are cleaned up rather than
 	 * leaking into the world until the 6-hour timeout fires.
 	 */
 	@EventHandler
 	public void onPlayerQuit(final PlayerQuitEvent event) {
-		questManager.abandonAllQuests(event.getPlayer());
+		questManager.leaveAllQuests(event.getPlayer());
 	}
 
 	/**
