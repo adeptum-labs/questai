@@ -75,6 +75,14 @@ public final class CommissionStore {
 		return players == null ? null : players.get(playerId);
 	}
 
+	/**
+	 * Whether the file holds an order of this player's here that could not
+	 * be read, and so cannot be told from no order at all.
+	 */
+	public boolean unreadable(final String rowId, final UUID playerId) {
+		return file.keeps(ROOT + "." + rowId + "." + playerId);
+	}
+
 	/** Takes the order, replacing anything the village was already making. */
 	public void place(final String rowId, final UUID playerId,
 		final CommissionOrder order) {

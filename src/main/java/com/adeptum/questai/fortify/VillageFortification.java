@@ -133,6 +133,11 @@ public class VillageFortification implements SubPlugin {
 		if (cannotDonate(rowId)) {
 			return;
 		}
+		if (worksStore.unreadable(rowId)) {
+			player.sendMessage("§7Nobody can make out how far the works have "
+				+ "got, so nothing is taken toward them.");
+			return;
+		}
 		final WorkState state = worksStore.get(rowId);
 		final VillageWork work = VillageWork.byTier(worksStore.tierOf(rowId));
 		if (work != null && !canBuild(work)) {

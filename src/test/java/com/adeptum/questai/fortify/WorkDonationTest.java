@@ -24,6 +24,7 @@ package com.adeptum.questai.fortify;
 import com.adeptum.questai.mob.MobForge;
 import com.adeptum.questai.village.VillageRegistry;
 import com.adeptum.questai.villager.VillagerProfileStore;
+import java.nio.file.Files;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterEach;
@@ -47,13 +48,14 @@ class WorkDonationTest {
 	private static final String ROW = "village";
 
 	private ServerMock server;
+	private PluginMock plugin;
 	private VillageFortification fortification;
 	private PlayerMock donor;
 
 	@BeforeEach
 	void setUp() {
 		server = MockBukkit.mock();
-		final PluginMock plugin = MockBukkit.createMockPlugin();
+		plugin = MockBukkit.createMockPlugin();
 		fortification = new VillageFortification(plugin,
 			mock(VillageRegistry.class), new VillageWorksStore(plugin),
 			new VillagerProfileStore(plugin), mock(MobForge.class));
@@ -70,6 +72,24 @@ class WorkDonationTest {
 	private int carried() {
 		return donor.getInventory().all(Material.COBBLESTONE).values().stream()
 			.mapToInt(ItemStack::getAmount).sum();
+	}
+
+	@Test
+	void aDonationToWorksNobodyCanReadTakesNothing() throws Exception {
+		Files.createDirectories(plugin.getDataFolder().toPath());
+		Files.writeString(plugin.getDataFolder().toPath()
+			.resolve("village-works.yml"), "works:\n  " + ROW
+			+ ":\n    tier: 3\n    site:\n      world: nowhere\n");
+		fortification = new VillageFortification(plugin,
+			mock(VillageRegistry.class), new VillageWorksStore(plugin),
+			new VillagerProfileStore(plugin), mock(MobForge.class));
+		fortification.onEnable();
+
+		fortification.donate(donor, ROW);
+
+		assertEquals(16, carried());
+		assertEquals("§7Nobody can make out how far the works have got, so "
+			+ "nothing is taken toward them.", donor.nextMessage());
 	}
 
 	@Test

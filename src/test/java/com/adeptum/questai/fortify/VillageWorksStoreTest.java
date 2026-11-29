@@ -168,6 +168,20 @@ class VillageWorksStoreTest {
 	}
 
 	@Test
+	void anUnreadableRowIsToldApartFromWorksNeverBegun(
+		@TempDir final Path folder) throws Exception {
+
+		java.nio.file.Files.writeString(
+			new File(folder.toFile(), "village-works.yml").toPath(), "works:\n"
+			+ "  " + ROW + ":\n    tier: 3\n    site:\n      world: nowhere\n");
+
+		final VillageWorksStore store = new VillageWorksStore(pluginIn(folder));
+
+		assertTrue(store.unreadable(ROW));
+		assertFalse(store.unreadable("world_900_900"));
+	}
+
+	@Test
 	void anUnreadableRowGoesWithTheVillageMergedAway(@TempDir final Path folder)
 		throws Exception {
 

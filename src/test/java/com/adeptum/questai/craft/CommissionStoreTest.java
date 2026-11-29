@@ -2,6 +2,7 @@ package com.adeptum.questai.craft;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
@@ -198,6 +199,20 @@ class CommissionStoreTest {
 			new File(folder.toFile(), "village-commissions.yml"));
 		assertEquals("A_PIECE_WE_NO_LONGER_MAKE", saved.getString(
 			"commissions." + ROW + "." + PLAYER + ".commission"));
+	}
+
+	@Test
+	void anOrderThatCannotBeReadIsToldApartFromNone(@TempDir final Path folder)
+		throws Exception {
+
+		writeRows(folder, "  " + ROW + ":\n"
+			+ "    " + PLAYER + ":\n"
+			+ "      commission: A_PIECE_WE_NO_LONGER_MAKE\n");
+		final CommissionStore store = new CommissionStore(pluginIn(folder));
+
+		assertTrue(store.unreadable(ROW, PLAYER));
+		assertFalse(store.unreadable(ROW, OTHER_PLAYER));
+		assertFalse(store.unreadable(OTHER_ROW, PLAYER));
 	}
 
 	@Test

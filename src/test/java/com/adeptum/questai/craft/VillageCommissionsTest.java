@@ -15,6 +15,7 @@ import com.adeptum.questai.reputation.VillageReputationStore;
 import com.adeptum.questai.village.VillageRegistry;
 import com.adeptum.questai.villager.MemoryEvent;
 import com.adeptum.questai.villager.VillagerProfileStore;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -47,11 +48,15 @@ class VillageCommissionsTest {
 	private Standings standings;
 	private VillageCommissions commissions;
 	private String row;
+	private Path folder;
+	private JavaPlugin plugin;
+	private VillageRegistry registry;
 
 	@BeforeEach
 	void setUp(@TempDir final Path folder) {
 		server = MockBukkit.mock();
-		final JavaPlugin plugin = mock(JavaPlugin.class);
+		this.folder = folder;
+		plugin = mock(JavaPlugin.class);
 		when(plugin.getDataFolder()).thenReturn(folder.toFile());
 		when(plugin.getConfig()).thenReturn(new YamlConfiguration());
 		final Logger quiet = Logger.getAnonymousLogger();
@@ -59,7 +64,7 @@ class VillageCommissionsTest {
 		when(plugin.getLogger()).thenReturn(quiet);
 
 		final World world = server.addSimpleWorld("village");
-		final VillageRegistry registry = new VillageRegistry(plugin, 64.0);
+		registry = new VillageRegistry(plugin, 64.0);
 		row = registry.claim(new Location(world, 10, 64, 20), "Harrowdale").id();
 		standings = new Standings(registry, new VillageReputationStore(plugin));
 		profiles = mock(VillagerProfileStore.class);
@@ -145,6 +150,27 @@ class VillageCommissionsTest {
 
 		assertEquals("\u00a77The bench is still busy with your last order.",
 			player.nextMessage());
+	}
+
+	@Test
+	void anOrderOverOneNobodyCanReadIsRefusedAndTakesNothing()
+		throws Exception {
+
+		final PlayerMock player = server.addPlayer();
+		Files.writeString(folder.resolve("village-commissions.yml"),
+			"commissions:\n  " + row + ":\n    " + player.getUniqueId()
+				+ ":\n      commission: A_PIECE_WE_NO_LONGER_MAKE\n");
+		store = new CommissionStore(plugin);
+		commissions = new VillageCommissions(plugin, store,
+			new CommissionDesk(store, mock(VillageWorksStore.class), standings),
+			registry, profiles, mock(MobForge.class), standings);
+		payFor(player);
+
+		orderArrows(player);
+
+		assertEquals(16, count(player, Material.FLINT));
+		assertEquals("\u00a77Nobody can make out what your last order was,"
+			+ " so the bench takes on no other.", player.nextMessage());
 	}
 
 	@Test

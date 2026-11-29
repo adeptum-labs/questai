@@ -101,6 +101,11 @@ public class VillageCommissions implements SubPlugin {
 				"\u00a77The bench is still busy with your last order.");
 			return;
 		}
+		if (store.unreadable(rowId, player.getUniqueId())) {
+			player.sendMessage("\u00a77Nobody can make out what your last "
+				+ "order was, so the bench takes on no other.");
+			return;
+		}
 		if (!canPay(player, commission)) {
 			player.sendMessage(
 				"\u00a77You are short of what the work would take.");

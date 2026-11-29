@@ -76,7 +76,15 @@ public final class VillageWorksStore {
 	public record WorksHit(String rowId, BuiltBlocks.Hit hit) {
 	}
 
-	/** Adds material toward the active project and saves it. */
+	/**
+	 * Whether the file holds this village's works but they could not be
+	 * read, and so cannot be told from works never begun.
+	 */
+	public boolean unreadable(final String rowId) {
+		return file.keeps(ROOT + "." + rowId);
+	}
+
+	/** Adds material toward the active project. */
 	public void donate(final String rowId, final String role,
 		final int amount) {
 
