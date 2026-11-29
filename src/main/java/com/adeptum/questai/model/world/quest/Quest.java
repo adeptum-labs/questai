@@ -41,6 +41,9 @@ public class Quest {
 	private Location destination;
 	private UUID villagerUuid;
 	private UUID recipientUuid;
+	/** The row ids of an escort's two villages, resolved on every use. */
+	private String originVillageId;
+	private String destinationVillageId;
 	private int chainStep;
 	private int chainLength;
 

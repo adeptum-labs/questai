@@ -52,6 +52,7 @@ public final class QuestStaging implements QuestCleanup {
 	private final QuestManager questManager;
 	private final PlacedEntityStore placed;
 	private final VillagerProfileStore profileStore;
+	private CaravanEscort caravans = CaravanEscort.NONE;
 
 	public QuestStaging(final JavaPlugin plugin, final QuestManager questManager,
 		final PlacedEntityStore placed, final VillagerProfileStore profileStore) {
@@ -60,6 +61,11 @@ public final class QuestStaging implements QuestCleanup {
 		this.questManager = questManager;
 		this.placed = placed;
 		this.profileStore = profileStore;
+	}
+
+	/** What sets escort quests' caravans going; built after the quests. */
+	public void setCaravans(final CaravanEscort caravans) {
+		this.caravans = caravans;
 	}
 
 	/** Places, maps or hands over what the quest just taken on needs. */
@@ -73,6 +79,9 @@ public final class QuestStaging implements QuestCleanup {
 		} else if (type == DELIVERY) {
 			Inventories.giveOrDrop(player, createMapItem(quest, "Delivery"));
 			Inventories.giveOrDrop(player, DeliveryPackage.create(quest));
+		} else if (type == ESCORT) {
+			Inventories.giveOrDrop(player, createMapItem(quest, "Escort"));
+			caravans.start(player, quest);
 		}
 	}
 
@@ -113,7 +122,7 @@ public final class QuestStaging implements QuestCleanup {
 
 	/**
 	 * Cleans up spawned entities and items associated with a quest ended
-	 * before it was done: treasure chests, hidden NPCs, quest maps.
+	 * before it was done: treasure chests, hidden NPCs, caravans, quest maps.
 	 */
 	@Override
 	public void clear(final Player player, final Quest quest) {
@@ -126,6 +135,10 @@ public final class QuestStaging implements QuestCleanup {
 
 		if (type == FIND_NPC && dest != null) {
 			placed.removeHiddenNpc(dest);
+		}
+
+		if (type == ESCORT) {
+			caravans.end(player, quest);
 		}
 
 		QuestTags.removeFrom(player.getInventory(), quest);

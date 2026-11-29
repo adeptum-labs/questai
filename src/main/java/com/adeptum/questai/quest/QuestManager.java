@@ -380,7 +380,11 @@ public class QuestManager {
 		final QuestObjective objective = quest.getObjective();
 		final Location dest = quest.getDestination();
 		final Location here = player.getLocation();
-		if (!objective.getType().needsDestination()) {
+		if (objective.getType() == QuestObjective.Type.ESCORT) {
+			objectivePercent = clamp((double) progress.getCurrent()
+				/ objective.getAmount());
+			objectiveTitle = "Caravan Progress: " + progress.getCurrent() + "%";
+		} else if (!objective.getType().needsDestination()) {
 			final int current = progress.getCurrent();
 			objectivePercent = clamp((double) current / objective.getAmount());
 			objectiveTitle = "Objective Progress: " + current + "/"
