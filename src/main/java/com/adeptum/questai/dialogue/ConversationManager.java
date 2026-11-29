@@ -342,6 +342,13 @@ public class ConversationManager {
 		}
 	}
 
+	/** True when the player already leads a caravan: one at a time. */
+	private boolean escorting(final Player player) {
+		return questManager.getActiveQuests(player).stream()
+			.anyMatch(progress -> progress.getQuest().getObjective().getType()
+				== QuestObjective.Type.ESCORT);
+	}
+
 	/**
 	 * Whether the villager offers the player work right now: it has some,
 	 * and the player has room for another quest.
@@ -555,8 +562,8 @@ public class ConversationManager {
 		state.setPhase(ConversationPhase.THINKING);
 		player.openInventory(DialogueGui.createThinking(npcName, profession));
 
-		final Quest quest = questService.generateQuest(
-			state.getNpcUuid(), player.getWorld(), player.getLocation());
+		final Quest quest = questService.generateQuest(state.getNpcUuid(),
+			player.getWorld(), player.getLocation(), !escorting(player));
 		final ChainState chain =
 			profileStore.chainState(state.getNpcUuid(), player.getUniqueId());
 		applyChain(quest, chain);

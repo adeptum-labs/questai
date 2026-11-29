@@ -213,6 +213,37 @@ class QuestGenerationServiceTest {
 	}
 
 	@Test
+	void generateQuestRollsNoSecondEscortForAPlayerOnOne() {
+		final UUID worldId = UUID.randomUUID();
+		when(world.getUID()).thenReturn(worldId);
+		final NamedVillage home = new NamedVillage("home",
+			new StoredLocation(worldId, 0, 64, 0), "Oakmere", 0);
+		final NamedVillage away = new NamedVillage("away",
+			new StoredLocation(worldId, 300, 64, 40), "Stonebrook", 0);
+		final Location origin = new Location(world, 4, 64, 4);
+		final VillageRegistry registry = mock(VillageRegistry.class);
+		when(registry.find(origin)).thenReturn(home);
+		when(registry.all()).thenReturn(java.util.List.of(home, away));
+		when(registry.byRowId("home")).thenReturn(home);
+		final QuestGenerationService withVillages = new QuestGenerationService(
+			plugin, chatClient,
+			mock(com.adeptum.questai.villager.VillagerProfileStore.class),
+			new CaravanDestinations(registry, true, 150, 800, new Random(1)));
+		stubRandomDestinations();
+
+		try (var bukkit = mockStatic(org.bukkit.Bukkit.class)) {
+			bukkit.when(() -> org.bukkit.Bukkit.getWorld(worldId))
+				.thenReturn(world);
+
+			for (int i = 0; i < 500; i++) {
+				assertNotEquals(ESCORT, withVillages.generateQuest(
+					UUID.randomUUID(), world, origin, false)
+					.getObjective().getType());
+			}
+		}
+	}
+
+	@Test
 	void generateQuestSendsAnEscortToAVillageWithinReach() {
 		final UUID worldId = UUID.randomUUID();
 		when(world.getUID()).thenReturn(worldId);

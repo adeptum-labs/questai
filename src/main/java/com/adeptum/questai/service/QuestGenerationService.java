@@ -99,10 +99,21 @@ public class QuestGenerationService {
 	public Quest generateQuest(final UUID giverUuid, final World world,
 		final Location origin) {
 
+		return generateQuest(giverUuid, world, origin, true);
+	}
+
+	/**
+	 * Generates a quest as above, with escorts left out when the player may
+	 * not take one on: a player leads one caravan at a time.
+	 */
+	public Quest generateQuest(final UUID giverUuid, final World world,
+		final Location origin, final boolean escortAllowed) {
+
 		final QuestObjective.Type type = Pick.oneOf(OFFERED_TYPES);
 		final Quest quest = type == DELIVERY
 			? tryDeliveryQuest(giverUuid, world, origin)
-			: type == ESCORT ? tryEscortQuest(giverUuid, world, origin) : null;
+			: type == ESCORT && escortAllowed
+				? tryEscortQuest(giverUuid, world, origin) : null;
 		return quest != null ? quest
 			: buildQuest(generateRandomObjective(), giverUuid, world);
 	}
