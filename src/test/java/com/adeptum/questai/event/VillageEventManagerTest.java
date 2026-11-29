@@ -29,9 +29,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.bukkit.Location;
+import org.bukkit.entity.Drowned;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
 import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.event.entity.EntityTransformEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -136,6 +138,21 @@ class VillageEventManagerTest {
 		assertFalse(events.raidUnderWay());
 		verify(standings, never()).change(any(Player.class), any(Location.class),
 			anyInt());
+	}
+
+	@Test
+	void aRaiderTurnedDrownedIsStillToBeSlain() {
+		final Drowned drowned = world.spawn(raider.getLocation(), Drowned.class);
+		server.getPluginManager().callEvent(new EntityTransformEvent(raider,
+			List.of(drowned), EntityTransformEvent.TransformReason.DROWNED));
+		raiderGone(EntityRemoveEvent.Cause.TRANSFORMATION);
+		assertTrue(events.raidUnderWay());
+
+		drowned.setHealth(0);
+
+		assertFalse(events.raidUnderWay());
+		verify(standings).change(eq(defender), any(Location.class),
+			eq(Reputation.RAID_DEFENDED));
 	}
 
 	@Test

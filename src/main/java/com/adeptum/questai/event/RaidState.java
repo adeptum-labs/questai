@@ -88,6 +88,13 @@ public final class RaidState {
 		raidersAlive.remove(raiderId);
 	}
 
+	/** Follows a raider into what it turned into, a drowned for one. */
+	public void onRaiderTransformed(final UUID raiderId, final UUID intoId) {
+		if (raidersAlive.remove(raiderId)) {
+			raidersAlive.add(intoId);
+		}
+	}
+
 	/** Marks one of the watched villagers as lost to the raid. */
 	public void onVillagerLost() {
 		villagersLost++;

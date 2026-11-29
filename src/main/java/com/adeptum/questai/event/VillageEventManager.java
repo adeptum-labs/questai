@@ -52,6 +52,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -264,6 +265,17 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 			raids.values().forEach(raid ->
 				raid.onRaiderUnloaded(event.getEntity().getUniqueId()));
 		}
+	}
+
+	/**
+	 * A zombie raider that drowns comes back as a drowned under a new id;
+	 * the raid follows it rather than counting it as fled.
+	 */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onEntityTransform(final EntityTransformEvent event) {
+		final UUID from = event.getEntity().getUniqueId();
+		final UUID into = event.getTransformedEntity().getUniqueId();
+		raids.values().forEach(raid -> raid.onRaiderTransformed(from, into));
 	}
 
 	private void markVillagerLoss(final Villager villager) {
