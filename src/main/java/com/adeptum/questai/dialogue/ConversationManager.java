@@ -65,10 +65,12 @@ public class ConversationManager {
 
 	/**
 	 * How long after a reply a player has to wait for the next one from the
-	 * model, every reply being a paid request: shorter than anyone takes to
-	 * read a line, so only clicking through without reading meets it.
+	 * model, every reply being a paid request. A villager clicked again
+	 * meanwhile greets with a line of its own; a follow-up clicked inside
+	 * the dialogue waits it out on the thinking screen.
 	 */
 	/* default */ static final long REPLY_COOLDOWN_MILLIS = 2_000L;
+	private static final long MILLIS_PER_TICK = 50L;
 	/**
 	 * How long a reply still coming keeps the player waiting at most: far
 	 * longer than a call takes, retries included, so only a reply lost on
@@ -554,17 +556,21 @@ public class ConversationManager {
 
 		final Function<String, Inventory> screen =
 			narrative -> DialogueGui.createQuestOffer(npcName, narrative);
-		if (coolingDown(player)) {
-			QuestGenerationService.describeAsMysterious(quest);
-			offerQuest(player, state, quest, screen);
-			return;
-		}
+		whenQuiet(player, state, () -> tellQuest(player, state, quest,
+			DialoguePrompts.questNarrative(npcName, profession, quest, context),
+			screen));
+	}
+
+	/** Has the model title the quest, then has the villager tell it. */
+	private void tellQuest(final Player player, final ConversationState state,
+		final Quest quest, final String prompt,
+		final Function<String, Inventory> screen) {
+
 		waitForReply(player);
 		questService.generateQuestDescription(quest, () -> {
 			if (isLive(player, state)) {
 				state.setPendingQuest(quest);
-				speak(player, state, DialoguePrompts.questNarrative(npcName,
-					profession, quest, context), PLAIN_QUEST_OFFER,
+				speak(player, state, prompt, PLAIN_QUEST_OFFER,
 					ConversationPhase.QUEST_OFFER, screen);
 			} else {
 				coolDown(player);
@@ -605,12 +611,31 @@ public class ConversationManager {
 			: "Nice weather today, isn't it?";
 		final Function<String, Inventory> screen =
 			chat -> DialogueGui.createChatResponse(npcName, chat, canOfferHelp);
-		if (coolingDown(player)) {
-			show(player, state, fallback, ConversationPhase.CHAT_RESPONSE, screen);
-		} else {
-			speak(player, state, prompt, fallback,
-				ConversationPhase.CHAT_RESPONSE, screen);
+		whenQuiet(player, state, () -> speak(player, state, prompt, fallback,
+			ConversationPhase.CHAT_RESPONSE, screen));
+	}
+
+	/**
+	 * Asks once the player's cooldown is over, as long as the dialogue is
+	 * still on screen: clicked inside it, the follow-up is meant to be
+	 * answered, and the thinking screen holds the player meanwhile. A reply
+	 * from an older dialogue still on its way is waited out the same way.
+	 */
+	private void whenQuiet(final Player player, final ConversationState state,
+		final Runnable ask) {
+
+		final long wait = quiet.remaining(player.getUniqueId(), clock.getAsLong());
+		if (wait == 0) {
+			ask.run();
+			return;
 		}
+		final long ticks = Math.min(wait, REPLY_COOLDOWN_MILLIS)
+			/ MILLIS_PER_TICK + 1;
+		Bukkit.getScheduler().runTaskLater(plugin, () -> {
+			if (isLive(player, state)) {
+				whenQuiet(player, state, ask);
+			}
+		}, ticks);
 	}
 
 	/** Whether the player's last reply is still coming or only just came. */

@@ -205,9 +205,16 @@ class ConversationManagerReplyTest {
 			manager.getState(player).getLastAiResponse());
 	}
 
-	@Test
-	void chatRightAfterAReplyGetsALineWithoutTheModel() {
+	/** Lets the cooldown run out, and the follow-up waiting on it land. */
+	private void waitOutTheCooldown() {
+		now += ConversationManager.REPLY_COOLDOWN_MILLIS;
+		server.getScheduler().performTicks(
+			ConversationManager.REPLY_COOLDOWN_MILLIS / 50 + 10);
+	}
 
+	/** Two clicks inside a dialogue are no re-click to fend off. */
+	@Test
+	void chatRightAfterAReplyWaitsOutTheCooldownAndAsks() {
 		final ConversationManager manager = manager();
 		talk(manager, player, "Aldric Vale");
 		letRepliesLand();
@@ -215,27 +222,46 @@ class ConversationManagerReplyTest {
 
 		manager.handleClick(player, DialogueGui.OPTION_1_SLOT);
 		letRepliesLand();
-
 		assertEquals(1, asked.get());
+		assertSame(ConversationPhase.THINKING, manager.getState(player).getPhase());
+		waitOutTheCooldown();
+
+		assertEquals(2, asked.get());
 		final ConversationState state = manager.getState(player);
 		assertSame(ConversationPhase.CHAT_RESPONSE, state.getPhase());
-		assertEquals("Nice weather today, isn't it?", state.getLastAiResponse());
+		assertEquals("Aldric speaks", state.getLastAiResponse());
 	}
 
 	@Test
-	void aQuestAskedForRightAfterAReplyIsOfferedWithoutTheModel() {
+	void aQuestAskedForRightAfterAReplyIsToldOnceTheCooldownIsOver() {
 		final ConversationManager manager = manager();
 		greetQuestGiver(manager);
 
 		askForQuest(manager);
 		letRepliesLand();
-
 		assertEquals(1, asked.get());
+		waitOutTheCooldown();
+
+		assertEquals(3, asked.get(), "the greeting, description and telling");
 		final ConversationState state = manager.getState(player);
 		assertSame(ConversationPhase.QUEST_OFFER, state.getPhase());
-		assertEquals("I have a task for you, traveler.",
-			state.getLastAiResponse());
-		assertNotNull(state.getPendingQuest());
+		assertEquals("Aldric speaks", state.getLastAiResponse());
+		assertEquals("Aldric speaks", state.getPendingQuest().getTitle());
+	}
+
+	@Test
+	void aFollowUpWaitingOnTheCooldownIsDroppedWithItsDialogue() {
+		final ConversationManager manager = manager();
+		talk(manager, player, "Aldric Vale");
+		letRepliesLand();
+		manager.handleClick(player, DialogueGui.CENTER_SLOT);
+		manager.handleClick(player, DialogueGui.OPTION_1_SLOT);
+
+		manager.endConversation(player);
+		waitOutTheCooldown();
+
+		assertEquals(1, asked.get());
+		assertEquals(InventoryType.CRAFTING, player.getOpenInventory().getType());
 	}
 
 	@Test
