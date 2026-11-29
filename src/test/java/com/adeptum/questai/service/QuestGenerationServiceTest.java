@@ -20,9 +20,14 @@
 
 package com.adeptum.questai.service;
 
+import com.adeptum.questai.caravan.CaravanDestinations;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.utility.ChatClient;
+import com.adeptum.questai.village.NamedVillage;
+import com.adeptum.questai.village.VillageRegistry;
+import com.adeptum.questai.villager.StoredLocation;
+import java.util.Random;
 import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -195,5 +200,68 @@ class QuestGenerationServiceTest {
 		assertSame(world, quest.getDestination().getWorld());
 		verify(world, never()).getChunkAt(anyInt(), anyInt());
 		verify(world, never()).getHighestBlockYAt(anyInt(), anyInt());
+	}
+	@Test
+	void generateQuestNeverRollsAnEscortWithoutADestination() {
+		stubRandomDestinations();
+		final Location origin = mock(Location.class);
+
+		for (int i = 0; i < 200; i++) {
+			assertNotEquals(ESCORT, service.generateQuest(UUID.randomUUID(),
+				world, origin).getObjective().getType());
+		}
+	}
+
+	@Test
+	void generateQuestSendsAnEscortToAVillageWithinReach() {
+		final UUID worldId = UUID.randomUUID();
+		when(world.getUID()).thenReturn(worldId);
+		final NamedVillage home = new NamedVillage("home",
+			new StoredLocation(worldId, 0, 64, 0), "Oakmere", 0);
+		final NamedVillage away = new NamedVillage("away",
+			new StoredLocation(worldId, 300, 64, 40), "Stonebrook", 0);
+		final Location origin = new Location(world, 4, 64, 4);
+		final VillageRegistry registry = mock(VillageRegistry.class);
+		when(registry.find(origin)).thenReturn(home);
+		when(registry.all()).thenReturn(java.util.List.of(home, away));
+		when(registry.byRowId("home")).thenReturn(home);
+		final QuestGenerationService withVillages = new QuestGenerationService(
+			plugin, chatClient,
+			mock(com.adeptum.questai.villager.VillagerProfileStore.class),
+			new CaravanDestinations(registry, true, 150, 800, new Random(1)));
+		stubRandomDestinations();
+
+		try (var bukkit = mockStatic(org.bukkit.Bukkit.class)) {
+			bukkit.when(() -> org.bukkit.Bukkit.getWorld(worldId))
+				.thenReturn(world);
+
+			Quest escort = null;
+			for (int i = 0; i < 500 && escort == null; i++) {
+				final Quest quest = withVillages.generateQuest(
+					UUID.randomUUID(), world, origin);
+				if (quest.getObjective().getType() == ESCORT) {
+					escort = quest;
+				}
+			}
+
+			assertNotNull(escort);
+			assertEquals("Stonebrook", escort.getObjective().getTarget());
+			assertEquals(100, escort.getObjective().getAmount());
+			assertEquals("home", escort.getOriginVillageId());
+			assertEquals("away", escort.getDestinationVillageId());
+			assertEquals(300, escort.getDestination().getX());
+			assertEquals(40, escort.getDestination().getZ());
+			final String context = withVillages.escortContext(escort);
+			assertTrue(context.contains("Oakmere")
+				&& context.contains("Stonebrook"), context);
+		}
+	}
+
+	/** Fallback rolls take the random destination path, which needs these. */
+	private void stubRandomDestinations() {
+		when(world.getSpawnLocation()).thenReturn(mock(Location.class));
+		when(world.getChunkAt(anyInt(), anyInt()))
+			.thenReturn(mock(org.bukkit.Chunk.class));
+		when(world.getHighestBlockYAt(anyInt(), anyInt())).thenReturn(64);
 	}
 }

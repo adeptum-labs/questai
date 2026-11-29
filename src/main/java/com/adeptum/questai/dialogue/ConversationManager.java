@@ -561,7 +561,8 @@ public class ConversationManager {
 			profileStore.chainState(state.getNpcUuid(), player.getUniqueId());
 		applyChain(quest, chain);
 		final String context = chainContext(chain, deliveryContext(quest,
-			contextFor(state.getNpcUuid(), player, state.getVillageRowId())));
+			contextFor(state.getNpcUuid(), player, state.getVillageRowId()))
+			+ questService.escortContext(quest));
 
 		final Function<String, Inventory> screen =
 			narrative -> DialogueGui.createQuestOffer(npcName, narrative);

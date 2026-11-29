@@ -22,8 +22,10 @@ package com.adeptum.questai.service;
 
 import static com.adeptum.questai.model.world.quest.QuestObjective.Type.COLLECT;
 import static com.adeptum.questai.model.world.quest.QuestObjective.Type.DELIVERY;
+import static com.adeptum.questai.model.world.quest.QuestObjective.Type.ESCORT;
 import static com.adeptum.questai.model.world.quest.QuestObjective.Type.KILL;
 
+import com.adeptum.questai.caravan.CaravanDestinations;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.quest.QuestDestinations;
@@ -31,6 +33,7 @@ import com.adeptum.questai.utility.AiChat;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.Pick;
 import com.adeptum.questai.utility.SkillXp;
+import com.adeptum.questai.village.NamedVillage;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -52,44 +55,93 @@ public class QuestGenerationService {
 		QuestObjective.Type.KILL, QuestObjective.Type.COLLECT
 	};
 	/**
-	 * Types a random quest may roll. Escort quests are offered only with a
-	 * destination village, so they stay out of the draw.
+	 * Types a random quest may roll. A delivery needs a recipient and an
+	 * escort a village to go to; without one, another type is given.
 	 */
 	private static final QuestObjective.Type[] OFFERED_TYPES = {
 		QuestObjective.Type.TREASURE, QuestObjective.Type.FIND_NPC,
 		QuestObjective.Type.KILL, QuestObjective.Type.COLLECT,
-		QuestObjective.Type.DELIVERY
+		QuestObjective.Type.DELIVERY, QuestObjective.Type.ESCORT
 	};
+	/** An escort's progress is counted in hundredths of its road. */
+	private static final int ESCORT_STEPS = 100;
 	private static final String PLAIN_DESCRIPTION =
 		"A mysterious quest awaits...";
 
 	private final JavaPlugin plugin;
 	private final ChatClient chatClient;
 	private final VillagerProfileStore profileStore;
+	private final CaravanDestinations caravans;
 
+	/** A service that offers no escorts. */
 	public QuestGenerationService(final JavaPlugin plugin,
 		final ChatClient chatClient, final VillagerProfileStore profileStore) {
+
+		this(plugin, chatClient, profileStore, CaravanDestinations.none());
+	}
+
+	public QuestGenerationService(final JavaPlugin plugin,
+		final ChatClient chatClient, final VillagerProfileStore profileStore,
+		final CaravanDestinations caravans) {
 
 		this.plugin = plugin;
 		this.chatClient = chatClient;
 		this.profileStore = profileStore;
+		this.caravans = caravans;
 	}
 
 	/**
 	 * Generates a quest for the given villager. Delivery quests are only
-	 * rolled when another known villager qualifies as recipient; otherwise
+	 * rolled when another known villager qualifies as recipient, and escort
+	 * quests when another village lies within a caravan's reach; otherwise
 	 * this falls back to a context-free objective.
 	 */
 	public Quest generateQuest(final UUID giverUuid, final World world,
 		final Location origin) {
 
-		if (Pick.oneOf(OFFERED_TYPES) == DELIVERY) {
-			final Quest delivery = tryDeliveryQuest(giverUuid, world, origin);
-			if (delivery != null) {
-				return delivery;
-			}
+		final QuestObjective.Type type = Pick.oneOf(OFFERED_TYPES);
+		final Quest quest = type == DELIVERY
+			? tryDeliveryQuest(giverUuid, world, origin)
+			: type == ESCORT ? tryEscortQuest(giverUuid, world, origin) : null;
+		return quest != null ? quest
+			: buildQuest(generateRandomObjective(), giverUuid, world);
+	}
+
+	private Quest tryEscortQuest(final UUID giverUuid, final World world,
+		final Location origin) {
+
+		final CaravanDestinations.Run run = caravans.pick(origin);
+		final Location destination =
+			run == null ? null : run.destination().centre().toLocation();
+		if (destination == null) {
+			return null;
 		}
-		return buildQuest(generateRandomObjective(), giverUuid, world);
+
+		final QuestObjective objective = new QuestObjective();
+		objective.setType(ESCORT);
+		objective.setTarget(run.destination().name());
+		objective.setAmount(ESCORT_STEPS);
+
+		final Quest quest = buildQuest(objective, giverUuid, world);
+		quest.setDestination(destination);
+		quest.setOriginVillageId(run.origin().id());
+		quest.setDestinationVillageId(run.destination().id());
+		return quest;
+	}
+
+	/**
+	 * What the giver of an escort says of its caravan's road, for the
+	 * narrative prompt; nothing for any other quest.
+	 */
+	public String escortContext(final Quest quest) {
+		if (quest.getObjective().getType() != ESCORT) {
+			return "";
+		}
+		final NamedVillage origin = caravans.village(quest.getOriginVillageId());
+		return " A caravan of traders and pack llamas is setting out from "
+			+ (origin == null ? "your village" : origin.name()) + " for "
+			+ quest.getObjective().getTarget() + ", and you need someone to"
+			+ " walk alongside it and fend off raiders on the road.";
 	}
 
 	private Quest tryDeliveryQuest(final UUID giverUuid, final World world,
@@ -151,9 +203,9 @@ public class QuestGenerationService {
 		quest.setRewardAmount(rewardXP);
 		quest.setVillagerUuid(npcUuid);
 
-		// Delivery destinations are the recipient's location, set by the caller
+		// Delivery and escort destinations are set by the caller
 		if (objective.getType().needsDestination()
-			&& objective.getType() != QuestObjective.Type.DELIVERY) {
+			&& objective.getType() != DELIVERY && objective.getType() != ESCORT) {
 			quest.setDestination(QuestDestinations.choose(world));
 		}
 

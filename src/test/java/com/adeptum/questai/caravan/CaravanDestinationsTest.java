@@ -33,6 +33,7 @@ import java.util.Random;
 import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -109,5 +110,16 @@ class CaravanDestinationsTest {
 
 		assertNull(destinations(false).pick(giver));
 		assertNull(CaravanDestinations.none().pick(giver));
+	}
+	@Test
+	void theConfigCanTurnCaravansOff() {
+		when(registry.all()).thenReturn(List.of(home, village("near", 300, 0)));
+		final YamlConfiguration config = new YamlConfiguration();
+		config.set("villages.caravan.enabled", false);
+
+		assertNull(CaravanDestinations.fromConfig(registry, config).pick(giver));
+		config.set("villages.caravan.enabled", true);
+		assertEquals("near", CaravanDestinations.fromConfig(registry, config)
+			.pick(giver).destination().id());
 	}
 }

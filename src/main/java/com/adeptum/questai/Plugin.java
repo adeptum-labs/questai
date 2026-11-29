@@ -20,6 +20,8 @@
 
 package com.adeptum.questai;
 
+import com.adeptum.questai.caravan.CaravanDestinations;
+import com.adeptum.questai.caravan.CaravanManager;
 import com.adeptum.questai.dialogue.ConversationManager;
 import com.adeptum.questai.dialogue.DialogueFeatures;
 import com.adeptum.questai.dialogue.DialogueWindowListener;
@@ -140,9 +142,13 @@ public class Plugin extends JavaPlugin {
 		final QuestSystem quests = QuestSystem.create(this, profileStore,
 			standings, eventManager, fortification);
 		storeFlushes.add(quests.placed()::flush);
+		final CaravanManager caravans = new CaravanManager(this, registry,
+			standings, profileStore, mobForge, quests);
+		quests.staging().setCaravans(caravans);
 		final ConversationManager conversationManager = new ConversationManager(
 			this, chatClient, profileStore, new QuestGiving(quests.manager(),
-				new QuestGenerationService(this, chatClient, profileStore),
+				new QuestGenerationService(this, chatClient, profileStore,
+					CaravanDestinations.fromConfig(registry, config)),
 				quests.staging()::accept),
 			standings, features);
 		final VillagerNamer namer =
@@ -173,7 +179,8 @@ public class Plugin extends JavaPlugin {
 		nameplate.setScanner(autoVillager);
 
 		final List<SubPlugin> plugins = List.of(autoVillager, nameplate,
-			villagers, randomQuestPlugin, new QuestLogListener(quests.manager()),
+			villagers, randomQuestPlugin, caravans,
+			new QuestLogListener(quests.manager()),
 			new DialogueWindowListener(this, conversationManager), peasantPlugin,
 			new FlyingPigPlugin(this), new RelicListener(profileStore, peasantPlugin),
 			mobForge,

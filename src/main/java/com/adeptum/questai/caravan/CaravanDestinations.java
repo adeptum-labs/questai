@@ -94,6 +94,11 @@ public final class CaravanDestinations {
 			: new Run(origin, reachable.get(random.nextInt(reachable.size())));
 	}
 
+	/** The live village a row id stands for, or null when there is none. */
+	public NamedVillage village(final String rowId) {
+		return registry == null ? null : registry.byRowId(rowId);
+	}
+
 	private boolean withinReach(final NamedVillage origin,
 		final NamedVillage village) {
 
