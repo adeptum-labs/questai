@@ -428,12 +428,8 @@ public class VillageFortification implements SubPlugin {
 
 	/** Construction only proceeds where somebody can see it happen. */
 	private boolean witnessed(final Location site) {
-		if (!site.getWorld().isChunkLoaded(site.getBlockX() >> 4,
-			site.getBlockZ() >> 4)) {
-
-			return false;
-		}
-		return !Nearby.players(site, witnessRadius).isEmpty();
+		return site.isChunkLoaded()
+			&& !Nearby.players(site, witnessRadius).isEmpty();
 	}
 
 	private static void place(final Location site, final int rotation,

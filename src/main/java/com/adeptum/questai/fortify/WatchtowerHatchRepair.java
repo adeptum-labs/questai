@@ -55,7 +55,7 @@ class WatchtowerHatchRepair {
 		final Location origin = site == null || hatchesSettled.contains(rowId)
 			? null : site.origin().toLocation();
 		final WorkSchematic tower = WorkSchematics.of(VillageWork.WATCHTOWER);
-		if (origin == null || tower == null || !chunkLoaded(origin)) {
+		if (origin == null || tower == null || !origin.isChunkLoaded()) {
 			return;
 		}
 		final SchematicEntry hatch = rotatedCell(tower, site.rotation(),
@@ -65,7 +65,7 @@ class WatchtowerHatchRepair {
 		final Location floorAt = offset(origin, rotatedCell(tower,
 			site.rotation(), WatchtowerHatch.stranded(tower), PaletteRole.PLANKS,
 			null));
-		if (!chunkLoaded(hatchAt) || !chunkLoaded(floorAt)) {
+		if (!hatchAt.isChunkLoaded() || !floorAt.isChunkLoaded()) {
 			return;
 		}
 		hatchesSettled.add(rowId);
@@ -97,11 +97,6 @@ class WatchtowerHatchRepair {
 			false);
 		floorBlock.setBlockData(planks, false);
 		return true;
-	}
-
-	private static boolean chunkLoaded(final Location location) {
-		return location.getWorld().isChunkLoaded(location.getBlockX() >> 4,
-			location.getBlockZ() >> 4);
 	}
 
 	/** Turns one local grid cell into an entry rotated to how it was built. */
