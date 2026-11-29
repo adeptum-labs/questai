@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.DoubleSupplier;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -66,6 +67,7 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 	private final JavaPlugin plugin;
 	private final VillagerProfileStore profileStore;
 	private final Standings standings;
+	private final DoubleSupplier rolls;
 
 	private final Map<VillageKey, RaidState> raids = new HashMap<>();
 	private final Map<VillageKey, FestivalState> festivals = new HashMap<>();
@@ -76,9 +78,19 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 	public VillageEventManager(final JavaPlugin plugin,
 		final VillagerProfileStore profileStore, final Standings standings) {
 
+		this(plugin, profileStore, standings,
+			() -> ThreadLocalRandom.current().nextDouble());
+	}
+
+	/** @param rolls the chance rolled for each event, from 0 to 1 */
+	/* default */ VillageEventManager(final JavaPlugin plugin,
+		final VillagerProfileStore profileStore, final Standings standings,
+		final DoubleSupplier rolls) {
+
 		this.plugin = plugin;
 		this.profileStore = profileStore;
 		this.standings = standings;
+		this.rolls = rolls;
 	}
 
 	@Override
@@ -117,8 +129,7 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 
 	private void tryStartRaid(final Player player, final Location loc) {
 		final World world = player.getWorld();
-		if (!VillageEvents.canStartRaid(world.getTime(),
-			ThreadLocalRandom.current().nextDouble())
+		if (!VillageEvents.canStartRaid(world.getTime(), rolls.getAsDouble())
 			|| raidActiveNear(world.getUID(), loc)
 			|| onCooldown(raidCooldowns, world.getUID(), loc)) {
 			return;
@@ -136,7 +147,7 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 		final VillageKey key = VillageKey.from(world.getUID(),
 			loc.getBlockX(), loc.getBlockZ());
 		if (!VillageEvents.canStartFestival(world.getTime(),
-			ThreadLocalRandom.current().nextDouble())
+			rolls.getAsDouble())
 			|| festivals.containsKey(key)
 			|| onCooldown(festivalCooldowns, world.getUID(), loc)
 			|| profiledVillagersNear(loc).size() < 2) {
@@ -183,6 +194,9 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 
 		final World world = center.getWorld();
 		final Set<UUID> raiderIds = spawnRaiders(center, defenders);
+		if (raiderIds.isEmpty()) {
+			return;
+		}
 
 		final VillageKey key = VillageKey.from(world.getUID(),
 			center.getBlockX(), center.getBlockZ());
