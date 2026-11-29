@@ -71,10 +71,14 @@ public class VillageFortification implements SubPlugin {
 
 	@Override
 	public void onEnable() {
-		if (!enabled) {
-			return;
+		if (enabled) {
+			startWith(writableWorks());
 		}
-		buildable.addAll(writableWorks());
+	}
+
+	/** Starts the works with these tiers taken for buildable. */
+	/* default */ void startWith(final Set<VillageWork> works) {
+		buildable.addAll(works);
 		this.task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick,
 			TICK_INTERVAL, TICK_INTERVAL);
 	}

@@ -25,6 +25,7 @@ import com.adeptum.questai.mob.MobForge;
 import com.adeptum.questai.village.VillageRegistry;
 import com.adeptum.questai.villager.VillagerProfileStore;
 import java.nio.file.Files;
+import java.util.EnumSet;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterEach;
@@ -38,11 +39,7 @@ import org.mockbukkit.mockbukkit.plugin.PluginMock;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/**
- * Donations go only toward works whose drawings were found writable at the
- * start. MockBukkit knows no hanging lantern, so here every drawing reads
- * as unwritable and each tier is set aside as the works start.
- */
+/** Donations go only toward works whose drawings were found writable. */
 class WorkDonationTest {
 
 	private static final String ROW = "village";
@@ -83,7 +80,7 @@ class WorkDonationTest {
 		fortification = new VillageFortification(plugin,
 			mock(VillageRegistry.class), new VillageWorksStore(plugin),
 			new VillagerProfileStore(plugin), mock(MobForge.class));
-		fortification.onEnable();
+		fortification.startWith(EnumSet.allOf(VillageWork.class));
 
 		fortification.donate(donor, ROW);
 
@@ -94,7 +91,8 @@ class WorkDonationTest {
 
 	@Test
 	void aDonorIsToldTheWorksAreSetAsideAndKeepsTheirMaterial() {
-		fortification.onEnable();
+		fortification.startWith(EnumSet.complementOf(
+			EnumSet.of(VillageWork.WATCHTOWER)));
 		assertFalse(fortification.canBuild(VillageWork.WATCHTOWER));
 
 		fortification.donate(donor, ROW);
