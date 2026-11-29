@@ -66,6 +66,11 @@ class QuestManagerTest {
 	private MockedStatic<Bukkit> bukkitMock;
 	private QuestManager questManager;
 	private AutoCloseable mocks;
+	/**
+	 * A location holds its world only weakly: kept here, a mock world
+	 * cannot be collected while a test still reads the places in it.
+	 */
+	private final List<World> worlds = new ArrayList<>();
 
 	@BeforeEach
 	void setUp() {
@@ -379,9 +384,10 @@ class QuestManagerTest {
 		return updates.getValue();
 	}
 
-	private static World world(final String name) {
+	private World world(final String name) {
 		final World world = mock(World.class);
 		when(world.getName()).thenReturn(name);
+		worlds.add(world);
 		return world;
 	}
 
