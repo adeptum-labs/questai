@@ -53,6 +53,20 @@ public class TickedServerMock extends ServerMock {
 	private static final class TickedScheduler extends BukkitSchedulerMock {
 
 		@Override
+		public BukkitTask runTaskAsynchronously(final Plugin plugin,
+			final Runnable task) {
+
+			return runTask(plugin, task);
+		}
+
+		@Override
+		public BukkitTask runTaskTimerAsynchronously(final Plugin plugin,
+			final Runnable task, final long delay, final long period) {
+
+			return runTaskTimer(plugin, task, delay, period);
+		}
+
+		@Override
 		public BukkitTask runTaskLaterAsynchronously(final Plugin plugin,
 			final Runnable task, final long delay) {
 

@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.adeptum.questai.AutoVillagerPlugin;
 import com.adeptum.questai.model.VillageInfo;
+import com.adeptum.questai.utility.TickedServerMock;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import org.bukkit.Location;
@@ -36,7 +37,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
-import org.mockbukkit.mockbukkit.ServerMock;
 
 /**
  * Drives the whole survey the way the server does: the ground copied on the
@@ -54,13 +54,13 @@ class VillageScanTest {
 	private static final int VERTICAL_REACH = 8;
 	private static final int CENTRE = 8;
 
-	private ServerMock server;
+	private TickedServerMock server;
 	private World world;
 	private AutoVillagerPlugin scanner;
 
 	@BeforeEach
 	void setUp() {
-		server = MockBukkit.mock();
+		server = MockBukkit.mock(new TickedServerMock());
 		world = server.addSimpleWorld("scan-test");
 		world.loadChunk(0, 0);
 		fillWithAir();
@@ -101,8 +101,7 @@ class VillageScanTest {
 		final AtomicReference<VillageInfo> caught = new AtomicReference<>();
 		scanner.scan(new Location(world, x, GROUND_Y, z), caught::set);
 
-		server.getScheduler().waitAsyncTasksFinished();
-		server.getScheduler().performOneTick();
+		server.tickUntil(() -> caught.get() != null);
 		return caught.get();
 	}
 
