@@ -183,7 +183,6 @@ public class Plugin extends JavaPlugin {
 			new DemolitionWatch(registry, worksStore, standings),
 			new ResourcePackManager(this));
 		startUp(plugins, started, p -> pm.registerEvents(p, this));
-
 	}
 
 	/**

@@ -45,7 +45,7 @@ public record VillagerPersona(String name, List<String> traits, String greeting)
 	 * profession's own word, or plain villager for one without work.
 	 */
 	public static String professionLabel(final String profession) {
-		return "NONE".equals(profession) ? "villager"
+		return profession == null || "NONE".equals(profession) ? "villager"
 			: profession.toLowerCase(Locale.ROOT).replace('_', ' ');
 	}
 

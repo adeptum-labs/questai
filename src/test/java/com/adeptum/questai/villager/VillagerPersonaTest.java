@@ -101,6 +101,7 @@ class VillagerPersonaTest {
 	@Test
 	void aProfessionIsCalledByItsWordAndNoneByVillager() {
 		assertEquals("villager", VillagerPersona.professionLabel("NONE"));
+		assertEquals("villager", VillagerPersona.professionLabel(null));
 		assertEquals("farmer", VillagerPersona.professionLabel("FARMER"));
 	}
 }
