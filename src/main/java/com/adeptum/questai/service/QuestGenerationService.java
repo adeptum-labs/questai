@@ -52,7 +52,7 @@ public class QuestGenerationService {
 		QuestObjective.Type.TREASURE, QuestObjective.Type.FIND_NPC,
 		QuestObjective.Type.KILL, QuestObjective.Type.COLLECT
 	};
-	private static final String MYSTERIOUS_DESCRIPTION =
+	private static final String PLAIN_DESCRIPTION =
 		"A mysterious quest awaits...";
 
 	private final JavaPlugin plugin;
@@ -154,8 +154,8 @@ public class QuestGenerationService {
 
 	/**
 	 * Titles the quest from the model and runs {@code onDescribed}, or, when
-	 * the model cannot, as a mysterious quest and runs {@code onFallback},
-	 * either on the server thread.
+	 * the model cannot, by its objective and runs {@code onFallback}, either
+	 * on the server thread.
 	 */
 	public void generateQuestDescription(final Quest quest,
 		final Runnable onDescribed, final Runnable onFallback) {
@@ -165,17 +165,21 @@ public class QuestGenerationService {
 				final String[] parts = response.split("\n", 2);
 				quest.setTitle(parts[0].trim());
 				quest.setDescription(parts.length > 1
-					? parts[1].trim() : MYSTERIOUS_DESCRIPTION);
+					? parts[1].trim() : PLAIN_DESCRIPTION);
 				onDescribed.run();
 			}, () -> {
-				describeAsMysterious(quest);
+				describePlainly(quest);
 				onFallback.run();
 			});
 	}
 
-	/** Titles the quest as a mysterious one, without asking the model. */
-	public static void describeAsMysterious(final Quest quest) {
-		quest.setTitle("Mysterious Quest");
-		quest.setDescription(MYSTERIOUS_DESCRIPTION);
+	/**
+	 * Titles the quest by what it asks, without the model: the giver keeps
+	 * the title in memory and brings it up in later prompts, where a stock
+	 * title would tell of a quest that never was.
+	 */
+	private static void describePlainly(final Quest quest) {
+		quest.setTitle(quest.getObjective().describe());
+		quest.setDescription(PLAIN_DESCRIPTION);
 	}
 }

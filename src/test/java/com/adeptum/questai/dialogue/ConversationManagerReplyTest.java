@@ -20,6 +20,7 @@
 
 package com.adeptum.questai.dialogue;
 
+import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.quest.QuestManager;
 import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.service.QuestGenerationService;
@@ -329,5 +330,8 @@ class ConversationManagerReplyTest {
 		assertSame(ConversationPhase.QUEST_OFFER, state.getPhase());
 		assertEquals("I have a task for you, traveler.",
 			state.getLastAiResponse());
+		final Quest quest = state.getPendingQuest();
+		assertEquals(quest.getObjective().describe(), quest.getTitle(),
+			"what the villager remembers it by says what it was");
 	}
 }
