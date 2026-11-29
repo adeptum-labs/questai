@@ -40,6 +40,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.DoubleSupplier;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -241,7 +242,8 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 			final Zombie zombie = world.spawn(spawnLoc, Zombie.class,
 				raider -> {
 					raider.setAdult();
-					raider.customName(Component.text("\u00a7cRaider"));
+					raider.customName(
+						Component.text("Raider", NamedTextColor.RED));
 					raider.setCustomNameVisible(true);
 					raider.setPersistent(false);
 					raider.setRemoveWhenFarAway(false);
@@ -253,7 +255,7 @@ public class VillageEventManager implements SubPlugin, VillageCheckListener {
 		return ids;
 	}
 
-	@EventHandler
+	@EventHandler(ignoreCancelled = true)
 	public void onEntityDeath(final EntityDeathEvent event) {
 		final Entity entity = event.getEntity();
 		for (final RaidState raid : raids.values()) {

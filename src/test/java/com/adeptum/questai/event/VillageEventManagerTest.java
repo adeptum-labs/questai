@@ -32,6 +32,9 @@ import org.bukkit.Location;
 import org.bukkit.entity.Drowned;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
 import org.junit.jupiter.api.AfterEach;
@@ -153,6 +156,17 @@ class VillageEventManagerTest {
 		assertFalse(events.raidUnderWay());
 		verify(standings).change(eq(defender), any(Location.class),
 			eq(Reputation.RAID_DEFENDED));
+	}
+
+	@Test
+	void aRaiderWhoseDeathWasCancelledStillRaids() {
+		final EntityDeathEvent death = new EntityDeathEvent(raider,
+			DamageSource.builder(DamageType.GENERIC).build(), List.of());
+		death.setCancelled(true);
+
+		server.getPluginManager().callEvent(death);
+
+		assertTrue(events.raidUnderWay());
 	}
 
 	@Test
