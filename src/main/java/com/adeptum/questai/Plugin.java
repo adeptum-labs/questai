@@ -172,8 +172,10 @@ public class Plugin extends JavaPlugin {
 		nameplate.setScanner(autoVillager);
 
 		final List<SubPlugin> plugins = List.of(autoVillager, nameplate,
-			villagers, randomQuestPlugin, peasantPlugin, new FlyingPigPlugin(this),
-			new RelicListener(profileStore, peasantPlugin), mobForge,
+			villagers, randomQuestPlugin, new QuestLogListener(quests.manager()),
+			new DialogueWindowListener(this, conversationManager), peasantPlugin,
+			new FlyingPigPlugin(this), new RelicListener(profileStore, peasantPlugin),
+			mobForge,
 			new RatSpawner(this, mobForge, autoVillager), new RatCooking(),
 			new StarfallManager(this, mobForge), eventManager, fortification,
 			teleportStones, commissions, new Whetstones(),
@@ -181,9 +183,6 @@ public class Plugin extends JavaPlugin {
 			new ResourcePackManager(this));
 		startUp(plugins, started, p -> pm.registerEvents(p, this));
 
-		pm.registerEvents(new QuestLogListener(quests.manager()), this);
-		pm.registerEvents(
-			new DialogueWindowListener(this, conversationManager), this);
 	}
 
 	/**

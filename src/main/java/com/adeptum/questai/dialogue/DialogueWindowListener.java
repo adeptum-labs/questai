@@ -20,11 +20,11 @@
 
 package com.adeptum.questai.dialogue;
 
+import com.adeptum.questai.SubPlugin;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.inventory.ItemStack;
@@ -34,7 +34,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Hands the clicks on a dialogue window to its conversation, and ends the
  * conversation once its window is shut.
  */
-public final class DialogueWindowListener implements Listener {
+public final class DialogueWindowListener implements SubPlugin {
 
 	private final JavaPlugin plugin;
 	private final ConversationManager conversationManager;

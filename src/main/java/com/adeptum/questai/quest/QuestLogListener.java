@@ -20,6 +20,8 @@
 
 package com.adeptum.questai.quest;
 
+import com.adeptum.questai.SubPlugin;
+import com.adeptum.questai.utility.ItemUse;
 import java.util.List;
 import java.util.UUID;
 import org.bukkit.Material;
@@ -27,8 +29,6 @@ import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
-import org.bukkit.event.Listener;
-import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
@@ -39,22 +39,18 @@ import org.bukkit.inventory.ItemStack;
  * Handles all player interactions with the quest log book and the
  * quest log GUI: opening, dropping, abandoning quests.
  */
-public class QuestLogListener implements Listener {
+public class QuestLogListener implements SubPlugin {
 
 	private final QuestManager questManager;
 
 	public QuestLogListener(final QuestManager questManager) {
 		this.questManager = questManager;
 	}
+	/** Runs after a plugin guarding land has had its say, as relics do. */
 	@EventHandler(priority = EventPriority.HIGH)
 	public void onPlayerInteract(final PlayerInteractEvent event) {
-		if (event.getAction() != Action.RIGHT_CLICK_AIR
-			&& event.getAction() != Action.RIGHT_CLICK_BLOCK) {
-			return;
-		}
-
-		final ItemStack item = event.getItem();
-		if (!questManager.getQuestLogBook().isQuestLogBook(item)) {
+		if (!ItemUse.ofMainHand(event)
+			|| !questManager.getQuestLogBook().isQuestLogBook(event.getItem())) {
 			return;
 		}
 
