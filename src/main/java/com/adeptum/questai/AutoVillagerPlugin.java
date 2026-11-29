@@ -115,32 +115,26 @@ public class AutoVillagerPlugin implements SubPlugin, VillageScanner {
 	}
 
 	/**
-	 * Tops a village up once its survey is back. The player may have walked
-	 * on by then, so the spawn works off the surveyed spot rather than
-	 * wherever they now stand.
+	 * Tops a village up once its survey is back: a villager for every two
+	 * doors, at least a few and at most a handful. The player may have
+	 * walked on by then, so the spawn works off the surveyed spot rather
+	 * than wherever they now stand, or left, and then nothing is done.
 	 */
-	private void repopulate(Player player, Location playerLoc, World world,
+	/* default */ void repopulate(Player player, Location playerLoc, World world,
 		VillageInfo villageInfo, Logger logger) {
 
-		if (!villageInfo.village()) {
-			// Not within a village; no action needed
+		if (!villageInfo.village() || !player.isOnline()) {
 			return;
 		}
 		for (final VillageCheckListener listener : villageCheckListeners) {
 			listener.onVillageCheck(player, playerLoc, villageInfo);
 		}
 
-		int doorCount = villageInfo.doorCount();
-		int currentVillagerCount = villageInfo.villagerCount();
-
-		// Calculate the number of villagers to spawn based on door count
-		int desiredVillagerCount = Math.max(MIN_SPAWN_VILLAGERS, doorCount / 2);
-		int toSpawn = desiredVillagerCount - currentVillagerCount;
-
-		// Ensure we don't spawn more than the maximum allowed villagers
+		final int doorCount = villageInfo.doorCount();
+		final int wanted = Math.min(MAX_VILLAGERS,
+			Math.max(MIN_SPAWN_VILLAGERS, doorCount / 2));
+		final int toSpawn = wanted - villageInfo.villagerCount();
 		if (toSpawn > 0) {
-			toSpawn = Math.min(toSpawn, MAX_VILLAGERS - currentVillagerCount);
-
 			spawnVillagers(world, playerLoc, toSpawn);
 			logger.info("Spawned " + toSpawn + " villagers near " + player.getName()
 				+ " to match door count (" + doorCount + ").");
