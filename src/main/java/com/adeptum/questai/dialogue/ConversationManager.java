@@ -361,7 +361,10 @@ public class ConversationManager {
 		}
 		final VillageWork work =
 			VillageWork.byTier(works.store().tierOf(state.getVillageRowId()));
-		return work != null && works.buildable().test(work);
+		final WorkState progress = works.store().get(state.getVillageRowId());
+		// Once a tier is going up, nothing more is taken toward it
+		return work != null && works.buildable().test(work)
+			&& (progress == null || progress.getSite() == null);
 	}
 
 	private boolean tradesWith(final Player player, final String villageRowId) {

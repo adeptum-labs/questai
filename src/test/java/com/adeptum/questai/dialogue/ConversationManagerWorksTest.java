@@ -23,9 +23,12 @@ package com.adeptum.questai.dialogue;
 
 import com.adeptum.questai.fortify.VillageWork;
 import com.adeptum.questai.fortify.VillageWorksStore;
+import com.adeptum.questai.fortify.WorkState;
 import com.adeptum.questai.quest.QuestManager;
 import com.adeptum.questai.reputation.Standings;
+import com.adeptum.questai.villager.StoredLocation;
 import com.adeptum.questai.villager.VillagerProfileStore;
+import java.util.UUID;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -73,6 +76,16 @@ class ConversationManagerWorksTest {
 	@Test
 	void worksThatCanBeBuiltAreOffered() {
 		assertTrue(worksOffered(work -> true));
+	}
+
+	@Test
+	void worksAlreadyGoingUpAreNotOffered() {
+		final WorkState building = new WorkState();
+		building.setSite(new StoredLocation(UUID.randomUUID(), 0, 64, 0));
+		when(worksStore.get(ROW_ID)).thenReturn(building);
+
+		assertFalse(worksOffered(work -> true),
+			"nothing more can be taken toward works being built");
 	}
 
 	@Test
