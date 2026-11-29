@@ -22,8 +22,11 @@ package com.adeptum.questai;
 
 import com.adeptum.questai.dialogue.ConversationManager;
 import com.adeptum.questai.event.VillageEventManager;
+import com.adeptum.questai.fortify.VillageFortification;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
+import com.adeptum.questai.quest.QuestSystem;
+import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.service.DeliveryRecipientPicker;
 import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.TickedServerMock;
@@ -84,6 +87,7 @@ class VillagerLifecycleTest {
 	private VillagerProfileStore profiles;
 	private RandomQuestPlugin quests;
 	private ConversationManager conversations;
+	private QuestSystem questSystem;
 	/** The model as naming sees it; a test may swap it for its own. */
 	private ChatClient model = prompt -> "Edric Stone\ngruff, kind\nBack again?";
 	private final AtomicInteger asked = new AtomicInteger();
@@ -100,11 +104,14 @@ class VillagerLifecycleTest {
 	private void start() {
 		profiles = new VillagerProfileStore(plugin);
 		conversations = mock(ConversationManager.class);
+		final Standings standings = mock(Standings.class);
+		questSystem = QuestSystem.create(plugin, profiles, standings,
+			mock(VillageEventManager.class), mock(VillageFortification.class));
 		quests = new RandomQuestPlugin(plugin, conversations,
 			prompt -> {
 				asked.incrementAndGet();
 				return model.ask(prompt);
-			}, profiles, mock(VillageEventManager.class), null);
+			}, profiles, standings, questSystem);
 		server.getPluginManager().registerEvents(quests, plugin);
 	}
 
@@ -418,7 +425,7 @@ class VillagerLifecycleTest {
 		objective.setAmount(3);
 		final Quest broken = new Quest();
 		broken.setObjective(objective);
-		quests.getQuestManager().assignQuest(server.addPlayer(), broken);
+		questSystem.manager().assignQuest(server.addPlayer(), broken);
 		broken.setObjective(null);
 		lastSeenLongAgo(villager);
 

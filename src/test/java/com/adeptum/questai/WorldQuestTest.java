@@ -22,13 +22,16 @@ package com.adeptum.questai;
 
 import com.adeptum.questai.dialogue.ConversationManager;
 import com.adeptum.questai.event.VillageEventManager;
+import com.adeptum.questai.fortify.VillageFortification;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
+import com.adeptum.questai.quest.QuestSystem;
 import com.adeptum.questai.quest.QuestTags;
 import com.adeptum.questai.reputation.Standings;
 import com.adeptum.questai.star.StarFragment;
 import com.adeptum.questai.star.Starfall;
 import com.adeptum.questai.utility.AsyncChunkWorldMock;
+import com.adeptum.questai.utility.ChatClient;
 import com.adeptum.questai.utility.GuiItems;
 import com.adeptum.questai.utility.TickedServerMock;
 import com.adeptum.questai.villager.VillagerPersona;
@@ -69,7 +72,6 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.map.MapViewMock;
 import org.mockbukkit.mockbukkit.plugin.PluginMock;
-import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -86,6 +88,7 @@ class WorldQuestTest {
 	private PluginMock plugin;
 	private AsyncChunkWorldMock world;
 	private RandomQuestPlugin quests;
+	private QuestSystem questSystem;
 	private VillagerProfileStore profiles;
 	private BiConsumer<Player, Quest> accepted;
 	private MockedStatic<ExperienceAPI> xp;
@@ -100,22 +103,27 @@ class WorldQuestTest {
 		server.addWorld(world);
 		xp = mockStatic(ExperienceAPI.class);
 		conversations = mock(ConversationManager.class);
-		quests = new RandomQuestPlugin(plugin, conversations,
-			prompt -> {
-				asked.incrementAndGet();
-				return "Edric Stone";
-			},
-			profiles = new VillagerProfileStore(plugin),
-			mock(VillageEventManager.class), null);
-		quests.setStandings(mock(Standings.class));
+		profiles = new VillagerProfileStore(plugin);
+		questSystem = questSystem();
+		quests = questsOn(questSystem, prompt -> {
+			asked.incrementAndGet();
+			return "Edric Stone";
+		});
 		server.getPluginManager().registerEvents(quests, plugin);
 		quests.onEnable();
+		accepted = questSystem.staging()::accept;
+	}
 
-		@SuppressWarnings("unchecked")
-		final ArgumentCaptor<BiConsumer<Player, Quest>> handler =
-			ArgumentCaptor.forClass(BiConsumer.class);
-		verify(conversations).setQuestAcceptHandler(handler.capture());
-		accepted = handler.getValue();
+	private QuestSystem questSystem() {
+		return QuestSystem.create(plugin, profiles, mock(Standings.class),
+			mock(VillageEventManager.class), mock(VillageFortification.class));
+	}
+
+	private RandomQuestPlugin questsOn(final QuestSystem system,
+		final ChatClient model) {
+
+		return new RandomQuestPlugin(plugin, conversations, model, profiles,
+			mock(Standings.class), system);
 	}
 
 	/** The mock server cannot centre a map or have it track a position. */
@@ -157,7 +165,7 @@ class WorldQuestTest {
 	}
 
 	private Quest takeOn(final Player player, final Quest quest) {
-		quests.getQuestManager().assignQuest(player, quest);
+		questSystem.manager().assignQuest(player, quest);
 		accepted.accept(player, quest);
 		return quest;
 	}
@@ -200,7 +208,7 @@ class WorldQuestTest {
 	}
 
 	private boolean isActive(final Player player, final Quest quest) {
-		return quests.getQuestManager().getActiveQuests(player).stream()
+		return questSystem.manager().getActiveQuests(player).stream()
 			.anyMatch(progress -> progress.getQuest() == quest);
 	}
 
@@ -299,7 +307,7 @@ class WorldQuestTest {
 	}
 
 	private int collected(final Player player, final Quest quest) {
-		return quests.getQuestManager().getActiveQuests(player).stream()
+		return questSystem.manager().getActiveQuests(player).stream()
 			.filter(progress -> progress.getQuest() == quest)
 			.findFirst().orElseThrow().getCurrent();
 	}
@@ -428,7 +436,7 @@ class WorldQuestTest {
 		world.holdChunkLoads();
 		takeOn(player, QuestObjective.Type.FIND_NPC, destination);
 
-		quests.getQuestManager().abandonAllQuests(player);
+		questSystem.manager().abandonAllQuests(player);
 		world.finishChunkLoads();
 
 		assertTrue(world.getEntitiesByClass(Villager.class).isEmpty());
@@ -765,7 +773,7 @@ class WorldQuestTest {
 		takeOn(player, QuestObjective.Type.FIND_NPC, destination);
 		final Villager hidden = hiddenVillagerAt(destination);
 
-		quests.getQuestManager().abandonQuest(player, 0);
+		questSystem.manager().abandonQuest(player, 0);
 
 		assertFalse(hidden.isValid());
 	}
@@ -820,7 +828,7 @@ class WorldQuestTest {
 		final Location destination = new Location(world, 900, 64, 900);
 		takeOn(player, QuestObjective.Type.TREASURE, destination);
 
-		quests.getQuestManager().abandonQuest(player, 0);
+		questSystem.manager().abandonQuest(player, 0);
 
 		assertEquals(Material.AIR, destination.getBlock().getType());
 	}
@@ -832,7 +840,7 @@ class WorldQuestTest {
 		takeOn(player, QuestObjective.Type.TREASURE, destination);
 		putOwnChest(destination);
 
-		quests.getQuestManager().abandonQuest(player, 0);
+		questSystem.manager().abandonQuest(player, 0);
 
 		assertOwnChestStands(destination);
 	}
@@ -854,16 +862,14 @@ class WorldQuestTest {
 		final File file = new File(plugin.getDataFolder(), "placed-entities.yml");
 		file.getParentFile().mkdirs();
 		Files.writeString(file.toPath(), placed);
-		new RandomQuestPlugin(plugin, mock(ConversationManager.class),
-			prompt -> "Edric Stone", profiles, mock(VillageEventManager.class), null).onEnable();
+		questsOn(questSystem(), prompt -> "Edric Stone").onEnable();
 	}
 
 	/** As after a start that threw before its quests were set up. */
 	@Test
 	void aStopAfterAStartThatNeverRanThrowsNothing() {
-		final RandomQuestPlugin neverStarted = new RandomQuestPlugin(plugin,
-			mock(ConversationManager.class), prompt -> "Edric Stone", profiles,
-			mock(VillageEventManager.class), null);
+		final RandomQuestPlugin neverStarted =
+			questsOn(questSystem(), prompt -> "Edric Stone");
 
 		assertDoesNotThrow(neverStarted::onDisable);
 	}
@@ -1054,7 +1060,7 @@ class WorldQuestTest {
 		final Quest kept = takeOn(player, QuestObjective.Type.TREASURE,
 			new Location(world, -900, 64, 900));
 
-		quests.getQuestManager().abandonQuest(player, 0);
+		questSystem.manager().abandonQuest(player, 0);
 
 		assertEquals(1, count(player, Material.FILLED_MAP));
 		assertEquals(kept.getId(), Arrays.stream(player.getInventory().getContents())

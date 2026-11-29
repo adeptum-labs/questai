@@ -113,11 +113,11 @@ public final class QuestRewards {
 
 	/**
 	 * Standing with the quest's anchor village before this completion's
-	 * award lands; zero when standing is unwired or the quest names no
-	 * giver, so an unwired reward path stays unscaled.
+	 * award lands; zero when the quest names no giver, so its reward stays
+	 * unscaled.
 	 */
 	private int readStandingBefore(final Player player, final Quest quest) {
-		if (standings == null || quest.getVillagerUuid() == null) {
+		if (quest.getVillagerUuid() == null) {
 			return 0;
 		}
 		return standings.at(questAnchor(player, quest.getVillagerUuid()),
@@ -129,9 +129,6 @@ public final class QuestRewards {
 	 * wherever the player stands when the giver has no known home.
 	 */
 	private void awardQuestStanding(final Player player, final UUID giver) {
-		if (standings == null) {
-			return;
-		}
 		standings.change(player, questAnchor(player, giver),
 			Reputation.QUEST_COMPLETED);
 	}
@@ -223,8 +220,7 @@ public final class QuestRewards {
 		if (festival) {
 			xp = VillageEvents.festivalXp(xp);
 		}
-		if (fortification != null
-			&& fortification.bellBoostApplies(player.getLocation())) {
+		if (fortification.bellBoostApplies(player.getLocation())) {
 			xp = WorkRewards.bellBoost(xp);
 		}
 		xp = Reputation.rewardScale(xp, standingBefore);

@@ -25,8 +25,6 @@ import static com.adeptum.questai.model.world.quest.QuestObjective.Type.*;
 import com.adeptum.questai.dialogue.ConversationManager;
 import com.adeptum.questai.dialogue.DialogueGui;
 import com.adeptum.questai.dialogue.DialoguePrompts;
-import com.adeptum.questai.event.VillageEventManager;
-import com.adeptum.questai.fortify.VillageFortification;
 import com.adeptum.questai.model.world.quest.Quest;
 import com.adeptum.questai.model.world.quest.QuestObjective;
 import com.adeptum.questai.quest.DeliveryPackage;
@@ -34,7 +32,7 @@ import com.adeptum.questai.quest.PlacedEntityStore;
 import com.adeptum.questai.quest.QuestManager;
 import com.adeptum.questai.quest.QuestProgress;
 import com.adeptum.questai.quest.QuestRewards;
-import com.adeptum.questai.quest.QuestStaging;
+import com.adeptum.questai.quest.QuestSystem;
 import com.adeptum.questai.quest.QuestTags;
 import com.adeptum.questai.relic.QuestRelic;
 import com.adeptum.questai.relic.RelicEffects;
@@ -109,35 +107,32 @@ public class RandomQuestPlugin implements SubPlugin {
 	private final ConversationManager conversationManager;
 	private final ChatClient chatClient;
 	private final VillagerProfileStore profileStore;
-	private final VillageEventManager eventManager;
-	private final VillageFortification fortification;
+	private final Standings standings;
+	private final QuestManager questManager;
+	private final PlacedEntityStore placedEntityStore;
+	private final QuestRewards rewards;
+	private final FragmentBuyer fragmentBuyer;
 	private final VillagerNamer namer;
 
-	private QuestManager questManager;
-	private QuestRewards rewards;
-	private FragmentBuyer fragmentBuyer;
-	private PlacedEntityStore placedEntityStore;
 	private BukkitTask ambientGreetingTask;
 	private BukkitTask gossipTask;
-	private Standings standings;
-	public RandomQuestPlugin(JavaPlugin plugin, ConversationManager conversationManager,
-		ChatClient chatClient,
-		VillagerProfileStore profileStore, VillageEventManager eventManager,
-		VillageFortification fortification) {
 
-		super();
+	public RandomQuestPlugin(final JavaPlugin plugin,
+		final ConversationManager conversationManager,
+		final ChatClient chatClient, final VillagerProfileStore profileStore,
+		final Standings standings, final QuestSystem quests) {
+
 		this.plugin = plugin;
 		this.conversationManager = conversationManager;
 		this.chatClient = chatClient;
 		this.profileStore = profileStore;
-		this.eventManager = eventManager;
-		this.fortification = fortification;
-		this.namer = new VillagerNamer(plugin, chatClient, profileStore);
-	}
-
-	/** Wired after construction; standing hooks stay quiet until set. */
-	public void setStandings(final Standings standings) {
 		this.standings = standings;
+		this.questManager = quests.manager();
+		this.placedEntityStore = quests.placed();
+		this.rewards = quests.rewards();
+		this.fragmentBuyer =
+			new FragmentBuyer(plugin.getLogger(), profileStore, rewards);
+		this.namer = new VillagerNamer(plugin, chatClient, profileStore);
 	}
 
 	@Override
@@ -145,23 +140,11 @@ public class RandomQuestPlugin implements SubPlugin {
 		final Logger logger = plugin.getLogger();
 		logger.info("[RandomQuestPlugin] onEnable() start");
 
-		// Before the sweep: the chunks it loads bring entities to admit
-		this.questManager = new QuestManager(plugin);
-		this.rewards = new QuestRewards(logger, questManager, profileStore,
-			standings, eventManager, fortification);
-		this.fragmentBuyer = new FragmentBuyer(logger, profileStore, rewards);
-		this.placedEntityStore = new PlacedEntityStore(plugin);
-		final QuestStaging staging = new QuestStaging(plugin, questManager,
-			placedEntityStore, profileStore);
-		questManager.setQuestCleanup(staging::clear);
 		final int swept = placedEntityStore.sweepOrphans();
 		if (swept > 0) {
 			logger.info("[RandomQuestPlugin] Swept " + swept
 				+ " orphaned quest block(s)/entity(ies) from previous session.");
 		}
-
-		conversationManager.setQuestManager(questManager);
-		conversationManager.setQuestAcceptHandler(staging::accept);
 
 		assignUniqueNamesToAllVillagers();
 		this.ambientGreetingTask = Bukkit.getScheduler().runTaskTimer(plugin,
@@ -181,10 +164,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			if (ambientGreetingTask != null) {
 				ambientGreetingTask.cancel();
 			}
-			// Either is missing only when the start threw before setting it
-			if (questManager != null) {
-				questManager.cleanupAllQuests();
-			}
+			questManager.cleanupAllQuests();
 		} finally {
 			try {
 				namer.sightLoaded();
@@ -192,9 +172,7 @@ public class RandomQuestPlugin implements SubPlugin {
 				// After the cleanup, which forgets every chest and NPC it
 				// removes, and even when it threw, so what is still placed
 				// is on record
-				if (placedEntityStore != null) {
-					placedEntityStore.flush();
-				}
+				placedEntityStore.flush();
 			}
 		}
 	}
@@ -217,10 +195,6 @@ public class RandomQuestPlugin implements SubPlugin {
 					&& !profileStore.hasProfile(villager.getUniqueId()))
 				.forEach(namer::request);
 		}
-	}
-
-	public QuestManager getQuestManager() {
-		return questManager;
 	}
 
 	/**
@@ -326,10 +300,9 @@ public class RandomQuestPlugin implements SubPlugin {
 		return true;
 	}
 
-	/** The dialogue's village key; none while standing is unwired. */
+	/** The dialogue's village key; none outside every village. */
 	private String villageRowId(final Villager villager) {
-		return standings == null ? null
-			: standings.rowIdAt(villager.getLocation());
+		return standings.rowIdAt(villager.getLocation());
 	}
 
 	private boolean isQuestAvailable(final Villager villager, final Player player) {
@@ -349,7 +322,7 @@ public class RandomQuestPlugin implements SubPlugin {
 	}
 
 	private double offerScaleFor(final Villager villager, final Player player) {
-		return standings == null ? 1.0 : Reputation.offerScale(
+		return Reputation.offerScale(
 			standings.at(villager.getLocation(), player.getUniqueId()));
 	}
 
@@ -361,7 +334,7 @@ public class RandomQuestPlugin implements SubPlugin {
 			|| profession == Villager.Profession.NITWIT) {
 			return false;
 		}
-		return standings == null || Reputation.tradesWith(
+		return Reputation.tradesWith(
 			standings.at(villager.getLocation(), player.getUniqueId()));
 	}
 

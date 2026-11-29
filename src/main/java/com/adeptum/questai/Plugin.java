@@ -31,6 +31,7 @@ import com.adeptum.questai.mob.MobForge;
 import com.adeptum.questai.mob.RatCooking;
 import com.adeptum.questai.mob.RatSpawner;
 import com.adeptum.questai.quest.QuestLogListener;
+import com.adeptum.questai.quest.QuestSystem;
 import com.adeptum.questai.relic.RelicListener;
 import com.adeptum.questai.reputation.DemolitionWatch;
 import com.adeptum.questai.reputation.Standings;
@@ -148,10 +149,12 @@ public class Plugin extends JavaPlugin {
 			conversationManager.setCommissionOrderHandler(commissions::order);
 			conversationManager.setCommissionCollectHandler(commissions::collect);
 		}
-		final RandomQuestPlugin randomQuestPlugin =
-			new RandomQuestPlugin(this, conversationManager,
-				chatClient, profileStore, eventManager, fortification);
-		randomQuestPlugin.setStandings(standings);
+		final QuestSystem quests = QuestSystem.create(this, profileStore,
+			standings, eventManager, fortification);
+		conversationManager.setQuestManager(quests.manager());
+		conversationManager.setQuestAcceptHandler(quests.staging()::accept);
+		final RandomQuestPlugin randomQuestPlugin = new RandomQuestPlugin(this,
+			conversationManager, chatClient, profileStore, standings, quests);
 		final WanderingPeasantPlugin peasantPlugin = new WanderingPeasantPlugin(
 			this, conversationManager, chatClient);
 		final VillageMerger merger = new VillageMerger(registry, reputationStore,
@@ -182,8 +185,7 @@ public class Plugin extends JavaPlugin {
 			new ResourcePackManager(this));
 		startUp(plugins, started, p -> pm.registerEvents(p, this));
 
-		pm.registerEvents(
-			new QuestLogListener(randomQuestPlugin.getQuestManager()), this);
+		pm.registerEvents(new QuestLogListener(quests.manager()), this);
 	}
 
 	/**
