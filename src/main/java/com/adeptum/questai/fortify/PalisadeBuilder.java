@@ -21,7 +21,6 @@
 
 package com.adeptum.questai.fortify;
 
-import com.adeptum.questai.utility.NaturalTerrain;
 import com.adeptum.questai.utility.SpawnGround;
 import com.adeptum.questai.villager.StoredLocation;
 import java.util.Arrays;
@@ -531,14 +530,16 @@ class PalisadeBuilder {
 		}
 	}
 
-	/** Breaks the palisade blocks standing in one column of the cut. */
+	/**
+	 * Breaks the palisade blocks standing in one column of the cut, and
+	 * nothing else: a chest somebody set against the wall stays put.
+	 */
 	private static void clearRingColumn(final World world,
 		final int x, final int z, final int baseY) {
 
 		for (int y = baseY - 1; y <= baseY + 5; y++) {
 			final Block block = world.getBlockAt(x, y, z);
-			if (block.getType().isAir()
-				|| NaturalTerrain.isSurface(block.getType())) {
+			if (!RingGround.isRingWork(block)) {
 				continue;
 			}
 			world.spawnParticle(Particle.BLOCK,
@@ -603,7 +604,8 @@ class PalisadeBuilder {
 		for (int i = 0; i < PalisadeRing.length(slot.kind()); i++) {
 			final PalisadeRing.RingCell cell = PalisadeRing.cell(slot, i);
 			int y = stakeTop(world, cell);
-			while (y >= 0 && isStake(world.getBlockAt(cell.x(), y, cell.z()))) {
+			while (y >= world.getMinHeight()
+				&& isStake(world.getBlockAt(cell.x(), y, cell.z()))) {
 				world.getBlockAt(cell.x(), y, cell.z())
 					.setType(Material.AIR, false);
 				y--;
@@ -612,7 +614,8 @@ class PalisadeBuilder {
 	}
 
 	/**
-	 * The top of the stake capping this column, or -1 where there is none.
+	 * The top of the stake capping this column, or under the world floor
+	 * where there is none.
 	 * A stake is a fence post — with a lantern over it every fourth slot —
 	 * standing on nothing but ground, which is what tells it apart from the
 	 * fences the wall itself is topped with: those stand on its own logs.
@@ -629,7 +632,7 @@ class PalisadeBuilder {
 		}
 		return y < top
 			&& WorkBlocks.replaceable(world.getBlockAt(cell.x(), y, cell.z()))
-			? top : -1;
+			? top : world.getMinHeight() - 1;
 	}
 
 	/** A stake is one of the fence posts and lanterns the survey planted. */

@@ -193,18 +193,37 @@ class PalisadeWorksTest {
 			at(PalisadeRing.cell(ring.get(1), 0), BASE_Y)));
 	}
 
-	@Test
-	void theGateIsCutIntoTheStandingWall() {
-		fundPalisade();
-		closeTheRing();
+	private void fundGate() {
 		donor.getInventory().addItem(new ItemStack(Material.STONE_BRICKS, 128));
 		donor.getInventory().addItem(new ItemStack(Material.IRON_INGOT, 24));
 		donor.getInventory().addItem(new ItemStack(Material.TORCH, 16));
 		while (donor.nextMessage() != null) {
 			// What the palisade said
 		}
-
 		fortification.donate(donor, row);
+	}
+
+	@Test
+	void theGateCutLeavesSomebodysChestOnTheLineAlone() {
+		fundPalisade();
+		closeTheRing();
+		final PalisadeRing.RingModule gate = ring.get(PalisadeRing.GATE_INDEX);
+		// The far end of the cut, on the outer side of the wall line
+		world.getBlockAt(gate.x() - 2, BASE_Y + 5, gate.z())
+			.setType(Material.CHEST);
+
+		fundGate();
+
+		assertEquals(Material.CHEST,
+			world.getBlockAt(gate.x() - 2, BASE_Y + 5, gate.z()).getType());
+	}
+
+	@Test
+	void theGateIsCutIntoTheStandingWall() {
+		fundPalisade();
+		closeTheRing();
+
+		fundGate();
 
 		assertEquals("§aYou hand over 168 toward a gate.", donor.nextMessage());
 		assertEquals("§6Work begins on a gate.", donor.nextMessage());
