@@ -137,7 +137,7 @@ public class VillageTeleportStones implements SubPlugin {
 	 */
 	private void adoptStrayStones() {
 		final int adopted = adopt(TeleportStoneCensus.found());
-		plugin.getLogger().info("[VillageTeleportStones] " + stones.size()
+		plugin.getLogger().info(stones.size()
 			+ " village stone(s) on the books" + (adopted == 0 ? "."
 				: ", " + adopted + " adopted from the world."));
 	}
@@ -182,7 +182,7 @@ public class VillageTeleportStones implements SubPlugin {
 		if (rowId != null) {
 			final String live = live(rowId);
 			stones.release(live);
-			plugin.getLogger().info("[VillageTeleportStones] The stone of "
+			plugin.getLogger().info("The stone of "
 				+ live + " was destroyed; the village may issue another.");
 		}
 	}

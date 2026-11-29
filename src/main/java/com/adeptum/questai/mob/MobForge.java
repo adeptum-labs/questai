@@ -88,7 +88,6 @@ public class MobForge implements SubPlugin {
 		voiceTask = Bukkit.getScheduler().runTaskTimer(plugin,
 			() -> MobVoices.sweep(random),
 			VOICE_INTERVAL_TICKS, VOICE_INTERVAL_TICKS);
-		plugin.getLogger().info("[MobForge] Enabled; the night grows stranger.");
 	}
 
 	@Override
@@ -96,7 +95,6 @@ public class MobForge implements SubPlugin {
 		if (voiceTask != null) {
 			voiceTask.cancel();
 		}
-		plugin.getLogger().info("[MobForge] Disabled.");
 	}
 
 	@EventHandler(ignoreCancelled = true)

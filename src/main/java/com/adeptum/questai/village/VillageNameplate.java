@@ -138,8 +138,6 @@ public class VillageNameplate implements SubPlugin, VillageCheckListener {
 		if (!enabled) {
 			return;
 		}
-		plugin.getLogger().info("[VillageNameplate] Enabled with "
-			+ registry.size() + " named villages.");
 		task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick,
 			TICK_INTERVAL, TICK_INTERVAL);
 	}

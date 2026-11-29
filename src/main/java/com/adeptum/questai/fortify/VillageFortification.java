@@ -95,7 +95,7 @@ public class VillageFortification implements SubPlugin {
 			if (fault.isEmpty()) {
 				works.add(work);
 			} else {
-				plugin.getLogger().severe("[VillageFortification] The plans for "
+				plugin.getLogger().severe("The plans for "
 					+ work.getDisplayName() + " cannot be built, so it is set "
 					+ "aside: " + fault.get());
 			}
@@ -370,7 +370,7 @@ public class VillageFortification implements SubPlugin {
 			tickOne(rowId, state, now);
 		} catch (final RuntimeException e) {
 			plugin.getLogger().log(Level.WARNING,
-				"[VillageFortification] Skipping works row " + rowId, e);
+				"Skipping works row " + rowId, e);
 		}
 	}
 

@@ -70,7 +70,7 @@ class WatchtowerHatchRepair {
 		}
 		hatchesSettled.add(rowId);
 		if (healHatch(origin, hatch, hatchAt.getBlock(), floorAt.getBlock())) {
-			plugin.getLogger().info("[VillageFortification] Reopened the "
+			plugin.getLogger().info("Reopened the "
 				+ "watchtower hatch of works row " + rowId + ".");
 		}
 	}

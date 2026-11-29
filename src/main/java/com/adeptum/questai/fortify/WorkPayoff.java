@@ -91,15 +91,15 @@ class WorkPayoff {
 		try {
 			recordMemory(focus, nearby, work);
 		} catch (final RuntimeException e) {
-			plugin.getLogger().log(Level.WARNING, "[VillageFortification] "
-				+ "Could not record the raising of " + work.getDisplayName(), e);
+			plugin.getLogger().log(Level.WARNING,
+				"Could not record the raising of " + work.getDisplayName(), e);
 		}
 		for (final Player player : nearby) {
 			try {
 				reward(player, work);
 			} catch (final RuntimeException e) {
-				plugin.getLogger().log(Level.WARNING, "[VillageFortification] "
-					+ "Could not reward " + player.getName() + " for "
+				plugin.getLogger().log(Level.WARNING,
+					"Could not reward " + player.getName() + " for "
 					+ work.getDisplayName(), e);
 			}
 		}
