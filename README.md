@@ -36,6 +36,19 @@ The plugin runs on Minecraft 26.3 on Paper, builds against the 26.3 API and uses
   new, which no vanilla bench can do.
 - Repopulates villages around online players based on detected doors and workstations.
 
+### Village works, stones and standing
+
+- Village works: each named village raises a ladder of works, a watchtower, a palisade, a gate and a bell tower,
+  from materials players donate through the dialogue, priced in roles (any log, any rough stone) rather than
+  exact blocks. A funded work rises stage by stage while somebody is there to watch, and a finished bell tower
+  rings the village's quest rewards a quarter richer.
+- Teleport stones: a fully fortified village hands a trusted player its Village Teleport Stone, one per village;
+  right-clicking it carries the holder back there, behind a per-player cooldown.
+- Reputation: every village keeps a standing for each player. Quests done for its villagers and raids broken
+  raise it; a raid lost, villagers lost in it and works torn down lower it, and the negative half mends with
+  time. Standing scales how often villagers offer work and how well it pays, and a soured village refuses
+  trade and donations, then work altogether.
+
 ### Quests
 
 - Quest discovery through organic NPC conversation — NPCs hint they need help rather than showing explicit quest
@@ -45,7 +58,10 @@ The plugin runs on Minecraft 26.3 on Paper, builds against the 26.3 API and uses
   handover.
 - Quest chains: completing a quest can open a short storyline of follow-ups from the same villager, with scaled
   rewards and a boosted relic chance on the finale.
-- Supports multiple concurrent quests per player, tracked with boss bars, quest maps and a six-hour lifetime.
+- Up to three concurrent quests per player, tracked with boss bars, quest maps and a six-hour lifetime. A
+  villager with work offers none to a player already on three, and says so.
+- A collect quest takes the items it asked for once it is done; what the player held on taking it on stays
+  theirs.
 - Interactive quest log book — right-click to view all active quests, drop to abandon all quests.
 - Rewards completed quests through the mcMMO `ExperienceAPI`, with festival and relic bonuses applied.
 
@@ -80,6 +96,7 @@ The plugin runs on Minecraft 26.3 on Paper, builds against the 26.3 API and uses
 flowchart TD
 	PluginYml[plugin.yml] --> Root[Plugin]
 	Root --> AutoVillager[AutoVillagerPlugin]
+	Root --> Lifecycle[villager.VillagerLifecycle]
 	Root --> RandomQuest[RandomQuestPlugin]
 	Root --> WanderingPeasant[WanderingPeasantPlugin]
 	Root --> FlyingPig[FlyingPigPlugin]
@@ -88,6 +105,10 @@ flowchart TD
 	Root --> StarfallMgr[star.StarfallManager]
 	Root --> EventMgr[event.VillageEventManager]
 	Root --> QuestLogListener[quest.QuestLogListener]
+	Root --> Windows[dialogue.DialogueWindowListener]
+	Root --> Fortify[fortify.VillageFortification]
+	Root --> Stones[teleport.VillageTeleportStones]
+	Root --> Commissions[craft.VillageCommissions]
 	Root --> RPM[resourcepack.ResourcePackManager]
 
 	AutoVillager -- village scan callback --> EventMgr
@@ -98,7 +119,17 @@ flowchart TD
 	RandomQuest --> ConvMgr[dialogue.ConversationManager]
 	RandomQuest --> PES[quest.PlacedEntityStore]
 	RandomQuest --> Ambient[villager.AmbientGreetingTask]
-	RandomQuest --> McMMO[mcMMO ExperienceAPI]
+	RandomQuest --> Rewards[quest.QuestRewards]
+	RandomQuest --> Namer[villager.VillagerNamer]
+	Lifecycle --> Namer
+	Lifecycle --> ProfileStore
+	Windows --> ConvMgr
+	Rewards --> McMMO[mcMMO ExperienceAPI]
+	Rewards --> Standings[reputation.Standings]
+	ConvMgr --> Standings
+	ConvMgr --> Fortify
+	ConvMgr --> Stones
+	ConvMgr --> Commissions
 	WanderingPeasant --> ConvMgr
 	RelicListener --> WanderingPeasant
 
@@ -119,7 +150,7 @@ flowchart TD
 
 	QM --> QP[quest.QuestProgress]
 	QM --> QLB[quest.QuestLogBook]
-	QM --> Npc[Npc cache]
+	QM --> Staging[quest.QuestStaging]
 	QP --> Quest[Quest]
 	Quest --> Objective[QuestObjective]
 	QuestLogListener --> QM
@@ -134,22 +165,26 @@ flowchart TD
 | --- | --- | --- |
 | Plugin entry point | `Plugin`, `plugin.yml` | Wires the stores and subplugins, starts and stops them, registers listeners. |
 | Village maintenance | `AutoVillagerPlugin`, `VillageInfo` | Detects villages by doors and workstations, spawns villagers, and feeds the village event system. |
-| Villager profiles | `VillagerProfileStore`, `VillagerProfile`, `VillagerNamer`, `VillagerPersona`, `PlayerMemory`, `MemoryEvent`, `HearsayEvent`, `Relationship`, `ChainState`, `StoredLocation` | Persists names, personalities, locations, per-player memory, hearsay, ties and chain state in `villager-profiles.yml`. |
+| Villager profiles | `VillagerProfileStore`, `VillagerProfile`, `VillagerLifecycle`, `VillagerNamer`, `VillagerPersona`, `PlayerMemory`, `MemoryEvent`, `HearsayEvent`, `Relationship`, `ChainState`, `StoredLocation` | Names villagers as they spawn and load, sights them, and persists names, personalities, locations, per-player memory, hearsay, ties and chain state in `villager-profiles.yml`. |
 | Social simulation | `GossipSpreader`, `RelationshipFormer`, `MemorySummarizer`, `AmbientGreetingTask` | Spreads memories as hearsay, forms kinships and rivalries, condenses history into dialogue context, and shows ambient greetings. |
-| Dialogue system | `ConversationManager`, `ConversationState`, `ConversationPhase`, `DialogueFeatures`, `QuestGiving`, `DialogueGui`, `DialoguePrompts` | Manages NPC conversation flow, AI-driven dialogue with injected memory context, and inventory GUI screens. |
-| Quest system | `RandomQuestPlugin`, `QuestSystem`, `QuestManager`, `QuestStaging`, `QuestRewards`, `TreasureLoot`, `QuestProgress`, `Quest`, `QuestObjective`, `QuestChains`, `Npc` | Generates quests, tracks progress, advances chains, handles completion, and grants rewards. |
+| Dialogue system | `ConversationManager`, `ConversationState`, `ConversationPhase`, `DialogueFeatures`, `DialogueOptions`, `QuestGiving`, `DialogueGui`, `DialogueWindowListener`, `DialoguePrompts` | Manages NPC conversation flow, AI-driven dialogue with injected memory context, and inventory GUI screens. |
+| Quest system | `RandomQuestPlugin`, `QuestSystem`, `QuestManager`, `QuestStaging`, `QuestCleanup`, `QuestRewards`, `QuestDestinations`, `QuestTags`, `TreasureLoot`, `QuestProgress`, `Quest`, `QuestObjective`, `QuestChains` | Places what a quest needs, tracks progress, advances chains, handles completion, and grants rewards. |
 | Quest generation | `QuestGenerationService`, `DeliveryRecipientPicker` | Builds quests with random objectives, picks delivery recipients (preferring ties), and generates AI descriptions. |
 | Deliveries | `DeliveryPackage` | The sealed package item carried between villagers. |
 | Quest log | `QuestLogBook`, `QuestLogGui`, `QuestLogListener` | Interactive quest log book item and GUI for viewing and abandoning quests. |
-| Relics | `QuestRelic`, `RelicItems`, `RelicRoll`, `RelicEffects`, `RelicCooldowns`, `RelicCompass`, `RelicListener` | The rare relic set: identity, award rolls, passive boosts and right-click actives. |
+| Relics | `QuestRelic`, `RelicItems`, `RelicRoll`, `RelicEffects`, `RelicCompass`, `RelicListener` | The rare relic set: identity, award rolls, passive boosts and right-click actives. |
 | Village events | `VillageEventManager`, `VillageEvents`, `VillageKey`, `RaidState`, `FestivalState`, `VillageCheckListener` | Night raids and festivals triggered from the village scan. |
+| Village works | `VillageFortification`, `VillageWork`, `VillageWorksStore`, `WorkSiting`, `PalisadeBuilder`, `WorkPayoff`, `WorkRewards` | Takes donations toward each village's next work, sites and raises it stage by stage, and hands out what it brings. |
+| Teleport stones | `VillageTeleportStones`, `VillageTeleportStone`, `TeleportStoneStore`, `TeleportStoneCensus` | The one stone a fortified village grants, and the journey home it makes. |
+| Reputation | `Reputation`, `Standings`, `VillageReputationStore`, `DemolitionWatch` | Each village's standing per player: what moves it, how it mends and what it changes. |
+| Commissions | `VillageCommissions`, `CommissionDesk`, `Commission`, `CommissionStore`, `Whetstones` | Craftsmen's paid pieces of work, made over time and collected in person, and the whetstone that mends gear. |
 | Custom mobs | `MobForge`, `MobVariant`, `MobRoll`, `MobTags`, `MobDrops`, `GearItem`, `GearEnchant` | Forges Gravehulks, Graveling swarms and Cinderlings from natural spawns, with enchanted gear drops. |
 | Starfall | `StarfallManager`, `Starfall`, `StarFragment`, `FragmentBuyer` | The rare falling star: streak, crater, guarded fragment and the villager sell flow. |
 | Resource pack | `ResourcePackManager`, `TextureGenerator` | Builds the themed pack at runtime (GUI sprites, relic and fragment art) and serves it over HTTP. |
 | Wandering peasants | `WanderingPeasantPlugin` | Spawns roaming quest NPCs using Wandering Trader entities. |
 | Map rendering | `DestinationMarkerRenderer` | Draws destination markers on quest maps for destination-based quests. |
 | Placed entity safety | `PlacedEntityStore` | Persists quest-placed chests and hidden NPCs so orphans are swept after a crash. |
-| Utility | `Pick`, `ChatClient`, `OpenAiChatClient`, `AiChat`, `GuiItems` | Random picks, the chat model behind its own interface and its OpenAI implementation, one-shot chat model calls, and GUI ItemStack building. |
+| Utility | `Pick`, `ChatClient`, `OpenAiChatClient`, `AiChat`, `GuiItems`, `YamlFile`, `Cooldowns`, `SkillXp`, `Inventories`, `ItemTags`, `Keys`, `GroundSearch` | Random picks, the chat model behind its own interface and its OpenAI implementation, one-shot chat model calls, GUI ItemStack building, the stores' YAML files, cooldowns, mcMMO XP, inventory counts, item tags and a search for open ground. |
 
 ## Quest Flow
 
@@ -161,6 +196,7 @@ sequenceDiagram
 	participant Profiles as VillagerProfileStore
 	participant OpenAI as OpenAI chat model
 	participant QuestManager
+	participant QuestRewards
 	participant Bukkit
 	participant McMMO
 
@@ -182,9 +218,10 @@ sequenceDiagram
 	ConvMgr->>QuestManager: Assign quest + give quest log book
 	QuestManager->>Bukkit: Create boss bars and progress task
 	Player->>Bukkit: Kill, collect, deliver, or reach destination
-	Bukkit->>QuestManager: Increment or complete quest
-	QuestManager->>McMMO: Award XP (relic and festival bonuses)
-	QuestManager->>Profiles: Record the deed, gossip spreads it
+	Bukkit->>QuestManager: Count progress
+	Bukkit->>QuestRewards: Complete quest
+	QuestRewards->>McMMO: Award XP (relic, festival, bell and standing scaling)
+	QuestRewards->>Profiles: Record the deed, gossip spreads it
 ```
 
 ## Quest Log
@@ -262,9 +299,13 @@ them exactly as it would the vanilla growls they stand in for.
 
 | File | Contents |
 | --- | --- |
-| `config.yml` | OpenAI API key and resource pack settings. |
-| `villager-profiles.yml` | Villager names, personalities, locations, per-player memory, hearsay, relationships and chain state. |
+| `config.yml` | OpenAI, resource pack, rat and village feature settings. |
+| `villager-profiles.yml` | Villager names, personalities, locations, per-player memory, hearsay, relationships and chain state, stamped with the time the store had reached, so time the server was off ages no memory. |
 | `village-names.yml` | The generated name and centre of every village discovered so far. |
+| `village-reputation.yml` | Every village's standing per player. |
+| `village-works.yml` | Each village's works: the tier reached, what has been donated towards the next, and what stands built. |
+| `teleport-stones.yml` | Which village's teleport stone is out in the world, and who holds it. |
+| `village-commissions.yml` | The commissions on each village's bench. |
 | `placed-entities.yml` | Quest-placed chests and hidden NPCs, swept on startup after a crash. |
 | `questai-pack.zip` | The generated resource pack, saved for debugging and manual hosting. |
 
@@ -276,6 +317,8 @@ read from that file:
 ```yaml
 openai.api-key: "your-api-key"
 openai.model: "gpt-5.4-nano"
+openai.timeout-seconds: 10   # how long one call may take before it is given up on
+openai.max-retries: 1        # further goes after a call fails
 ```
 
 When `openai.api-key` is blank, the key is read from the `QUESTAI_OPENAI_API_KEY` environment variable instead.
@@ -311,6 +354,23 @@ villages:
   nameplate:
     enabled: true
     radius: 64.0   # how far from a village centre still counts as inside
+```
+
+Optional village works, teleport stone and commission settings (defaults shown):
+
+```yaml
+villages:
+  fortify:
+    enabled: true
+    stage-interval-seconds: 300
+    pulse-interval-seconds: 60
+    witness-radius: 96
+  teleport:
+    enabled: true
+    cooldown-seconds: 120   # per player, across all of their stones
+  commissions:
+    enabled: true
+    speed: 1.0              # divides every commission's wait
 ```
 
 Optional rat settings (defaults shown):
