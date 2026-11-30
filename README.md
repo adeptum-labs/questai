@@ -135,3 +135,10 @@ publishes its jar as a GitHub release; a released jar carries no API key.
 
 The jar holds only the plugin's classes. Paper downloads the OpenAI client (`langchain4j-open-ai`, listed under
 `libraries:` in `plugin.yml`) on first start.
+
+## License
+
+Copyright (C) 2026 Adeptum AB, org nr. 559494-1824
+
+QuestAI is free software under the [GNU Lesser General Public License](LICENSE), version 3 or later. It comes
+without any warranty.
