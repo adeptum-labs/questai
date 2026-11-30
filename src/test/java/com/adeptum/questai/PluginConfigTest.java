@@ -52,13 +52,14 @@ class PluginConfigTest {
 		final YamlConfiguration config = read("""
 			openai.api-key: "KEY"
 			openai.model: "gpt-test"
+			openai.reasoning-effort: "high"
 			openai.timeout-seconds: 20
 			openai.max-retries: 3
 			""");
 
 		assertEquals("KEY", config.getString("openai.api-key"));
 		assertEquals(new Plugin.ModelSettings("gpt-test",
-			Duration.ofSeconds(20), 3), Plugin.modelSettings(config));
+			"high", Duration.ofSeconds(20), 3), Plugin.modelSettings(config));
 	}
 
 	@Test
@@ -66,8 +67,8 @@ class PluginConfigTest {
 		final YamlConfiguration config = read("openai.api-key: \"KEY\"\n");
 
 		assertEquals("KEY", config.getString("openai.api-key"));
-		assertEquals(new Plugin.ModelSettings("gpt-5.4-nano",
-			Duration.ofSeconds(10), 1), Plugin.modelSettings(config));
+		assertEquals(new Plugin.ModelSettings("gpt-6-luna",
+			"none", Duration.ofSeconds(10), 1), Plugin.modelSettings(config));
 	}
 
 	/** The trap: a block at "openai" hides the flat key sitting beside it. */
@@ -89,8 +90,8 @@ class PluginConfigTest {
 			openai.max-retries: -2
 			""");
 
-		assertEquals(new Plugin.ModelSettings("gpt-5.4-nano",
-			Duration.ofSeconds(1), 0), Plugin.modelSettings(config));
+		assertEquals(new Plugin.ModelSettings("gpt-6-luna",
+			"none", Duration.ofSeconds(1), 0), Plugin.modelSettings(config));
 	}
 
 	@Test
@@ -152,7 +153,9 @@ class PluginConfigTest {
 		assertAll(
 			() -> assertEquals("${questai.openai.api-key}",
 				defaults.getString("openai.api-key")),
-			() -> assertEquals("gpt-5.4-nano", defaults.getString("openai.model")),
+			() -> assertEquals("gpt-6-luna", defaults.getString("openai.model")),
+			() -> assertEquals("none",
+				defaults.getString("openai.reasoning-effort")),
 			() -> assertEquals(10L, defaults.getLong("openai.timeout-seconds")),
 			() -> assertEquals(1, defaults.getInt("openai.max-retries")),
 			() -> assertTrue(defaults.getBoolean("resourcepack.enabled", false)),

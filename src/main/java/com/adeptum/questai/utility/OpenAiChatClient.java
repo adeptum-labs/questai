@@ -35,18 +35,28 @@ public final class OpenAiChatClient implements ChatClient {
 	private final ChatModel model;
 
 	public OpenAiChatClient(final String apiKey, final String modelName,
-		final Duration timeout, final int maxRetries) {
+		final String reasoningEffort, final Duration timeout,
+		final int maxRetries) {
 
-		this(OpenAiChatModel.builder()
-			.apiKey(apiKey)
-			.modelName(modelName)
-			.timeout(timeout)
-			.maxRetries(maxRetries)
-			.build());
+		this(buildModel(apiKey, modelName, reasoningEffort, timeout,
+			maxRetries));
 	}
 
 	OpenAiChatClient(final ChatModel model) {
 		this.model = model;
+	}
+
+	static OpenAiChatModel buildModel(final String apiKey,
+		final String modelName, final String reasoningEffort,
+		final Duration timeout, final int maxRetries) {
+
+		return OpenAiChatModel.builder()
+			.apiKey(apiKey)
+			.modelName(modelName)
+			.reasoningEffort(reasoningEffort)
+			.timeout(timeout)
+			.maxRetries(maxRetries)
+			.build();
 	}
 
 	@Override

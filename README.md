@@ -81,7 +81,8 @@ The plugin writes its defaults to `plugins/questai/config.yml` on first start (d
 
 ```yaml
 openai.api-key: ""              # or set QUESTAI_OPENAI_API_KEY
-openai.model: "gpt-5.4-nano"
+openai.model: "gpt-6-luna"
+openai.reasoning-effort: "none"
 openai.timeout-seconds: 10
 openai.max-retries: 1
 

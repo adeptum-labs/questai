@@ -32,6 +32,8 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.openai.OpenAiChatRequestParameters;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -57,6 +59,17 @@ class OpenAiChatClientTest {
 		verify(model).chat(request.capture());
 		assertEquals(List.of(UserMessage.from("Greet the player")),
 			request.getValue().messages());
+	}
+
+	@Test
+	void modelIsBuiltWithTheNameAndReasoningEffort() {
+		final OpenAiChatRequestParameters parameters =
+			(OpenAiChatRequestParameters) OpenAiChatClient.buildModel("key",
+				"gpt-test", "none", Duration.ofSeconds(1), 0)
+				.defaultRequestParameters();
+
+		assertEquals("gpt-test", parameters.modelName());
+		assertEquals("none", parameters.reasoningEffort());
 	}
 
 	@Test

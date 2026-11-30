@@ -6,7 +6,11 @@
 # Keep every model setting a flat "openai." key: an "openai:" block would
 # shadow the api-key and read back as unset.
 openai.api-key: "${questai.openai.api-key}"
-openai.model: "gpt-5.4-nano"
+openai.model: "gpt-6-luna"
+
+# How long the model thinks before it answers. "none" replies fastest;
+# anything higher adds to the wait and to the cost of each reply.
+openai.reasoning-effort: "none"
 
 # How long a single call to the model may take before it is given up on,
 # and how many further goes it gets after that. A player waits in front of

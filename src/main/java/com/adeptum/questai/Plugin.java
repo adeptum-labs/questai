@@ -98,7 +98,8 @@ public class Plugin extends JavaPlugin {
 
 		final ModelSettings model = modelSettings(config);
 		final ChatClient chatClient = new OpenAiChatClient(apiKey.get(),
-			model.name(), model.timeout(), model.maxRetries());
+			model.name(), model.reasoningEffort(), model.timeout(),
+			model.maxRetries());
 
 		final VillagerProfileStore profileStore = new VillagerProfileStore(this);
 		storeFlushes.add(profileStore::flush);
@@ -232,13 +233,15 @@ public class Plugin extends JavaPlugin {
 	 * fallback line ever shows.
 	 */
 	static ModelSettings modelSettings(final FileConfiguration config) {
-		return new ModelSettings(config.getString("openai.model", "gpt-5.4-nano"),
+		return new ModelSettings(config.getString("openai.model", "gpt-6-luna"),
+			config.getString("openai.reasoning-effort", "none"),
 			Duration.ofSeconds(
 				Math.max(1L, config.getLong("openai.timeout-seconds", 10))),
 			Math.max(0, config.getInt("openai.max-retries", 1)));
 	}
 
-	record ModelSettings(String name, Duration timeout, int maxRetries) {
+	record ModelSettings(String name, String reasoningEffort, Duration timeout,
+		int maxRetries) {
 	}
 
 	@Override
