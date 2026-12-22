@@ -22,6 +22,7 @@ package com.adeptum.questai;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -59,7 +60,7 @@ class PluginConfigTest {
 
 		assertEquals("KEY", config.getString("openai.api-key"));
 		assertEquals(new Plugin.ModelSettings("gpt-test",
-			"high", Duration.ofSeconds(20), 3), Plugin.modelSettings(config));
+			"high", Duration.ofSeconds(20), 3, null), Plugin.modelSettings(config));
 	}
 
 	@Test
@@ -68,7 +69,7 @@ class PluginConfigTest {
 
 		assertEquals("KEY", config.getString("openai.api-key"));
 		assertEquals(new Plugin.ModelSettings("gpt-6-luna",
-			"none", Duration.ofSeconds(10), 1), Plugin.modelSettings(config));
+			"none", Duration.ofSeconds(10), 1, null), Plugin.modelSettings(config));
 	}
 
 	/** The trap: a block at "openai" hides the flat key sitting beside it. */
@@ -91,7 +92,7 @@ class PluginConfigTest {
 			""");
 
 		assertEquals(new Plugin.ModelSettings("gpt-6-luna",
-			"none", Duration.ofSeconds(1), 0), Plugin.modelSettings(config));
+			"none", Duration.ofSeconds(1), 0, null), Plugin.modelSettings(config));
 	}
 
 	@Test
@@ -141,6 +142,31 @@ class PluginConfigTest {
 			Map.of(Plugin.API_KEY_VARIABLE, "ENV")));
 	}
 
+	@Test
+	void baseUrlIsReadAndStripped() {
+		final YamlConfiguration config =
+			read("openai.base-url: \" http://localhost:11434/v1 \"\n");
+
+		assertEquals("http://localhost:11434/v1",
+			Plugin.modelSettings(config).baseUrl());
+	}
+
+	@Test
+	void blankBaseUrlMeansTheDefaultEndpoint() {
+		final YamlConfiguration config = read("openai.base-url: \" \"\n");
+
+		assertNull(Plugin.modelSettings(config).baseUrl());
+	}
+
+	@Test
+	void onlyTheDefaultEndpointRequiresAKey() {
+		assertAll(
+			() -> assertTrue(Plugin.lacksRequiredKey(Optional.empty(), null)),
+			() -> assertFalse(Plugin.lacksRequiredKey(Optional.of("KEY"), null)),
+			() -> assertFalse(Plugin.lacksRequiredKey(Optional.empty(),
+				"http://localhost:11434/v1")));
+	}
+
 	/**
 	 * Reads the tracked source rather than the built copy, which a local
 	 * build may have filled with a real key.
@@ -153,6 +179,7 @@ class PluginConfigTest {
 		assertAll(
 			() -> assertEquals("${questai.openai.api-key}",
 				defaults.getString("openai.api-key")),
+			() -> assertEquals("", defaults.getString("openai.base-url")),
 			() -> assertEquals("gpt-6-luna", defaults.getString("openai.model")),
 			() -> assertEquals("none",
 				defaults.getString("openai.reasoning-effort")),

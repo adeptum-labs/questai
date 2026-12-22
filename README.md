@@ -81,6 +81,7 @@ The plugin writes its defaults to `plugins/questai/config.yml` on first start (d
 
 ```yaml
 openai.api-key: ""              # or set QUESTAI_OPENAI_API_KEY
+openai.base-url: ""             # OpenAI when empty
 openai.model: "gpt-6-luna"
 openai.reasoning-effort: "none"
 openai.timeout-seconds: 10
@@ -111,7 +112,11 @@ villages:
     speed: 1.0
 ```
 
-Without an API key the plugin logs where to put one and disables itself.
+Set `openai.base-url` to use another server that speaks the OpenAI chat completions API, such as
+`http://localhost:11434/v1`, and set `openai.model` to a model it serves. Such a server may not need a key.
+Any key that is set, the environment variable's included, is sent to it.
+
+Without an API key and without a base URL the plugin logs where to put a key and disables itself.
 
 To bake a key into a jar for your own server, set the `questai.openai.api-key` Maven property in an active
 profile in `~/.m2/settings.xml`. Anyone holding that jar holds the key, so never hand it out.

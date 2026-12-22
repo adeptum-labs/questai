@@ -28,17 +28,22 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * {@link ChatClient} backed by the OpenAI chat completions API.
+ * {@link ChatClient} backed by the OpenAI chat completions API, or by another
+ * server that speaks it.
  */
 public final class OpenAiChatClient implements ChatClient {
 
 	private final ChatModel model;
 
-	public OpenAiChatClient(final String apiKey, final String modelName,
-		final String reasoningEffort, final Duration timeout,
-		final int maxRetries) {
+	/**
+	 * A null key sends no authorization, and a null base URL means OpenAI's
+	 * own endpoint.
+	 */
+	public OpenAiChatClient(final String apiKey, final String baseUrl,
+		final String modelName, final String reasoningEffort,
+		final Duration timeout, final int maxRetries) {
 
-		this(buildModel(apiKey, modelName, reasoningEffort, timeout,
+		this(buildModel(apiKey, baseUrl, modelName, reasoningEffort, timeout,
 			maxRetries));
 	}
 
@@ -46,12 +51,13 @@ public final class OpenAiChatClient implements ChatClient {
 		this.model = model;
 	}
 
-	static OpenAiChatModel buildModel(final String apiKey,
+	static OpenAiChatModel buildModel(final String apiKey, final String baseUrl,
 		final String modelName, final String reasoningEffort,
 		final Duration timeout, final int maxRetries) {
 
 		return OpenAiChatModel.builder()
 			.apiKey(apiKey)
+			.baseUrl(baseUrl)
 			.modelName(modelName)
 			.reasoningEffort(reasoningEffort)
 			.timeout(timeout)

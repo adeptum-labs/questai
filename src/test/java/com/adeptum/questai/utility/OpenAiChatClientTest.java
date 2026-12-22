@@ -26,6 +26,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.sun.net.httpserver.HttpServer;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.UserMessage;
@@ -33,8 +34,14 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.openai.OpenAiChatRequestParameters;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -64,12 +71,55 @@ class OpenAiChatClientTest {
 	@Test
 	void modelIsBuiltWithTheNameAndReasoningEffort() {
 		final OpenAiChatRequestParameters parameters =
-			(OpenAiChatRequestParameters) OpenAiChatClient.buildModel("key",
+			(OpenAiChatRequestParameters) OpenAiChatClient.buildModel("key", null,
 				"gpt-test", "none", Duration.ofSeconds(1), 0)
 				.defaultRequestParameters();
 
 		assertEquals("gpt-test", parameters.modelName());
 		assertEquals("none", parameters.reasoningEffort());
+	}
+
+	@Test
+	void callsTheConfiguredEndpointWithoutAuthorizationWhenThereIsNoKey()
+		throws IOException {
+
+		assertEquals(Optional.empty(), authorizationSentWith(null));
+	}
+
+	@Test
+	void sendsTheKeyToTheConfiguredEndpoint() throws IOException {
+		assertEquals(Optional.of("Bearer key"), authorizationSentWith("key"));
+	}
+
+	/** Makes one call to a local stand-in for a compatible endpoint. */
+	private static Optional<String> authorizationSentWith(final String apiKey)
+		throws IOException {
+
+		final AtomicReference<String> authorization = new AtomicReference<>();
+		final HttpServer server = HttpServer.create(
+			new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+		server.createContext("/v1/chat/completions", exchange -> {
+			authorization.set(
+				exchange.getRequestHeaders().getFirst("Authorization"));
+			final byte[] body = """
+				{"choices": [{"message":
+					{"role": "assistant", "content": "Well met"}}]}
+				""".getBytes(StandardCharsets.UTF_8);
+			exchange.getResponseHeaders().add("Content-Type", "application/json");
+			exchange.sendResponseHeaders(200, body.length);
+			exchange.getResponseBody().write(body);
+			exchange.close();
+		});
+		server.start();
+		try {
+			final String baseUrl =
+				"http://localhost:" + server.getAddress().getPort() + "/v1";
+			assertEquals("Well met", new OpenAiChatClient(apiKey, baseUrl,
+				"gpt-test", "none", Duration.ofSeconds(5), 0).ask("Greet"));
+		} finally {
+			server.stop(0);
+		}
+		return Optional.ofNullable(authorization.get());
 	}
 
 	@Test

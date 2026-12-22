@@ -88,7 +88,8 @@ public class Plugin extends JavaPlugin {
 		final FileConfiguration config = getConfig();
 
 		final Optional<String> apiKey = apiKey(config, System.getenv());
-		if (apiKey.isEmpty()) {
+		final ModelSettings model = modelSettings(config);
+		if (lacksRequiredKey(apiKey, model.baseUrl())) {
 			getLogger().severe("OpenAI API key is not set. Put it in openai.api-key"
 				+ " in " + new File(getDataFolder(), "config.yml")
 				+ " or in the " + API_KEY_VARIABLE + " environment variable.");
@@ -96,10 +97,9 @@ public class Plugin extends JavaPlugin {
 			return;
 		}
 
-		final ModelSettings model = modelSettings(config);
-		final ChatClient chatClient = new OpenAiChatClient(apiKey.get(),
-			model.name(), model.reasoningEffort(), model.timeout(),
-			model.maxRetries());
+		final ChatClient chatClient = new OpenAiChatClient(apiKey.orElse(null),
+			model.baseUrl(), model.name(), model.reasoningEffort(),
+			model.timeout(), model.maxRetries());
 
 		final VillagerProfileStore profileStore = new VillagerProfileStore(this);
 		storeFlushes.add(profileStore::flush);
@@ -226,6 +226,16 @@ public class Plugin extends JavaPlugin {
 	}
 
 	/**
+	 * OpenAI's own endpoint refuses calls without a key, while a server set
+	 * in openai.base-url may not ask for one.
+	 */
+	static boolean lacksRequiredKey(final Optional<String> apiKey,
+		final String baseUrl) {
+
+		return apiKey.isEmpty() && baseUrl == null;
+	}
+
+	/**
 	 * A player sits in front of an open dialogue for the whole of a call,
 	 * so the defaults bound it to seconds rather than the library's minute,
 	 * and give it one further go rather than two. Left unbounded, a single
@@ -237,11 +247,15 @@ public class Plugin extends JavaPlugin {
 			config.getString("openai.reasoning-effort", "none"),
 			Duration.ofSeconds(
 				Math.max(1L, config.getLong("openai.timeout-seconds", 10))),
-			Math.max(0, config.getInt("openai.max-retries", 1)));
+			Math.max(0, config.getInt("openai.max-retries", 1)),
+			Optional.ofNullable(config.getString("openai.base-url"))
+				.map(String::strip)
+				.filter(url -> !url.isEmpty())
+				.orElse(null));
 	}
 
 	record ModelSettings(String name, String reasoningEffort, Duration timeout,
-		int maxRetries) {
+		int maxRetries, String baseUrl) {
 	}
 
 	@Override
